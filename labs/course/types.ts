@@ -6,6 +6,7 @@
 import type { CsCourseRule } from '../challenges/csharp/protocol';
 import type { Dataset, SqlChallenge, SqlDialect } from '../challenges/sql/data';
 import type { GeneratorText, UiTexts } from '../challenges/texts';
+import type { AngularMode, AngularStepData } from './engines/angular/protocol';
 
 export interface CourseUi {
   readonly name: string;
@@ -74,6 +75,14 @@ export interface CourseUi {
   readonly no_result?: string;
   /** El título de los avisos del servidor (un paso capturado o un `RAISE NOTICE`). */
   readonly messages_title?: string;
+  /** Solo en Angular (ui-angular.yml): el título de la vista previa y su nombre accesible... */
+  readonly preview?: string;
+  readonly preview_label?: string;
+  /** ...el nombre de las pestañas de archivos y la etiqueta de uno que no se edita... */
+  readonly file_tabs?: string;
+  readonly readonly_file?: string;
+  /** ...y los avisos propios del motor: archivos desconocidos, ciclos, tipos y direcciones. */
+  readonly problems?: Readonly<Record<string, string>>;
 }
 
 /** Una ejecución de un paso, como la escribe el YAML: la entrada es opcional. */
@@ -101,12 +110,32 @@ export interface SqlStepData extends Partial<
   readonly tables?: readonly string[];
 }
 
-export interface StepData extends SqlStepData {
+/** Un archivo de un paso con varios, cada uno con su pestaña (los componentes de Angular). */
+export interface StepFile {
+  readonly name: string;
+  readonly starter?: string;
+  /** Sin ella, la solución deja el archivo como empezó. */
+  readonly solution?: string;
+  /** El paso no pide escribirlo: se ve, pero no se edita. */
+  readonly readonly?: boolean;
+}
+
+/** El contenido de los archivos de un paso, por nombre. */
+export type Files = Readonly<Record<string, string>>;
+
+/** El código de un paso: el de su único archivo, o el de cada uno. */
+export type Code = string | Files;
+
+export interface StepData extends Omit<SqlStepData, 'mode'>, AngularStepData {
   readonly id: string;
   /** `captured`: un paso de SQL con la salida grabada de un servidor real (y una predicción). */
   readonly kind: 'read' | 'exercise' | 'choice' | 'captured';
+  /** En SQL, qué pide el ejercicio; en Angular, si se escribe un componente o TypeScript suelto. */
+  readonly mode?: NonNullable<SqlStepData['mode']> | AngularMode;
   readonly starter?: string;
   readonly solution?: string;
+  /** Los archivos de un paso con pestañas; sin ellos, el paso usa `starter` y `solution`. */
+  readonly files?: readonly StepFile[];
   readonly runs?: readonly RunData[];
   readonly rules?: readonly CsCourseRule[];
   /** El índice de la opción correcta, en las preguntas. */
@@ -115,8 +144,13 @@ export interface StepData extends SqlStepData {
   readonly predict?: { readonly answer: number };
 }
 
-/** Las claves de CourseUi que son del motor (ui-csharp.yml, ui-sql.yml); las demás son comunes (ui.yml). */
+/** Las claves de CourseUi que son del motor (ui-csharp.yml, ui-sql.yml...); las demás son comunes (ui.yml). */
 export type EngineUiKey =
+  | 'preview'
+  | 'preview_label'
+  | 'file_tabs'
+  | 'readonly_file'
+  | 'problems'
   | 'file'
   | 'editor_label'
   | 'terminal'
@@ -171,7 +205,7 @@ export interface LessonData {
   readonly engine: string | null;
   readonly worker: string | null;
   /** El motor del curso, para elegir su adaptador; sin él, el de C#. */
-  readonly engineId?: 'csharp' | 'sql';
+  readonly engineId?: 'csharp' | 'sql' | 'angular';
   /** Lo de los cursos de SQL; null en los demás. */
   readonly sql?: SqlLessonPage | null;
   readonly syllabus: string;

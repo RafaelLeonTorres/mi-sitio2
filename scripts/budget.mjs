@@ -16,6 +16,21 @@ export const EXTRA_BUDGETS = {
   'labs/shared/editor.ts': 200 * 1024,
   'labs/challenges/sql/worker.ts': 250 * 1024,
   'labs/challenges/csharp/worker.ts': 20 * 1024,
+  // El curso de Angular: su editor (con TypeScript, HTML y CSS), su adaptador y el worker de
+  // TypeScript 6, que se descargan solo en sus lecciones.
+  'labs/course/engines/angular/editor.ts': 240 * 1024,
+  'labs/course/engines/angular/adapter.ts': 30 * 1024,
+  'labs/course/engines/angular/worker.ts': 2 * 1024 * 1024,
+};
+
+/**
+ * Lo que la vista previa de Angular descarga (scripts/angular-runtime.mjs), comprimido con gzip:
+ * Angular, RxJS y el arnés, y las bibliotecas de TypeScript.
+ * @type {Record<string, number>}
+ */
+export const ANGULAR_BUDGETS = {
+  'sandbox.js': 600 * 1024,
+  'ts-lib.json': 400 * 1024,
 };
 
 /** Los archivos de PGlite (WebAssembly y datos de PostgreSQL), ya comprimidos con gzip. */

@@ -4,18 +4,21 @@
 
 import { browserStorage, type KeyValueStorage } from '../challenges/progress';
 import type { StepStatus } from './steps';
+import type { Code, Files } from './types';
 
 export { browserStorage };
 export type { KeyValueStorage };
 
 export const STORAGE_KEY = 'mi-sitio2.curso.v1';
 
-/** Lo más que se guarda del código de un paso. */
+/** Lo más que se guarda del código de un paso (con varios archivos, la suma de todos). */
 export const MAX_CODE = 20_000;
 
 interface StepEntry {
   readonly status?: 'done' | 'seen';
   readonly code?: string;
+  /** En un paso con varios archivos, el contenido de cada uno. */
+  readonly files?: Files;
 }
 
 interface Stored {
@@ -25,10 +28,10 @@ interface Stored {
 
 export interface CourseProgress {
   status(lesson: string, step: string): StepStatus;
-  code(lesson: string, step: string): string | undefined;
-  saveCode(lesson: string, step: string, code: string): void;
+  code(lesson: string, step: string): Code | undefined;
+  saveCode(lesson: string, step: string, code: Code): void;
   /** Resuelto se queda resuelto: ver la solución después no lo baja a visto. */
-  mark(lesson: string, step: string, status: 'done' | 'seen', code?: string): void;
+  mark(lesson: string, step: string, status: 'done' | 'seen', code?: Code): void;
   last(): { readonly lesson: string; readonly step: string } | undefined;
   setLast(lesson: string, step: string): void;
   /** Los pasos resueltos de una lección. */
@@ -42,6 +45,25 @@ export interface CourseProgress {
 }
 
 const isStatus = (value: unknown): value is 'done' | 'seen' => value === 'done' || value === 'seen';
+
+/** Los archivos de un paso, si tienen la forma y el tamaño esperados. */
+function filesOf(value: unknown): Files | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value);
+  if (!entries.every((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    return undefined;
+  const size = entries.reduce((total, [, text]) => total + (text as string).length, 0);
+  return entries.length > 0 && size <= MAX_CODE ? Object.fromEntries(entries) : undefined;
+}
+
+/** El paso con ese código: un texto (recortado) o sus archivos. Si pasan del tamaño, se queda lo
+ * que ya estaba guardado. */
+function withCode(current: StepEntry, code: Code): StepEntry {
+  const status = current.status ? { status: current.status } : {};
+  if (typeof code === 'string') return { ...status, code: code.slice(0, MAX_CODE) };
+  const files = filesOf(code);
+  return files ? { ...status, files } : current;
+}
 
 /** Deja solo lo que tiene la forma esperada: el almacenamiento puede traer cualquier cosa. */
 function sanitize(raw: unknown): Stored {
@@ -57,9 +79,11 @@ function sanitize(raw: unknown): Stored {
         const entry = value as Record<string, unknown>;
         const status = entry['status'];
         const code = entry['code'];
+        const files = filesOf(entry['files']);
         clean[step] = {
           ...(isStatus(status) ? { status } : {}),
           ...(typeof code === 'string' ? { code: code.slice(0, MAX_CODE) } : {}),
+          ...(files ? { files } : {}),
         };
       }
       out.lessons[lesson] = clean;
@@ -114,14 +138,15 @@ export function createCourseProgress(
 
   return {
     status: (lesson, step) => entry(lesson, step)?.status ?? 'pending',
-    code: (lesson, step) => entry(lesson, step)?.code,
-    saveCode: (lesson, step, code) =>
-      update(lesson, step, (current) => ({ ...current, code: code.slice(0, MAX_CODE) })),
+    code: (lesson, step) => {
+      const found = entry(lesson, step);
+      return found?.files ?? found?.code;
+    },
+    saveCode: (lesson, step, code) => update(lesson, step, (current) => withCode(current, code)),
     mark: (lesson, step, status, code) =>
       update(lesson, step, (current) => ({
-        ...current,
+        ...(code === undefined ? current : withCode(current, code)),
         status: rank(status) >= rank(current.status) ? status : current.status!,
-        ...(code === undefined ? {} : { code: code.slice(0, MAX_CODE) }),
       })),
     last: () => read().last,
     setLast: (lesson, step) => write({ ...read(), last: { lesson, step } }),

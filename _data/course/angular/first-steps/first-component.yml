@@ -1,0 +1,270 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: greeting
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<h1>Hello</h1>',
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<h1>Hello, Angular!</h1>',
+            })
+            export class App {}
+      checks:
+        - render: { selector: "h1", text: "Hello, Angular!" }
+    - id: property
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>Welcome</h1>
+              `,
+            })
+            export class App {
+              name = 'Ana';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>Welcome, {{ name }}</h1>
+              `,
+            })
+            export class App {
+              name = 'Ana';
+            }
+      checks:
+        - render: { selector: "h1", text: "Welcome, Ana" }
+      rules:
+        - { kind: template-uses, name: "{{" }
+    - id: selector
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '',
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>{{ name }}</h2>
+                <p class="role">{{ role }}</p>
+              `,
+            })
+            export class App {
+              name = 'Grace Hopper';
+              role = 'Computer scientist';
+            }
+      checks:
+        - render: { selector: "h2", text: "Grace Hopper" }
+        - render: { selector: "p.role", text: "Computer scientist" }
+      rules:
+        - { kind: template-uses, name: "{{", min: 2 }
+es:
+  slug: tu-primer-componente
+  title: Tu primer componente
+  summary: Una clase, una plantilla y un selector. Con eso Angular ya puede dibujar algo en la pantalla.
+  steps:
+    intro:
+      title: Las piezas de un componente
+      text: |
+        Una aplicación de Angular se arma con **componentes**: piezas que juntan una parte de la pantalla con el código que la maneja. Este es el más pequeño posible:
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<h1>My first component</h1>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        My first component
+        ```
+
+        - `class App` es la clase del componente. Se exporta para que la aplicación la pueda usar.
+        - `@Component(...)` es un **decorador**: le dice a Angular que esa clase es un componente.
+        - `selector` es el nombre de la etiqueta donde aparece: `<app-root>`.
+        - `template` es el HTML que dibuja.
+
+        En este curso la vista previa arranca la clase `App`, así que tus ejercicios siempre la exportan.
+    greeting:
+      title: Cambia la plantilla
+      text: |
+        Lo que escribas en `template` es lo que se ve. Prueba con **Ejecutar**: la vista previa muestra tu componente y la consola avisa si algo falla.
+      instructions: |
+        Haz que el título diga `Hello, Angular!`.
+      hints:
+        - El texto está dentro de `template`.
+        - "Cambia lo que está entre `<h1>` y `</h1>`."
+        - "La plantilla queda `'<h1>Hello, Angular!</h1>'`."
+      explanation: |
+        Angular crea el elemento `<app-root>` y pone dentro el HTML de la plantilla. Cada vez que ejecutas, la aplicación arranca de nuevo con tu código.
+      failure: El título debe decir exactamente `Hello, Angular!`.
+    property:
+      title: Muestra un dato de la clase
+      text: |
+        Una plantilla puede mostrar las propiedades de su clase. Entre dobles llaves va una expresión, y Angular pone su valor en la pantalla. Se llama **interpolación**:
+
+        ```html
+        <p>City: {{ city }}</p>
+        ```
+
+        Las plantillas largas se escriben entre comillas invertidas, así pueden ocupar varias líneas.
+      instructions: |
+        Cambia el título para que diga `Welcome, Ana`, tomando el nombre de la propiedad `name`.
+      hints:
+        - La clase ya tiene la propiedad `name`.
+        - "Escribe la propiedad entre dobles llaves dentro del `<h1>`."
+        - "El título queda `<h1>Welcome, {{ name }}</h1>`."
+      explanation: |
+        `{{ name }}` muestra el valor de `name`. Si la propiedad cambiara, Angular volvería a dibujar el texto: la plantilla siempre refleja lo que tiene la clase.
+      failure: El título debe decir `Welcome, Ana` y tomar el nombre de la propiedad.
+    selector:
+      title: Dónde aparece
+      text: |
+        El selector es la forma en que se usa un componente.
+      question: "Un componente tiene `selector: 'app-profile'`. ¿Dónde aparece su plantilla?"
+      options:
+        - En el elemento que tenga la clase CSS `app-profile`.
+        - "Donde se escriba la etiqueta `<app-profile></app-profile>` en la plantilla de otro componente."
+        - En cualquier lugar donde se escriba `App`.
+        - Al principio de la página, siempre.
+      explanation: |
+        El selector es el nombre de una etiqueta nueva. Cuando otro componente escribe `<app-profile></app-profile>` en su plantilla (y lo importa), Angular dibuja ahí el componente. El componente raíz es la excepción: su etiqueta está en `index.html`.
+    your-turn:
+      title: "Tu turno: una tarjeta"
+      text: |
+        Con propiedades y interpolación ya puedes armar una pequeña tarjeta de perfil.
+      instructions: |
+        Agrega a la clase las propiedades `name` (`Grace Hopper`) y `role` (`Computer scientist`). En la plantilla muestra el nombre en un `<h2>` y el puesto en un `<p>` con la clase `role`, usando interpolación.
+      hints:
+        - "Las propiedades se declaran dentro de la clase: `name = 'Grace Hopper';`."
+        - "La plantilla va entre comillas invertidas, con un `<h2>` y un `<p class=\"role\">`."
+        - "Dentro de cada elemento va `{{ name }}` y `{{ role }}`."
+      explanation: |
+        La clase guarda los datos y la plantilla decide cómo se ven. Separarlos así permite cambiar el diseño sin tocar los datos, y al revés.
+      failure: Deben verse el nombre en un `<h2>` y el puesto en un `<p class="role">`, tomados de la clase.
+en:
+  slug: your-first-component
+  title: Your first component
+  summary: A class, a template, and a selector. With that, Angular can already draw something on the screen.
+  steps:
+    intro:
+      title: The parts of a component
+      text: |
+        An Angular application is built with **components**: pieces that join a part of the screen with the code that runs it. This is the smallest possible one:
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<h1>My first component</h1>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        My first component
+        ```
+
+        - `class App` is the component's class. It's exported so the application can use it.
+        - `@Component(...)` is a **decorator**: it tells Angular that the class is a component.
+        - `selector` is the name of the tag where it appears: `<app-root>`.
+        - `template` is the HTML it draws.
+
+        In this course the preview starts the `App` class, so your exercises always export it.
+    greeting:
+      title: Change the template
+      text: |
+        What you write in `template` is what you see. Try **Run**: the preview shows your component and the console tells you if something fails.
+      instructions: |
+        Make the heading say `Hello, Angular!`.
+      hints:
+        - The text is inside `template`.
+        - "Change what's between `<h1>` and `</h1>`."
+        - "The template becomes `'<h1>Hello, Angular!</h1>'`."
+      explanation: |
+        Angular creates the `<app-root>` element and puts the template's HTML inside. Each time you run, the application starts again with your code.
+      failure: The heading must say exactly `Hello, Angular!`.
+    property:
+      title: Show a value from the class
+      text: |
+        A template can show its class's properties. An expression goes between double curly braces, and Angular puts its value on the screen. This is called **interpolation**:
+
+        ```html
+        <p>City: {{ city }}</p>
+        ```
+
+        Long templates are written between backticks, so they can span several lines.
+      instructions: |
+        Change the heading so it says `Welcome, Ana`, taking the name from the `name` property.
+      hints:
+        - The class already has the `name` property.
+        - "Write the property between double curly braces inside the `<h1>`."
+        - "The heading becomes `<h1>Welcome, {{ name }}</h1>`."
+      explanation: |
+        `{{ name }}` shows the value of `name`. If the property changed, Angular would redraw the text: the template always reflects what the class holds.
+      failure: The heading must say `Welcome, Ana`, taking the name from the property.
+    selector:
+      title: Where it appears
+      text: |
+        The selector is how a component is used.
+      question: "A component has `selector: 'app-profile'`. Where does its template appear?"
+      options:
+        - In the element with the `app-profile` CSS class.
+        - "Where the `<app-profile></app-profile>` tag is written in another component's template."
+        - Anywhere `App` is written.
+        - Always at the top of the page.
+      explanation: |
+        The selector is the name of a new tag. When another component writes `<app-profile></app-profile>` in its template (and imports it), Angular draws the component there. The root component is the exception: its tag lives in `index.html`.
+    your-turn:
+      title: "Your turn: a card"
+      text: |
+        With properties and interpolation you can already build a small profile card.
+      instructions: |
+        Add the `name` (`Grace Hopper`) and `role` (`Computer scientist`) properties to the class. In the template, show the name in an `<h2>` and the role in a `<p>` with the `role` class, using interpolation.
+      hints:
+        - "Properties are declared inside the class: `name = 'Grace Hopper';`."
+        - "The template goes between backticks, with an `<h2>` and a `<p class=\"role\">`."
+        - "Inside each element goes `{{ name }}` and `{{ role }}`."
+      explanation: |
+        The class holds the data and the template decides how it looks. Keeping them apart lets you change the design without touching the data, and the other way around.
+      failure: The name must appear in an `<h2>` and the role in a `<p class="role">`, taken from the class.

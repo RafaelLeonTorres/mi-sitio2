@@ -26,10 +26,9 @@ const MARKER = '# Generada por scripts/course-pages.mjs';
 
 /**
  * Los motores que ya tienen adaptador en labs/course/engines/: las páginas de sus lecciones cargan el
- * JavaScript de la lección. Las de los demás se leen sin JavaScript hasta que llegue su adaptador
- * (el de `sql` viene con el curso de PostgreSQL).
+ * JavaScript de la lección. Las de un motor sin adaptador se leen sin JavaScript hasta que llegue.
  */
-const INTERACTIVE_ENGINES = new Set(['csharp', 'sql']);
+const INTERACTIVE_ENGINES = new Set(['csharp', 'sql', 'angular']);
 
 /**
  * @typedef {{ title: string, summary: string }} CourseTexts

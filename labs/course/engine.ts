@@ -4,12 +4,15 @@
 // y la vista previa). engines/csharp.ts es el de C#; el de SQL y el de Angular vienen con sus cursos.
 
 import type { EditorOptions } from '../shared/editor-api';
-import type { StepData } from './types';
+import type { Files, StepData } from './types';
 
 export interface ExecuteRequest {
   readonly step: StepData;
-  /** El código del editor; el núcleo ya revisó que no esté vacío. */
+  /** El código del editor (en un paso con varios archivos, el principal); el núcleo ya revisó que no
+   * esté vacío. */
   readonly code: string;
+  /** En un paso con varios archivos, el contenido de cada uno. */
+  readonly files?: Files;
   /** La nota de la página para cuando el paso falla, si el paso la trae. */
   readonly failure?: string;
 }
@@ -19,6 +22,8 @@ export interface ExecuteReport {
   readonly passed: boolean;
   /** El renglón del código que el editor debe marcar, si el motor señaló uno. */
   readonly line?: number;
+  /** El archivo de ese renglón, en un paso con varios; sin él, el principal. */
+  readonly file?: string;
   /** Lo que se anuncia a los lectores de pantalla. */
   readonly announcement: string;
   /** El motor falló (no cargó o se pasó del tiempo de preparación): no se revisó nada. */

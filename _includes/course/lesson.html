@@ -13,13 +13,16 @@
 {%- assign steps = lesson.shared.steps -%}
 {%- comment -%} El nombre del producto que va en el rótulo de un paso capturado ("Salida capturada de {product}"). {%- endcomment -%}
 {%- assign product_token = "{product}" -%}
-{%- comment -%} Los archivos del motor que descarga su adaptador: .NET para C#, PGlite para SQL (los mismos de los retos). {%- endcomment -%}
+{%- comment -%} Los archivos del motor que descarga su adaptador: .NET para C#, PGlite para SQL (los mismos de los retos) y el paquete de Angular con las bibliotecas de TypeScript. {%- endcomment -%}
 {%- if entry.engine == "csharp" -%}
   {%- assign engine_assets = '/assets/labs/csharp/' | relative_url | jsonify -%}
   {%- assign engine_worker = '/assets/js/labs/challenges-csharp-worker.js' | relative_url | jsonify -%}
 {%- elsif entry.engine == "sql" -%}
   {%- assign engine_assets = '/assets/labs/pglite/' | relative_url | jsonify -%}
   {%- assign engine_worker = '/assets/js/labs/challenges-worker.js' | relative_url | jsonify -%}
+{%- elsif entry.engine == "angular" -%}
+  {%- assign engine_assets = '/assets/labs/angular/' | relative_url | jsonify -%}
+  {%- assign engine_worker = '/assets/js/labs/course-angular-worker.js' | relative_url | jsonify -%}
 {%- else -%}
   {%- assign engine_assets = "null" -%}
   {%- assign engine_worker = "null" -%}
@@ -106,8 +109,15 @@
         {%- endif %}
         <div class="cs-fallback">
           <h4>{{ ui.starter_title }}</h4>
+          {%- if step.files %}
+          {%- comment -%} Un paso con varios archivos (los componentes de Angular): cada uno con su nombre. {%- endcomment -%}
+          {%- for file in step.files %}
+          {% include course/file-block.html file=file code=file.starter lang=entry.code_lang readonly_label=engine_ui.readonly_file %}
+          {%- endfor %}
+          {%- else %}
           {%- assign starter = t.starter | default: step.starter %}
           {% include labs/code-block.html code=starter lang=entry.code_lang %}
+          {%- endif %}
         </div>
         <ol class="cs-hint-list">
           {%- for hint in t.hints %}
@@ -116,7 +126,16 @@
         </ol>
         <details class="cs-solution">
           <summary>{{ ui.solution_title }}</summary>
+          {%- if step.files %}
+          {%- for file in step.files %}
+          {%- unless file.readonly %}
+          {%- assign code = file.solution | default: file.starter %}
+          {% include course/file-block.html file=file code=code lang=entry.code_lang %}
+          {%- endunless %}
+          {%- endfor %}
+          {%- else %}
           {% include labs/code-block.html code=step.solution lang=entry.code_lang %}
+          {%- endif %}
           {{ t.explanation | markdownify }}
         </details>
         {%- if t.failure %}

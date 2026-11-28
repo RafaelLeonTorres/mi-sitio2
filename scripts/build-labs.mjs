@@ -1,8 +1,9 @@
 // @ts-check
 // Compila cada demo del laboratorio (labs/<demo>/main.ts) a assets/js/labs/<demo>.js con esbuild,
-// y los workers (los motores de SQL y de C# de los retos) a assets/js/labs/<nombre>.js. También copia los
-// archivos de PGlite a assets/labs/pglite/, comprimidos con gzip: GitHub Pages no comprime los
-// .wasm ni los .data, y el worker los descomprime.
+// y los workers (los motores de SQL y de C# de los retos y el compilador del curso de Angular) a
+// assets/js/labs/<nombre>.js. También copia los archivos de PGlite a assets/labs/pglite/, comprimidos
+// con gzip (GitHub Pages no comprime los .wasm ni los .data, y el worker los descomprime), y publica
+// la vista previa de Angular (scripts/angular-runtime.mjs).
 //
 //   node scripts/build-labs.mjs          compila para publicar y revisa el presupuesto de tamaño
 //   node scripts/build-labs.mjs --watch  recompila al guardar, para trabajar en local
@@ -18,6 +19,7 @@ import {
 } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import * as esbuild from 'esbuild';
+import { publishAngular } from './angular-runtime.mjs';
 import {
   BUDGET_BYTES,
   ENGINE_BUDGET_BYTES,
@@ -35,9 +37,10 @@ const watch = process.argv.includes('--watch');
 const WORKERS = [
   { in: 'labs/challenges/sql/worker.ts', out: 'challenges-worker' },
   { in: 'labs/challenges/csharp/worker.ts', out: 'challenges-csharp-worker' },
+  { in: 'labs/course/engines/angular/worker.ts', out: 'course-angular-worker' },
 ];
 
-/** Lo que PGlite importa solo cuando corre en Node; en el navegador nunca se carga. */
+/** Lo que PGlite y TypeScript importan solo cuando corren en Node; en el navegador nunca se carga. */
 const NODE_ONLY = [
   'fs',
   'fs/promises',
@@ -51,6 +54,10 @@ const NODE_ONLY = [
   'module',
   'ws',
   'node:*',
+  'os',
+  'inspector',
+  'perf_hooks',
+  'source-map-support',
 ];
 
 const ENGINE_SOURCE = 'node_modules/@electric-sql/pglite/dist';
@@ -83,6 +90,7 @@ const options = {
 };
 
 const engineBytes = copyEngine();
+const angularFits = await publishAngular();
 
 if (watch) {
   const context = await esbuild.context(options);
@@ -117,7 +125,7 @@ if (watch) {
     console.error(
       `PGlite pasa de su presupuesto: ${kb(engineBytes)} de ${kb(ENGINE_BUDGET_BYTES)}.`,
     );
-  if (heavy.length > 0 || heavyExtras.length > 0 || heavyEngine) process.exit(1);
+  if (heavy.length > 0 || heavyExtras.length > 0 || heavyEngine || !angularFits) process.exit(1);
 }
 
 /**

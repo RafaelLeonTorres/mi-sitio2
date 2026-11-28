@@ -21,10 +21,13 @@ export interface EditorOptions {
   readonly onRun: () => void;
   /** Ctrl+Shift+Enter; sin él, también ejecuta. */
   readonly onSubmit?: () => void;
-  /** El lenguaje del resaltado y del autocompletado; `sql` (T-SQL) si falta. */
-  readonly language?: 'sql' | 'postgresql' | 'csharp';
+  /** El lenguaje del resaltado y del autocompletado; `sql` (T-SQL) si falta. Los de Angular
+   * (`typescript`, `html`, `css` y `json`) los trae su editor (course/engines/angular/editor.ts). */
+  readonly language?: 'sql' | 'postgresql' | 'csharp' | 'typescript' | 'html' | 'css' | 'json';
   /** Tablas y columnas para el autocompletado de SQL. */
   readonly schema?: Readonly<Record<string, readonly string[]>>;
+  /** El texto se ve y se puede seleccionar, pero no se edita. */
+  readonly readOnly?: boolean;
 }
 
 export type CreateEditor = (host: HTMLElement, options: EditorOptions) => CodeEditor;
@@ -38,6 +41,7 @@ export const textareaEditor: CreateEditor = (host, options) => {
     autocomplete: 'off',
     'aria-label': options.label,
     rows: Math.max(10, options.doc.split('\n').length + 2),
+    readonly: options.readOnly === true,
   });
   textarea.value = options.doc;
   textarea.addEventListener('input', () => options.onChange(textarea.value));
