@@ -1,0 +1,495 @@
+shared:
+  minutes: 20
+  steps:
+    - id: intro
+      kind: read
+    - id: push
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="count">{{ count() }} tags</p>
+                <button (click)="add()">Add</button>
+              `,
+            })
+            export class App {
+              tags = signal(['angular', 'signals']);
+              count = computed(() => this.tags().length);
+
+              add() {
+                this.tags().push('new');
+              }
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="count">{{ count() }} tags</p>
+                <button (click)="add()">Add</button>
+              `,
+            })
+            export class App {
+              tags = signal(['angular', 'signals']);
+              count = computed(() => this.tags().length);
+
+              add() {
+                this.tags.update((list) => [...list, 'new']);
+              }
+            }
+      checks:
+        - render: { selector: ".count", text: "2 tags" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".count", text: "3 tags" }
+      rules:
+        - { kind: avoids-call, name: push }
+    - id: toggle
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li [class.done]="task.done" (click)="toggle(task.id)">{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+              styles: `
+                .done {
+                  text-decoration: line-through;
+                }
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([
+                { id: 1, title: 'Read', done: false },
+                { id: 2, title: 'Code', done: false },
+              ]);
+
+              toggle(id: number) {
+                // Replace the task with a copy that flips "done"
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li [class.done]="task.done" (click)="toggle(task.id)">{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+              styles: `
+                .done {
+                  text-decoration: line-through;
+                }
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([
+                { id: 1, title: 'Read', done: false },
+                { id: 2, title: 'Code', done: false },
+              ]);
+
+              toggle(id: number) {
+                this.tasks.update((list) =>
+                  list.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+            }
+      checks:
+        - interact: [{ click: "li:nth-of-type(2)" }]
+        - render: { selector: "li:nth-of-type(2)", class: "done" }
+        - render: { selector: "li:nth-of-type(1)", noClass: "done" }
+        - interact: [{ click: "li:nth-of-type(2)" }]
+        - render: { selector: "li:nth-of-type(2)", noClass: "done" }
+      rules:
+        - { kind: uses-call, name: map }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: project-add
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>Tasks</h2>
+                <input id="title" #box placeholder="New task" />
+                <button class="add">Add</button>
+                <p class="pending"></p>
+                <ul></ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([{ id: 1, title: 'Learn signals', done: false }]);
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>Tasks</h2>
+                <input id="title" #box placeholder="New task" />
+                <button class="add" (click)="add(box.value); box.value = ''">Add</button>
+                <p class="pending">{{ pending() }} pending</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([{ id: 1, title: 'Learn signals', done: false }]);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              add(title: string) {
+                if (title.trim() === '') return;
+                this.tasks.update((list) => [
+                  ...list,
+                  { id: list.length + 1, title: title.trim(), done: false },
+                ]);
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Learn signals"] }
+        - render: { selector: ".pending", text: "1 pending" }
+        - interact: [{ type: "#title", text: "Write tests" }, { click: ".add" }]
+        - render: { selector: "li", texts: ["Learn signals", "Write tests"] }
+        - render: { selector: ".pending", text: "2 pending" }
+        - render: { selector: "#title", value: "" }
+        - interact: [{ click: ".add" }]
+        - render: { selector: "li", count: 2 }
+      rules:
+        - { kind: uses-call, name: computed }
+    - id: project-done
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="pending">{{ pending() }} pending</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li><label><input type="checkbox" /> {{ task.title }}</label></li>
+                  }
+                </ul>
+                <button class="clear">Clear done</button>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([
+                { id: 1, title: 'Learn signals', done: false },
+                { id: 2, title: 'Write tests', done: false },
+              ]);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="pending">{{ pending() }} pending</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+                <button class="clear" (click)="clearDone()">Clear done</button>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([
+                { id: 1, title: 'Learn signals', done: false },
+                { id: 2, title: 'Write tests', done: false },
+              ]);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              toggle(id: number) {
+                this.tasks.update((list) =>
+                  list.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+
+              clearDone() {
+                this.tasks.update((list) => list.filter((task) => !task.done));
+              }
+            }
+      checks:
+        - interact: [{ click: "li:nth-of-type(1) input" }]
+        - render: { selector: ".pending", text: "1 pending" }
+        - interact: [{ click: ".clear" }]
+        - render: { selector: "li", texts: ["Write tests"] }
+        - render: { selector: ".pending", text: "1 pending" }
+es:
+  slug: objetos-y-arreglos
+  title: Señales con objetos y arreglos
+  summary: Actualizar listas y objetos sin modificarlos en su lugar, y un mini-proyecto con tareas.
+  steps:
+    intro:
+      title: Valores nuevos, no cambios por dentro
+      text: |
+        Una señal avisa cuando recibe un valor **distinto**. Si modificas el arreglo o el objeto que guarda (`push`, cambiar una propiedad), sigue siendo el mismo: nadie se entera. En su lugar, crea una copia con el cambio.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (fruit of fruits(); track fruit) {
+              <p>{{ fruit }}</p>
+            }
+          `,
+        })
+        export class App {
+          fruits = signal(['Apple']);
+
+          constructor() {
+            this.fruits.update((list) => [...list, 'Mango']);
+          }
+        }
+        ```
+
+        ```text
+        Apple Mango
+        ```
+
+        - Agregar: `[...list, item]`.
+        - Quitar: `list.filter(...)`.
+        - Cambiar uno: `list.map(...)` devolviendo una copia (`{ ...item, done: true }`).
+    push:
+      title: El push que no avisa
+      text: |
+        Ejecuta y pulsa `Add`: la cuenta no cambia. `push` modificó el arreglo, pero la señal sigue guardando el mismo, así que la señal calculada no se entera.
+      instructions: |
+        Agrega la etiqueta creando un arreglo nuevo con `update`.
+      hints:
+        - "Usa `this.tags.update(...)`."
+        - "El arreglo nuevo es `[...list, 'new']`."
+        - No uses `push`.
+      explanation: |
+        El arreglo nuevo es un valor distinto: la señal avisa y `count` se recalcula.
+      failure: La cuenta debe subir al agregar, sin usar `push`.
+    toggle:
+      title: Cambiar un elemento
+      text: |
+        Para marcar una tarea, crea una copia del arreglo donde solo esa tarea sea un objeto nuevo.
+      instructions: |
+        Completa `toggle(id)`: la tarea con ese `id` debe cambiar `done` al contrario.
+      hints:
+        - "`list.map((task) => ...)` recorre y devuelve un arreglo nuevo."
+        - "Para la tarea que coincide: `{ ...task, done: !task.done }`."
+        - Las demás se devuelven como están.
+      explanation: |
+        Solo el objeto cambiado es nuevo; `@for` reutiliza el elemento de la lista porque su `id` es el mismo.
+      failure: Al hacer clic en una tarea debe marcarse y desmarcarse, usando `map`.
+    quiz:
+      title: Cuál avisa
+      text: |
+        Piensa en qué recibe la señal.
+      question: "¿Cuál de estas líneas quita la primera tarea y avisa a la pantalla?"
+      options:
+        - "`this.tasks().shift();`"
+        - "`this.tasks().splice(0, 1);`"
+        - "`this.tasks.update((list) => list.slice(1));`"
+        - "`const list = this.tasks(); list.length = list.length - 1;`"
+      explanation: |
+        `slice` devuelve un arreglo nuevo, y `update` se lo entrega a la señal. Las otras modifican el arreglo que ya tenía.
+    project-add:
+      title: "Proyecto, etapa 1: agregar tareas"
+      text: |
+        Un contador de tareas pendientes, en dos etapas. Empieza por agregarlas.
+      instructions: |
+        Muestra las tareas en la lista, y en `.pending` cuántas faltan seguido de ` pending` (con una señal calculada). El botón `Add` agrega una tarea con el texto del campo y lo vacía; si el campo está vacío, no hace nada.
+      hints:
+        - "`pending = computed(() => this.tasks().filter((task) => !task.done).length);`"
+        - "En `add`, usa `update` para agregar un objeto con `id`, `title` y `done: false`."
+        - "El botón: `(click)=\"add(box.value); box.value = ''\"`."
+      explanation: |
+        La lista y la cuenta salen de la misma señal: al agregar, las dos se actualizan.
+      failure: Debe agregarse la tarea, actualizarse la cuenta y vaciarse el campo.
+    project-done:
+      title: "Proyecto, etapa 2: completar y limpiar"
+      text: |
+        Ahora marca tareas como hechas y quítalas.
+      instructions: |
+        Cada casilla debe reflejar `done` y cambiarlo al marcarla. El botón `Clear done` quita las tareas terminadas.
+      hints:
+        - "La casilla: `[checked]=\"task.done\"` y `(change)=\"toggle(task.id)\"`."
+        - "`toggle` usa `map`, como antes."
+        - "`clearDone` usa `filter` para quedarse con las que no están hechas."
+      explanation: |
+        Con `map` y `filter`, cada operación crea una lista nueva, y la cuenta de pendientes se recalcula sola.
+      failure: Marcar una tarea debe bajar la cuenta, y `Clear done` quitarla.
+en:
+  slug: objects-and-arrays
+  title: Signals with objects and arrays
+  summary: Update lists and objects without modifying them in place, and a mini-project with tasks.
+  steps:
+    intro:
+      title: New values, not changes inside
+      text: |
+        A signal notifies when it receives a **different** value. If you modify the array or object it holds (`push`, changing a property), it's still the same one: nobody finds out. Instead, create a copy with the change.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (fruit of fruits(); track fruit) {
+              <p>{{ fruit }}</p>
+            }
+          `,
+        })
+        export class App {
+          fruits = signal(['Apple']);
+
+          constructor() {
+            this.fruits.update((list) => [...list, 'Mango']);
+          }
+        }
+        ```
+
+        ```text
+        Apple Mango
+        ```
+
+        - Add: `[...list, item]`.
+        - Remove: `list.filter(...)`.
+        - Change one: `list.map(...)` returning a copy (`{ ...item, done: true }`).
+    push:
+      title: The push that doesn't notify
+      text: |
+        Run it and press `Add`: the count doesn't change. `push` modified the array, but the signal still holds the same one, so the computed signal doesn't find out.
+      instructions: |
+        Add the tag by creating a new array with `update`.
+      hints:
+        - "Use `this.tags.update(...)`."
+        - "The new array is `[...list, 'new']`."
+        - Don't use `push`.
+      explanation: |
+        The new array is a different value: the signal notifies and `count` recalculates.
+      failure: The count must go up when adding, without using `push`.
+    toggle:
+      title: Changing one item
+      text: |
+        To check off a task, create a copy of the array where only that task is a new object.
+      instructions: |
+        Complete `toggle(id)`: the task with that `id` must flip `done`.
+      hints:
+        - "`list.map((task) => ...)` loops and returns a new array."
+        - "For the matching task: `{ ...task, done: !task.done }`."
+        - The others are returned as they are.
+      explanation: |
+        Only the changed object is new; `@for` reuses the list element because its `id` is the same.
+      failure: Clicking a task must check and uncheck it, using `map`.
+    quiz:
+      title: Which one notifies
+      text: |
+        Think about what the signal receives.
+      question: "Which of these lines removes the first task and notifies the screen?"
+      options:
+        - "`this.tasks().shift();`"
+        - "`this.tasks().splice(0, 1);`"
+        - "`this.tasks.update((list) => list.slice(1));`"
+        - "`const list = this.tasks(); list.length = list.length - 1;`"
+      explanation: |
+        `slice` returns a new array, and `update` hands it to the signal. The others modify the array it already had.
+    project-add:
+      title: "Project, stage 1: adding tasks"
+      text: |
+        A pending-task counter, in two stages. Start by adding them.
+      instructions: |
+        Show the tasks in the list, and in `.pending` how many are left followed by ` pending` (with a computed signal). The `Add` button adds a task with the field's text and empties it; if the field is empty, it does nothing.
+      hints:
+        - "`pending = computed(() => this.tasks().filter((task) => !task.done).length);`"
+        - "In `add`, use `update` to add an object with `id`, `title`, and `done: false`."
+        - "The button: `(click)=\"add(box.value); box.value = ''\"`."
+      explanation: |
+        The list and the count come from the same signal: when you add, both update.
+      failure: The task must be added, the count updated, and the field emptied.
+    project-done:
+      title: "Project, stage 2: complete and clear"
+      text: |
+        Now check tasks off and remove them.
+      instructions: |
+        Each checkbox must reflect `done` and change it when checked. The `Clear done` button removes the finished tasks.
+      hints:
+        - "The checkbox: `[checked]=\"task.done\"` and `(change)=\"toggle(task.id)\"`."
+        - "`toggle` uses `map`, as before."
+        - "`clearDone` uses `filter` to keep the ones that aren't done."
+      explanation: |
+        With `map` and `filter`, each operation creates a new list, and the pending count recalculates by itself.
+      failure: Checking a task must lower the count, and `Clear done` remove it.

@@ -1,0 +1,322 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: log
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ theme() }}</p>
+                <button (click)="theme.set('dark')">Dark</button>
+              `,
+            })
+            export class App {
+              theme = signal('light');
+            }
+          solution: |
+            import { Component, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ theme() }}</p>
+                <button (click)="theme.set('dark')">Dark</button>
+              `,
+            })
+            export class App {
+              theme = signal('light');
+
+              constructor() {
+                effect(() => {
+                  console.log(`Theme: ${this.theme()}`);
+                });
+              }
+            }
+      checks:
+        - console: { logs: ["Theme: light"] }
+        - interact: [{ click: "button" }]
+        - console: { logs: ["Theme: light", "Theme: dark"] }
+      rules:
+        - { kind: uses-call, name: effect }
+    - id: cleanup
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="draft" #box (input)="draft.set(box.value)" />
+                <p>{{ draft().length }} characters</p>
+              `,
+            })
+            export class App {
+              draft = signal('');
+
+              constructor() {
+                effect(() => {
+                  console.log(`Saved: ${this.draft()}`);
+                });
+              }
+            }
+          solution: |
+            import { Component, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="draft" #box (input)="draft.set(box.value)" />
+                <p>{{ draft().length }} characters</p>
+              `,
+            })
+            export class App {
+              draft = signal('');
+
+              constructor() {
+                effect((onCleanup) => {
+                  const text = this.draft();
+                  const timer = setTimeout(() => console.log(`Saved: ${text}`), 400);
+                  onCleanup(() => clearTimeout(timer));
+                });
+              }
+            }
+      checks:
+        - interact: [{ type: "#draft", text: "H" }, { type: "#draft", text: "Hi" }]
+        - { console: { logs: ["Saved: Hi"] }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: onCleanup }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="total">Total: {{ total() }}</p>
+                <button (click)="add()">Add 60</button>
+              `,
+            })
+            export class App {
+              items = signal<number[]>([]);
+              total = computed(() => this.items().reduce((sum, price) => sum + price, 0));
+
+              add() {
+                this.items.update((list) => [...list, 60]);
+              }
+            }
+          solution: |
+            import { Component, computed, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="total">Total: {{ total() }}</p>
+                <button (click)="add()">Add 60</button>
+              `,
+            })
+            export class App {
+              items = signal<number[]>([]);
+              total = computed(() => this.items().reduce((sum, price) => sum + price, 0));
+
+              constructor() {
+                effect(() => {
+                  if (this.total() >= 100) {
+                    console.log('Free shipping unlocked');
+                  }
+                });
+              }
+
+              add() {
+                this.items.update((list) => [...list, 60]);
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: ".total", text: "Total: 60" }
+        - console: { logs: [] }
+        - interact: [{ click: "button" }]
+        - console: { logs: ["Free shipping unlocked"] }
+      rules:
+        - { kind: uses-call, name: effect }
+es:
+  slug: effect
+  title: effect
+  summary: Ejecutar algo cada vez que cambian las señales, para efectos fuera de la plantilla.
+  steps:
+    intro:
+      title: Reaccionar a los cambios
+      text: |
+        `effect` ejecuta una función y la vuelve a ejecutar cada vez que cambia alguna señal que leyó. Es para **efectos**: escribir en la consola, guardar en el navegador o hablar con una librería que no conoce Angular.
+
+        ```ts
+        import { Component, effect, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<button (click)="count.set(count() + 1)">Count</button>`,
+        })
+        export class App {
+          count = signal(0);
+
+          constructor() {
+            effect(() => console.log('count is', this.count()));
+          }
+        }
+        ```
+
+        ```text
+        Count
+        ```
+
+        Corre al menos una vez, después de que la pantalla se actualiza, y se destruye junto con el componente. Se crea en el constructor (o al declarar un campo).
+    log:
+      title: Anotar los cambios
+      text: |
+        Registra en la consola cada tema que se elija.
+      instructions: |
+        Crea un efecto que escriba `Theme: ` y el valor de `theme` cada vez que cambie (también el inicial).
+      hints:
+        - "El efecto se crea en el constructor con `effect(() => { ... });`."
+        - Dentro, lee la señal para que quede como dependencia.
+        - "``console.log(`Theme: ${this.theme()}`);``"
+      explanation: |
+        El efecto no necesita que le digas qué observar: observa lo que lee. Al pulsar el botón, vuelve a correr.
+      failure: "La consola debe mostrar `Theme: light` y luego `Theme: dark`, desde un efecto."
+    cleanup:
+      title: Limpiar antes de repetir
+      text: |
+        El efecto actual guarda con cada tecla. Con `onCleanup` puedes cancelar lo que quedó pendiente antes de la siguiente ejecución: así se espera a que el visitante deje de escribir.
+      instructions: |
+        Guarda (escribe `Saved: ` y el texto) solo cuando pasen 400 ms sin cambios.
+      hints:
+        - "La función del efecto recibe `onCleanup`."
+        - Usa `setTimeout` y guarda su identificador.
+        - "`onCleanup(() => clearTimeout(timer));`"
+      explanation: |
+        Cada tecla vuelve a ejecutar el efecto; antes, `onCleanup` cancela el temporizador anterior. Solo el último llega a escribir.
+      failure: Debe guardarse una sola vez, con el texto final, usando `onCleanup`.
+    quiz:
+      title: effect o computed
+      text: |
+        Son parecidos, pero sirven para cosas distintas.
+      question: Quieres mostrar el total de un carrito a partir de sus productos. ¿Qué usas?
+      options:
+        - Un `effect` que escriba el total en una propiedad.
+        - Un `effect` que modifique el DOM directamente.
+        - Un `computed` que sume los productos.
+        - Un temporizador que lo recalcule cada segundo.
+      explanation: |
+        Si el resultado es un valor, es un `computed`. `effect` es para acciones: registrar, guardar o sincronizar algo fuera de Angular.
+    your-turn:
+      title: "Tu turno: envío gratis"
+      text: |
+        Un efecto puede tener condiciones.
+      instructions: |
+        Cuando el total llegue a 100 o más, escribe `Free shipping unlocked` en la consola.
+      hints:
+        - Crea el efecto en el constructor.
+        - "Lee `this.total()` dentro de un `if`."
+        - "`if (this.total() >= 100) console.log('Free shipping unlocked');`"
+      explanation: |
+        El efecto lee la señal calculada, así que corre cada vez que el total cambia; la condición decide si hay algo que hacer.
+      failure: El mensaje debe aparecer al pasar de 100, desde un efecto.
+en:
+  slug: effect
+  title: effect
+  summary: Run something every time signals change, for effects outside the template.
+  steps:
+    intro:
+      title: Reacting to changes
+      text: |
+        `effect` runs a function and runs it again every time a signal it read changes. It's for **side effects**: writing to the console, saving in the browser, or talking to a library that doesn't know Angular.
+
+        ```ts
+        import { Component, effect, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<button (click)="count.set(count() + 1)">Count</button>`,
+        })
+        export class App {
+          count = signal(0);
+
+          constructor() {
+            effect(() => console.log('count is', this.count()));
+          }
+        }
+        ```
+
+        ```text
+        Count
+        ```
+
+        It runs at least once, after the screen updates, and is destroyed along with the component. It's created in the constructor (or when declaring a field).
+    log:
+      title: Logging changes
+      text: |
+        Log in the console each theme that's chosen.
+      instructions: |
+        Create an effect that writes `Theme: ` and the value of `theme` every time it changes (including the initial one).
+      hints:
+        - "The effect is created in the constructor with `effect(() => { ... });`."
+        - Inside, read the signal so it becomes a dependency.
+        - "``console.log(`Theme: ${this.theme()}`);``"
+      explanation: |
+        You don't need to tell the effect what to watch: it watches what it reads. When you press the button, it runs again.
+      failure: "The console must show `Theme: light` and then `Theme: dark`, from an effect."
+    cleanup:
+      title: Clean up before repeating
+      text: |
+        The current effect saves with every key. With `onCleanup` you can cancel what was left pending before the next run: that way you wait until the visitor stops typing.
+      instructions: |
+        Save (write `Saved: ` and the text) only after 400 ms without changes.
+      hints:
+        - "The effect's function receives `onCleanup`."
+        - Use `setTimeout` and keep its identifier.
+        - "`onCleanup(() => clearTimeout(timer));`"
+      explanation: |
+        Each key runs the effect again; before that, `onCleanup` cancels the previous timer. Only the last one gets to write.
+      failure: It must save only once, with the final text, using `onCleanup`.
+    quiz:
+      title: effect or computed
+      text: |
+        They're similar, but good for different things.
+      question: You want to show a cart's total from its products. What do you use?
+      options:
+        - An `effect` that writes the total into a property.
+        - An `effect` that changes the DOM directly.
+        - A `computed` that adds up the products.
+        - A timer that recalculates it every second.
+      explanation: |
+        If the result is a value, it's a `computed`. `effect` is for actions: logging, saving, or syncing something outside Angular.
+    your-turn:
+      title: "Your turn: free shipping"
+      text: |
+        An effect can have conditions.
+      instructions: |
+        When the total reaches 100 or more, write `Free shipping unlocked` to the console.
+      hints:
+        - Create the effect in the constructor.
+        - "Read `this.total()` inside an `if`."
+        - "`if (this.total() >= 100) console.log('Free shipping unlocked');`"
+      explanation: |
+        The effect reads the computed signal, so it runs every time the total changes; the condition decides whether there's anything to do.
+      failure: The message must appear past 100, from an effect.
