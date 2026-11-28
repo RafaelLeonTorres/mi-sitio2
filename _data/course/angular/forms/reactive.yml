@@ -1,0 +1,348 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: control
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input />
+                <p class="hello">Hello,</p>
+              `,
+            })
+            export class App {
+              name = '';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input [formControl]="name" />
+                <p class="hello">Hello, {{ name.value }}</p>
+              `,
+            })
+            export class App {
+              name = new FormControl('Ana', { nonNullable: true });
+            }
+      checks:
+        - render: { selector: "input", value: "Ana" }
+        - interact: [{ type: "input", text: "Grace" }]
+        - render: { selector: ".hello", text: "Hello, Grace" }
+      rules:
+        - { kind: uses-call, name: FormControl }
+    - id: group
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form>
+                  <input id="email" type="email" />
+                  <input id="password" type="password" />
+                  <button>Sign in</button>
+                </form>
+                <p class="status">{{ status() }}</p>
+              `,
+            })
+            export class App {
+              form = new FormGroup({
+                email: new FormControl('', { nonNullable: true }),
+                password: new FormControl('', { nonNullable: true }),
+              });
+              status = signal('');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="signIn()">
+                  <input id="email" type="email" formControlName="email" />
+                  <input id="password" type="password" formControlName="password" />
+                  <button>Sign in</button>
+                </form>
+                <p class="status">{{ status() }}</p>
+              `,
+            })
+            export class App {
+              form = new FormGroup({
+                email: new FormControl('', { nonNullable: true }),
+                password: new FormControl('', { nonNullable: true }),
+              });
+              status = signal('');
+
+              signIn() {
+                this.status.set(`Signed in as ${this.form.value.email}`);
+              }
+            }
+      checks:
+        - interact: [{ type: "#email", text: "ana@example.com" }, { type: "#password", text: "secret" }, { click: "button" }]
+        - render: { selector: ".status", text: "Signed in as ana@example.com" }
+        - console: { errors: none }
+      rules:
+        - { kind: template-uses, name: "formControlName" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="send()">
+                  <input id="message" formControlName="message" />
+                  <button>Send</button>
+                </form>
+                <p class="count">Sent: {{ sent() }}</p>
+              `,
+            })
+            export class App {
+              form = new FormGroup({
+                message: new FormControl('', { nonNullable: true }),
+              });
+              sent = signal(0);
+
+              send() {}
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="send()">
+                  <input id="message" formControlName="message" />
+                  <button>Send</button>
+                </form>
+                <p class="count">Sent: {{ sent() }}</p>
+              `,
+            })
+            export class App {
+              form = new FormGroup({
+                message: new FormControl('', { nonNullable: true }),
+              });
+              sent = signal(0);
+
+              send() {
+                this.sent.update((n) => n + 1);
+                this.form.reset();
+              }
+            }
+      checks:
+        - interact: [{ type: "#message", text: "Hi" }, { click: "button" }]
+        - render: { selector: ".count", text: "Sent: 1" }
+        - render: { selector: "#message", value: "" }
+      rules:
+        - { kind: uses-call, name: reset }
+es:
+  slug: reactivos
+  title: Formularios reactivos
+  summary: Definir el formulario en la clase con FormControl y FormGroup, y enlazarlo en la plantilla.
+  steps:
+    intro:
+      title: El formulario en la clase
+      text: |
+        En un **formulario reactivo**, los controles son objetos de la clase: `FormControl` para un campo y `FormGroup` para un conjunto. La plantilla solo los conecta. Todo viene en `ReactiveFormsModule`.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `
+            <form [formGroup]="form">
+              <input formControlName="city" />
+              <p>City: {{ form.value.city }}</p>
+            </form>
+          `,
+        })
+        export class App {
+          form = new FormGroup({
+            city: new FormControl('Puebla', { nonNullable: true }),
+          });
+        }
+        ```
+
+        ```text
+        City: Puebla
+        ```
+
+        - `[formControl]="campo"` conecta un control suelto.
+        - `[formGroup]="form"` con `formControlName="campo"` conecta un grupo.
+        - `nonNullable` hace que el control nunca sea `null`.
+    control:
+      title: Un control suelto
+      text: |
+        Un solo campo no necesita grupo.
+      instructions: |
+        Crea `name` como un `FormControl` no nulo que empiece en `Ana`, enlázalo al campo y muestra su valor después de `Hello, `.
+      hints:
+        - "`name = new FormControl('Ana', { nonNullable: true });`"
+        - "En el campo: `[formControl]=\"name\"`."
+        - "`Hello, {{ name.value }}`"
+      explanation: |
+        El control guarda el valor; el campo y el texto lo leen y escriben a través de él.
+      failure: El campo debe empezar en `Ana` y el saludo seguir lo escrito.
+    group:
+      title: Iniciar sesión
+      text: |
+        El grupo ya está definido. Falta conectarlo con la plantilla y enviarlo.
+      instructions: |
+        Enlaza el formulario y sus dos campos, y al enviar escribe `Signed in as ` y el correo.
+      hints:
+        - "En el `<form>`: `[formGroup]=\"form\"` y `(ngSubmit)=\"signIn()\"`."
+        - "Cada campo usa `formControlName` con su clave."
+        - "``this.status.set(`Signed in as ${this.form.value.email}`);``"
+      explanation: |
+        `form.value` reúne los valores de todos los controles. Su tipo sale de la definición del grupo.
+      failure: Al enviar debe verse `Signed in as` y el correo escrito.
+    quiz:
+      title: Reactivos o por plantilla
+      text: |
+        Las dos formas resuelven formularios.
+      question: ¿Cuál es una ventaja de los formularios reactivos?
+      options:
+        - No necesitan importar nada.
+        - Guardan los datos en el servidor solos.
+        - La estructura y las reglas están en la clase, fáciles de probar y de componer.
+        - Solo funcionan con un campo.
+      explanation: |
+        Con el modelo en la clase, las validaciones y los cambios se escriben y se prueban en TypeScript, sin depender de la plantilla.
+    your-turn:
+      title: "Tu turno: enviar y limpiar"
+      text: |
+        Después de enviar, un formulario suele volver a su estado inicial.
+      instructions: |
+        En `send()`, suma uno a `sent` y limpia el formulario.
+      hints:
+        - "`this.sent.update((n) => n + 1);`"
+        - Los formularios tienen un método para volver al inicio.
+        - "`this.form.reset();`"
+      explanation: |
+        `reset()` devuelve cada control no nulo a su valor inicial y borra los estados `touched` y `dirty`.
+      failure: Al enviar debe subir la cuenta y vaciarse el campo, con `reset`.
+en:
+  slug: reactive
+  title: Reactive forms
+  summary: Define the form in the class with FormControl and FormGroup, and bind it in the template.
+  steps:
+    intro:
+      title: The form in the class
+      text: |
+        In a **reactive form**, controls are class objects: `FormControl` for a field and `FormGroup` for a set. The template only connects them. Everything comes in `ReactiveFormsModule`.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `
+            <form [formGroup]="form">
+              <input formControlName="city" />
+              <p>City: {{ form.value.city }}</p>
+            </form>
+          `,
+        })
+        export class App {
+          form = new FormGroup({
+            city: new FormControl('Puebla', { nonNullable: true }),
+          });
+        }
+        ```
+
+        ```text
+        City: Puebla
+        ```
+
+        - `[formControl]="field"` connects a standalone control.
+        - `[formGroup]="form"` with `formControlName="field"` connects a group.
+        - `nonNullable` makes the control never `null`.
+    control:
+      title: A standalone control
+      text: |
+        A single field doesn't need a group.
+      instructions: |
+        Create `name` as a non-nullable `FormControl` starting at `Ana`, bind it to the field, and show its value after `Hello, `.
+      hints:
+        - "`name = new FormControl('Ana', { nonNullable: true });`"
+        - "On the field: `[formControl]=\"name\"`."
+        - "`Hello, {{ name.value }}`"
+      explanation: |
+        The control holds the value; the field and the text read and write through it.
+      failure: The field must start at `Ana` and the greeting follow what's typed.
+    group:
+      title: Signing in
+      text: |
+        The group is already defined. It needs to be connected to the template and submitted.
+      instructions: |
+        Bind the form and its two fields, and on submit write `Signed in as ` and the email.
+      hints:
+        - "On the `<form>`: `[formGroup]=\"form\"` and `(ngSubmit)=\"signIn()\"`."
+        - "Each field uses `formControlName` with its key."
+        - "``this.status.set(`Signed in as ${this.form.value.email}`);``"
+      explanation: |
+        `form.value` gathers every control's value. Its type comes from the group's definition.
+      failure: On submit, `Signed in as` and the typed email must show.
+    quiz:
+      title: Reactive or template-driven
+      text: |
+        Both ways solve forms.
+      question: What's an advantage of reactive forms?
+      options:
+        - They don't need to import anything.
+        - They save the data to the server on their own.
+        - The structure and rules are in the class, easy to test and compose.
+        - They only work with one field.
+      explanation: |
+        With the model in the class, validations and changes are written and tested in TypeScript, without depending on the template.
+    your-turn:
+      title: "Your turn: send and clear"
+      text: |
+        After submitting, a form usually goes back to its initial state.
+      instructions: |
+        In `send()`, add one to `sent` and clear the form.
+      hints:
+        - "`this.sent.update((n) => n + 1);`"
+        - Forms have a method to go back to the start.
+        - "`this.form.reset();`"
+      explanation: |
+        `reset()` returns each non-nullable control to its initial value and clears the `touched` and `dirty` states.
+      failure: On submit, the count must go up and the field empty, with `reset`.

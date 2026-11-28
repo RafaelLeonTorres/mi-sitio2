@@ -224,6 +224,19 @@ export async function run(
     });
   }
 
+  // Un enlace o un formulario sin Angular no deben sacar la vista previa de la aplicación.
+  const stayLink = (event: Event) => {
+    if (!event.defaultPrevented && (event.target as Element | null)?.closest?.('a[href]'))
+      event.preventDefault();
+  };
+  const stayForm = (event: Event) => event.preventDefault();
+  window.addEventListener('click', stayLink);
+  window.addEventListener('submit', stayForm);
+  cleanups.push(
+    () => window.removeEventListener('click', stayLink),
+    () => window.removeEventListener('submit', stayForm),
+  );
+
   let app: Started;
   try {
     app = await start(request, libraries, load, log, options, cleanups);

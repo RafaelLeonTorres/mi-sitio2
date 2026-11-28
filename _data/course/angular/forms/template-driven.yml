@@ -1,0 +1,353 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: submit
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form>
+                  <input name="name" placeholder="Name" />
+                  <button>Sign up</button>
+                </form>
+                @if (welcome()) {
+                  <p class="done">{{ welcome() }}</p>
+                }
+              `,
+            })
+            export class App {
+              name = '';
+              welcome = signal('');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form (ngSubmit)="signUp()">
+                  <input name="name" placeholder="Name" [(ngModel)]="name" />
+                  <button>Sign up</button>
+                </form>
+                @if (welcome()) {
+                  <p class="done">{{ welcome() }}</p>
+                }
+              `,
+            })
+            export class App {
+              name = '';
+              welcome = signal('');
+
+              signUp() {
+                this.welcome.set(`Welcome, ${this.name}`);
+              }
+            }
+      checks:
+        - interact: [{ type: "input", text: "Ana" }, { click: "button" }]
+        - render: { selector: ".done", text: "Welcome, Ana" }
+        - console: { errors: none }
+      rules:
+        - { kind: template-uses, name: "(ngSubmit)" }
+        - { kind: template-uses, name: "[(ngModel)]" }
+    - id: required
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form>
+                  <input name="user" [(ngModel)]="user" />
+                  <button>Create account</button>
+                </form>
+              `,
+            })
+            export class App {
+              user = '';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form #form="ngForm">
+                  <input name="user" [(ngModel)]="user" required minlength="3" />
+                  <button [disabled]="form.invalid">Create account</button>
+                </form>
+              `,
+            })
+            export class App {
+              user = '';
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "input", text: "an" }]
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "input", text: "ana" }]
+        - render: { selector: "button", disabled: false }
+      rules:
+        - { kind: template-uses, name: "ngForm" }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form (ngSubmit)="send()">
+                  <select name="topic">
+                    <option value="support">Support</option>
+                    <option value="sales">Sales</option>
+                  </select>
+                  <label><input type="checkbox" name="news" /> Newsletter</label>
+                  <button>Send</button>
+                </form>
+                <p class="summary">{{ summary() }}</p>
+              `,
+            })
+            export class App {
+              topic = 'support';
+              news = false;
+              summary = signal('');
+
+              send() {}
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <form (ngSubmit)="send()">
+                  <select name="topic" [(ngModel)]="topic">
+                    <option value="support">Support</option>
+                    <option value="sales">Sales</option>
+                  </select>
+                  <label><input type="checkbox" name="news" [(ngModel)]="news" /> Newsletter</label>
+                  <button>Send</button>
+                </form>
+                <p class="summary">{{ summary() }}</p>
+              `,
+            })
+            export class App {
+              topic = 'support';
+              news = false;
+              summary = signal('');
+
+              send() {
+                this.summary.set(`Topic: ${this.topic}, newsletter: ${this.news ? 'yes' : 'no'}`);
+              }
+            }
+      checks:
+        - interact: [{ select: "select", value: "sales" }, { click: "input[type=checkbox]" }, { click: "button" }]
+        - render: { selector: ".summary", text: "Topic: sales, newsletter: yes" }
+es:
+  slug: por-plantilla
+  title: Formularios por plantilla
+  summary: ngModel, el estado del formulario con ngForm y el envío con (ngSubmit).
+  steps:
+    intro:
+      title: La plantilla manda
+      text: |
+        En un **formulario por plantilla** los controles se enlazan con `[(ngModel)]` y Angular arma el formulario a partir del HTML. Cada control dentro de un `<form>` necesita un atributo `name`. Todo viene en `FormsModule`.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [FormsModule],
+          template: `
+            <form (ngSubmit)="send()">
+              <input name="email" [(ngModel)]="email" required />
+              <button>Send</button>
+            </form>
+          `,
+        })
+        export class App {
+          email = '';
+
+          send() {
+            console.log(this.email);
+          }
+        }
+        ```
+
+        ```text
+        Send
+        ```
+
+        `(ngSubmit)` se dispara al enviar el formulario (con el botón o con Enter) y evita que la página se recargue. Es la opción sencilla para formularios cortos.
+    submit:
+      title: Enviar
+      text: |
+        El formulario no guarda lo escrito ni hace nada al enviarse.
+      instructions: |
+        Enlaza el campo con `name` y, al enviar, escribe en `welcome` `Welcome, ` y el nombre.
+      hints:
+        - "El campo usa `[(ngModel)]=\"name\"`."
+        - "El formulario escucha `(ngSubmit)`."
+        - "``this.welcome.set(`Welcome, ${this.name}`);``"
+      explanation: |
+        El botón dentro del formulario lo envía; Angular llama a tu método y no recarga la página.
+      failure: Al enviar debe aparecer el saludo con el nombre escrito.
+    required:
+      title: Reglas en el HTML
+      text: |
+        Angular entiende atributos como `required` y `minlength` y calcula si el formulario es válido. `#form="ngForm"` guarda el estado del formulario en una variable.
+      instructions: |
+        Exige un nombre de usuario de al menos 3 caracteres y deshabilita el botón mientras el formulario no sea válido.
+      hints:
+        - "Agrega `required` y `minlength=\"3\"` al campo."
+        - "En el `<form>`: `#form=\"ngForm\"`."
+        - "En el botón: `[disabled]=\"form.invalid\"`."
+      explanation: |
+        `form` es la instancia de `NgForm` que Angular creó para el formulario: sabe si es válido, qué se tocó y qué valores tiene.
+      failure: El botón debe habilitarse solo con 3 caracteres o más.
+    quiz:
+      title: "#form=\"ngForm\""
+      text: |
+        Una variable de plantilla especial.
+      question: "¿Qué guarda `#form=\"ngForm\"` en la etiqueta `<form>`?"
+      options:
+        - La directiva `NgForm`, con el estado y los valores del formulario.
+        - El elemento HTML `<form>`.
+        - Una copia de los datos del componente.
+        - El nombre del formulario para enviarlo al servidor.
+      explanation: |
+        Sin `=\"ngForm\"`, la variable apuntaría al elemento. Con él, apunta a la directiva exportada como `ngForm`, que tiene `valid`, `invalid`, `touched` y `value`.
+    your-turn:
+      title: "Tu turno: contacto"
+      text: |
+        `ngModel` también funciona con listas y casillas.
+      instructions: |
+        Enlaza la lista con `topic` y la casilla con `news`. Al enviar, escribe en `summary` algo como `Topic: sales, newsletter: yes` (o `no`).
+      hints:
+        - "Los dos controles usan `[(ngModel)]`."
+        - "La casilla da un booleano; conviértelo con `?:`."
+        - "``this.summary.set(`Topic: ${this.topic}, newsletter: ${this.news ? 'yes' : 'no'}`);``"
+      explanation: |
+        `ngModel` conoce cada tipo de control: la lista guarda el valor de la opción y la casilla, `true` o `false`.
+      failure: El resumen debe reflejar la lista y la casilla al enviar.
+en:
+  slug: template-driven
+  title: Template-driven forms
+  summary: ngModel, the form state with ngForm, and submitting with (ngSubmit).
+  steps:
+    intro:
+      title: The template drives
+      text: |
+        In a **template-driven form**, controls are bound with `[(ngModel)]` and Angular builds the form from the HTML. Each control inside a `<form>` needs a `name` attribute. Everything comes in `FormsModule`.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [FormsModule],
+          template: `
+            <form (ngSubmit)="send()">
+              <input name="email" [(ngModel)]="email" required />
+              <button>Send</button>
+            </form>
+          `,
+        })
+        export class App {
+          email = '';
+
+          send() {
+            console.log(this.email);
+          }
+        }
+        ```
+
+        ```text
+        Send
+        ```
+
+        `(ngSubmit)` fires when the form is submitted (with the button or Enter) and keeps the page from reloading. It's the simple option for short forms.
+    submit:
+      title: Submitting
+      text: |
+        The form doesn't store what's typed or do anything when submitted.
+      instructions: |
+        Bind the field to `name` and, on submit, write `Welcome, ` and the name into `welcome`.
+      hints:
+        - "The field uses `[(ngModel)]=\"name\"`."
+        - "The form listens to `(ngSubmit)`."
+        - "``this.welcome.set(`Welcome, ${this.name}`);``"
+      explanation: |
+        The button inside the form submits it; Angular calls your method and doesn't reload the page.
+      failure: On submit, the greeting with the typed name must appear.
+    required:
+      title: Rules in the HTML
+      text: |
+        Angular understands attributes like `required` and `minlength` and computes whether the form is valid. `#form="ngForm"` stores the form's state in a variable.
+      instructions: |
+        Require a username of at least 3 characters and disable the button while the form isn't valid.
+      hints:
+        - "Add `required` and `minlength=\"3\"` to the field."
+        - "On the `<form>`: `#form=\"ngForm\"`."
+        - "On the button: `[disabled]=\"form.invalid\"`."
+      explanation: |
+        `form` is the `NgForm` instance Angular created for the form: it knows whether it's valid, what was touched, and which values it holds.
+      failure: The button must enable only with 3 characters or more.
+    quiz:
+      title: "#form=\"ngForm\""
+      text: |
+        A special template variable.
+      question: "What does `#form=\"ngForm\"` on the `<form>` tag store?"
+      options:
+        - The `NgForm` directive, with the form's state and values.
+        - The `<form>` HTML element.
+        - A copy of the component's data.
+        - The form's name to send to the server.
+      explanation: |
+        Without `=\"ngForm\"`, the variable would point to the element. With it, it points to the directive exported as `ngForm`, which has `valid`, `invalid`, `touched`, and `value`.
+    your-turn:
+      title: "Your turn: contact"
+      text: |
+        `ngModel` also works with lists and checkboxes.
+      instructions: |
+        Bind the list to `topic` and the checkbox to `news`. On submit, write into `summary` something like `Topic: sales, newsletter: yes` (or `no`).
+      hints:
+        - "Both controls use `[(ngModel)]`."
+        - "The checkbox gives a boolean; turn it into text with `?:`."
+        - "``this.summary.set(`Topic: ${this.topic}, newsletter: ${this.news ? 'yes' : 'no'}`);``"
+      explanation: |
+        `ngModel` knows each kind of control: the list stores the option's value and the checkbox, `true` or `false`.
+      failure: The summary must reflect the list and the checkbox on submit.

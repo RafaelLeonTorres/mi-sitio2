@@ -1,0 +1,325 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: touched
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input id="name" [formControl]="name" />
+                @if (name.invalid) {
+                  <p class="error">Name is required</p>
+                }
+              `,
+            })
+            export class App {
+              name = new FormControl('', { nonNullable: true, validators: [Validators.required] });
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input id="name" [formControl]="name" />
+                @if (name.invalid && name.touched) {
+                  <p class="error">Name is required</p>
+                }
+              `,
+            })
+            export class App {
+              name = new FormControl('', { nonNullable: true, validators: [Validators.required] });
+            }
+      checks:
+        - render: { selector: ".error", count: 0 }
+        - interact: [{ focus: "#name" }, { blur: "#name" }]
+        - render: { selector: ".error", text: "Name is required" }
+        - interact: [{ type: "#name", text: "Ana" }]
+        - render: { selector: ".error", count: 0 }
+      rules:
+        - { kind: template-uses, name: "touched" }
+    - id: submit
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="title" formControlName="title" />
+                  @if (form.controls.title.touched && form.controls.title.invalid) {
+                    <p class="error">Title is required</p>
+                  }
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({ title: ['', Validators.required] });
+              saved = signal('');
+
+              save() {
+                this.saved.set(`Saved ${this.form.getRawValue().title}`);
+              }
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="title" formControlName="title" />
+                  @if (form.controls.title.touched && form.controls.title.invalid) {
+                    <p class="error">Title is required</p>
+                  }
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({ title: ['', Validators.required] });
+              saved = signal('');
+
+              save() {
+                if (this.form.invalid) {
+                  this.form.markAllAsTouched();
+                  return;
+                }
+                this.saved.set(`Saved ${this.form.getRawValue().title}`);
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: ".error", text: "Title is required" }
+        - render: { selector: ".saved", text: "" }
+        - interact: [{ type: "#title", text: "Report" }, { click: "button" }]
+        - render: { selector: ".saved", text: "Saved Report" }
+        - render: { selector: ".error", count: 0 }
+      rules:
+        - { kind: uses-call, name: markAllAsTouched }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input id="email" [formControl]="email" aria-describedby="email-error" />
+                <p id="email-error" class="error"></p>
+              `,
+            })
+            export class App {
+              email = new FormControl('', {
+                nonNullable: true,
+                validators: [Validators.required, Validators.email],
+              });
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input
+                  id="email"
+                  [formControl]="email"
+                  aria-describedby="email-error"
+                  [attr.aria-invalid]="email.touched && email.invalid"
+                />
+                @if (email.touched) {
+                  @if (email.hasError('required')) {
+                    <p id="email-error" class="error">Email is required</p>
+                  } @else if (email.hasError('email')) {
+                    <p id="email-error" class="error">That isn't an email</p>
+                  }
+                }
+              `,
+            })
+            export class App {
+              email = new FormControl('', {
+                nonNullable: true,
+                validators: [Validators.required, Validators.email],
+              });
+            }
+      checks:
+        - render: { selector: ".error", count: 0 }
+        - interact: [{ focus: "#email" }, { blur: "#email" }]
+        - render: { selector: ".error", text: "Email is required" }
+        - render: { selector: "#email", attr: { aria-invalid: "true" } }
+        - interact: [{ type: "#email", text: "ana" }]
+        - render: { selector: ".error", text: "That isn't an email" }
+        - interact: [{ type: "#email", text: "ana@example.com" }]
+        - render: { selector: ".error", count: 0 }
+        - render: { selector: "#email", attr: { aria-invalid: "false" } }
+      rules:
+        - { kind: template-uses, name: "hasError" }
+es:
+  slug: errores-y-estados
+  title: Errores y estados
+  summary: Cuándo mostrar un error, marcar todo al enviar y mensajes claros y accesibles.
+  steps:
+    intro:
+      title: Los estados de un control
+      text: |
+        Además de `valid` e `invalid`, cada control sabe qué hizo el visitante:
+
+        - `touched`: el campo perdió el foco al menos una vez (`untouched`, nunca).
+        - `dirty`: el visitante cambió el valor (`pristine`, no).
+
+        Mostrar errores antes de que alguien toque un campo molesta; lo habitual es mostrarlos si el control es inválido **y** ya fue tocado, y marcar todos como tocados al intentar enviar con errores (`markAllAsTouched()`).
+
+        Angular también pone clases como `ng-invalid` y `ng-touched` en los campos, útiles para estilos.
+    touched:
+      title: No tan pronto
+      text: |
+        El error aparece antes de que el visitante haga nada.
+      instructions: |
+        Muestra el error solo después de que el campo haya perdido el foco.
+      hints:
+        - La condición necesita dos cosas.
+        - El estado se llama `touched`.
+        - "`@if (name.invalid && name.touched)`"
+      explanation: |
+        El campo se marca como tocado cuando pierde el foco; hasta entonces el formulario no regaña.
+      failure: El error debe aparecer después de salir del campo vacío, con `touched`.
+    submit:
+      title: Al intentar enviar
+      text: |
+        Si el visitante pulsa `Save` sin tocar nada, no ve por qué no pasa nada, y además se guarda un título vacío.
+      instructions: |
+        Si el formulario es inválido al enviar, marca todos los controles como tocados y no guardes.
+      hints:
+        - "Revisa `this.form.invalid` al principio de `save()`."
+        - Hay un método que marca todos los controles.
+        - "`this.form.markAllAsTouched(); return;`"
+      explanation: |
+        Al marcar todo, aparecen los mensajes de los campos con errores, y el guardado se detiene.
+      failure: Enviar vacío debe mostrar el error sin guardar, usando `markAllAsTouched`.
+    quiz:
+      title: dirty o touched
+      text: |
+        Son estados distintos.
+      question: El visitante entra a un campo y sale sin escribir. ¿Cómo queda el control?
+      options:
+        - "`dirty` y `untouched`."
+        - "`pristine` y `touched`."
+        - "`dirty` y `touched`."
+        - "`pristine` y `untouched`."
+      explanation: |
+        Salir del campo lo marca como tocado, pero su valor no cambió: sigue `pristine`.
+    your-turn:
+      title: "Tu turno: mensajes concretos"
+      text: |
+        Un buen mensaje dice qué corregir. `aria-invalid` avisa a los lectores de pantalla, y `aria-describedby` une el campo con su mensaje.
+      instructions: |
+        Después de tocar el campo: `Email is required` si está vacío, o `That isn't an email` si no tiene forma de correo. Pon `aria-invalid` según el estado.
+      hints:
+        - "`email.hasError('required')` y `email.hasError('email')`."
+        - "Envuelve los mensajes en `@if (email.touched)`."
+        - "`[attr.aria-invalid]=\"email.touched && email.invalid\"`"
+      explanation: |
+        Cada error tiene su mensaje, y la persona que usa un lector de pantalla se entera igual.
+      failure: Deben verse mensajes distintos según el error y marcar el campo como inválido.
+en:
+  slug: errors-and-states
+  title: Errors and states
+  summary: When to show an error, marking everything on submit, and clear, accessible messages.
+  steps:
+    intro:
+      title: A control's states
+      text: |
+        Besides `valid` and `invalid`, each control knows what the visitor did:
+
+        - `touched`: the field lost focus at least once (`untouched`, never).
+        - `dirty`: the visitor changed the value (`pristine`, no).
+
+        Showing errors before anyone touches a field is annoying; the usual way is to show them if the control is invalid **and** touched, and mark all of them as touched when trying to submit with errors (`markAllAsTouched()`).
+
+        Angular also puts classes like `ng-invalid` and `ng-touched` on the fields, useful for styles.
+    touched:
+      title: Not so soon
+      text: |
+        The error appears before the visitor does anything.
+      instructions: |
+        Show the error only after the field has lost focus.
+      hints:
+        - The condition needs two things.
+        - The state is called `touched`.
+        - "`@if (name.invalid && name.touched)`"
+      explanation: |
+        The field is marked as touched when it loses focus; until then the form doesn't scold.
+      failure: The error must appear after leaving the empty field, with `touched`.
+    submit:
+      title: When trying to submit
+      text: |
+        If the visitor presses `Save` without touching anything, they don't see why nothing happens, and an empty title gets saved.
+      instructions: |
+        If the form is invalid on submit, mark all controls as touched and don't save.
+      hints:
+        - "Check `this.form.invalid` at the start of `save()`."
+        - There's a method that marks every control.
+        - "`this.form.markAllAsTouched(); return;`"
+      explanation: |
+        Marking everything shows the messages of the fields with errors, and saving stops.
+      failure: Submitting empty must show the error without saving, using `markAllAsTouched`.
+    quiz:
+      title: dirty or touched
+      text: |
+        They're different states.
+      question: The visitor enters a field and leaves without typing. How is the control?
+      options:
+        - "`dirty` and `untouched`."
+        - "`pristine` and `touched`."
+        - "`dirty` and `touched`."
+        - "`pristine` and `untouched`."
+      explanation: |
+        Leaving the field marks it as touched, but its value didn't change: it's still `pristine`.
+    your-turn:
+      title: "Your turn: specific messages"
+      text: |
+        A good message says what to fix. `aria-invalid` tells screen readers, and `aria-describedby` ties the field to its message.
+      instructions: |
+        After the field is touched: `Email is required` if empty, or `That isn't an email` if it doesn't look like one. Set `aria-invalid` according to the state.
+      hints:
+        - "`email.hasError('required')` and `email.hasError('email')`."
+        - "Wrap the messages in `@if (email.touched)`."
+        - "`[attr.aria-invalid]=\"email.touched && email.invalid\"`"
+      explanation: |
+        Each error has its message, and someone using a screen reader finds out too.
+      failure: Different messages must show depending on the error, and the field be marked invalid.

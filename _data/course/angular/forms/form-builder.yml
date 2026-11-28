@@ -1,0 +1,378 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: refactor
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="title" formControlName="title" />
+                  <input id="pages" type="number" formControlName="pages" />
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              form = new FormGroup({
+                title: new FormControl('', { nonNullable: true }),
+                pages: new FormControl(0, { nonNullable: true }),
+              });
+              saved = signal('');
+
+              save() {
+                const { title, pages } = this.form.getRawValue();
+                this.saved.set(`${title} (${pages} pages)`);
+              }
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="title" formControlName="title" />
+                  <input id="pages" type="number" formControlName="pages" />
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                title: '',
+                pages: 0,
+              });
+              saved = signal('');
+
+              save() {
+                const { title, pages } = this.form.getRawValue();
+                this.saved.set(`${title} (${pages} pages)`);
+              }
+            }
+      checks:
+        - interact: [{ type: "#title", text: "Dune" }, { type: "#pages", text: "412" }, { click: "button" }]
+        - render: { selector: ".saved", text: "Dune (412 pages)" }
+      rules:
+        - { kind: uses-call, name: group }
+        - { kind: avoids-call, name: FormControl }
+    - id: nested
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="name" formControlName="name" />
+                  <input id="city" />
+                  <input id="zip" />
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: '',
+              });
+              saved = signal('');
+
+              save() {
+                this.saved.set(this.form.getRawValue().name);
+              }
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="name" formControlName="name" />
+                  <fieldset formGroupName="address">
+                    <input id="city" formControlName="city" />
+                    <input id="zip" formControlName="zip" />
+                  </fieldset>
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: '',
+                address: this.fb.nonNullable.group({
+                  city: '',
+                  zip: '',
+                }),
+              });
+              saved = signal('');
+
+              save() {
+                const { name, address } = this.form.getRawValue();
+                this.saved.set(`${name}, ${address.city} ${address.zip}`);
+              }
+            }
+      checks:
+        - interact: [{ type: "#name", text: "Ana" }, { type: "#city", text: "Puebla" }, { type: "#zip", text: "72000" }, { click: "button" }]
+        - render: { selector: ".saved", text: "Ana, Puebla 72000" }
+      rules:
+        - { kind: template-uses, name: "formGroupName" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="product" formControlName="product" />
+                  <input id="quantity" type="number" formControlName="quantity" />
+                  <button type="button" class="example">Use example</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                product: '',
+                quantity: 1,
+              });
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="product" formControlName="product" />
+                  <input id="quantity" type="number" formControlName="quantity" />
+                  <button type="button" class="example" (click)="useExample()">Use example</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                product: '',
+                quantity: 1,
+              });
+
+              useExample() {
+                this.form.patchValue({ product: 'Notebook', quantity: 3 });
+              }
+            }
+      checks:
+        - interact: [{ click: ".example" }]
+        - render: { selector: "#product", value: "Notebook" }
+        - render: { selector: "#quantity", value: "3" }
+      rules:
+        - { kind: uses-call, name: patchValue }
+es:
+  slug: form-builder
+  title: FormBuilder
+  summary: Armar grupos de formularios con menos código, anidarlos y llenarlos desde la clase.
+  steps:
+    intro:
+      title: El constructor de formularios
+      text: |
+        `FormBuilder` es un servicio que crea grupos con menos escritura. `fb.nonNullable.group({...})` deduce el tipo de cada control a partir de su valor inicial.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `<p>{{ form.getRawValue().title }} x {{ form.getRawValue().copies }}</p>`,
+        })
+        export class App {
+          private fb = inject(FormBuilder);
+          form = this.fb.nonNullable.group({
+            title: 'Emma',
+            copies: 2,
+          });
+        }
+        ```
+
+        ```text
+        Emma x 2
+        ```
+
+        - `getRawValue()` entrega todos los valores, incluidos los de controles deshabilitados.
+        - `patchValue()` cambia algunos controles; `setValue()` exige todos.
+    refactor:
+      title: Menos repetición
+      text: |
+        El mismo grupo, escrito con `FormBuilder`.
+      instructions: |
+        Reescribe el formulario con `fb.nonNullable.group`, sin `new FormControl`.
+      hints:
+        - "`private fb = inject(FormBuilder);`"
+        - "`form = this.fb.nonNullable.group({ title: '', pages: 0 });`"
+        - Quita los imports que sobren.
+      explanation: |
+        Cada clave se vuelve un control con su valor inicial, y el tipo sale solo: `pages` es un número.
+      failure: Usa `FormBuilder` sin crear controles con `new FormControl`.
+    nested:
+      title: Un grupo dentro de otro
+      text: |
+        La dirección es un grupo propio dentro del formulario. En la plantilla se conecta con `formGroupName`.
+      instructions: |
+        Agrega el grupo `address` con `city` y `zip`, conéctalo en un `fieldset` y muestra `Ana, Puebla 72000` al guardar.
+      hints:
+        - "`address: this.fb.nonNullable.group({ city: '', zip: '' })`"
+        - "Envuelve los dos campos en `<fieldset formGroupName=\"address\">`."
+        - "``this.saved.set(`${name}, ${address.city} ${address.zip}`);``"
+      explanation: |
+        El valor del formulario queda anidado igual que sus controles: `address.city`.
+      failure: Al guardar deben verse el nombre y la dirección, con `formGroupName`.
+    quiz:
+      title: nonNullable
+      text: |
+        Un detalle que cambia los tipos.
+      question: ¿Qué cambia al usar `nonNullable`?
+      options:
+        - Los campos no se pueden dejar vacíos.
+        - Al reiniciar, cada control vuelve a su valor inicial y su tipo no incluye `null`.
+        - El formulario no se puede enviar vacío.
+        - Los controles quedan de solo lectura.
+      explanation: |
+        Sin `nonNullable`, `reset()` deja los controles en `null` y TypeScript lo refleja en su tipo. No agrega validaciones.
+    your-turn:
+      title: "Tu turno: un ejemplo"
+      text: |
+        Un botón que llena el formulario desde el código.
+      instructions: |
+        Haz que `Use example` ponga `Notebook` como producto y `3` como cantidad.
+      hints:
+        - "El botón llama a un método con `(click)`."
+        - Hay un método para cambiar varios valores a la vez.
+        - "`this.form.patchValue({ product: 'Notebook', quantity: 3 });`"
+      explanation: |
+        `patchValue` actualiza los controles, y los campos reflejan el cambio. El botón es `type="button"` para no enviar el formulario.
+      failure: El botón debe llenar los dos campos con `patchValue`.
+en:
+  slug: form-builder
+  title: FormBuilder
+  summary: Build form groups with less code, nest them, and fill them from the class.
+  steps:
+    intro:
+      title: The form builder
+      text: |
+        `FormBuilder` is a service that creates groups with less typing. `fb.nonNullable.group({...})` infers each control's type from its initial value.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `<p>{{ form.getRawValue().title }} x {{ form.getRawValue().copies }}</p>`,
+        })
+        export class App {
+          private fb = inject(FormBuilder);
+          form = this.fb.nonNullable.group({
+            title: 'Emma',
+            copies: 2,
+          });
+        }
+        ```
+
+        ```text
+        Emma x 2
+        ```
+
+        - `getRawValue()` gives every value, including disabled controls'.
+        - `patchValue()` changes some controls; `setValue()` requires all of them.
+    refactor:
+      title: Less repetition
+      text: |
+        The same group, written with `FormBuilder`.
+      instructions: |
+        Rewrite the form with `fb.nonNullable.group`, without `new FormControl`.
+      hints:
+        - "`private fb = inject(FormBuilder);`"
+        - "`form = this.fb.nonNullable.group({ title: '', pages: 0 });`"
+        - Remove the unused imports.
+      explanation: |
+        Each key becomes a control with its initial value, and the type comes out on its own: `pages` is a number.
+      failure: Use `FormBuilder` without creating controls with `new FormControl`.
+    nested:
+      title: A group inside another
+      text: |
+        The address is its own group inside the form. In the template it's connected with `formGroupName`.
+      instructions: |
+        Add the `address` group with `city` and `zip`, connect it in a `fieldset`, and show `Ana, Puebla 72000` on save.
+      hints:
+        - "`address: this.fb.nonNullable.group({ city: '', zip: '' })`"
+        - "Wrap both fields in `<fieldset formGroupName=\"address\">`."
+        - "``this.saved.set(`${name}, ${address.city} ${address.zip}`);``"
+      explanation: |
+        The form's value is nested just like its controls: `address.city`.
+      failure: On save, the name and address must show, with `formGroupName`.
+    quiz:
+      title: nonNullable
+      text: |
+        A detail that changes the types.
+      question: What changes when using `nonNullable`?
+      options:
+        - Fields can't be left empty.
+        - On reset, each control goes back to its initial value and its type excludes `null`.
+        - The form can't be submitted empty.
+        - Controls become read-only.
+      explanation: |
+        Without `nonNullable`, `reset()` leaves controls at `null` and TypeScript reflects that in their type. It doesn't add validations.
+    your-turn:
+      title: "Your turn: an example"
+      text: |
+        A button that fills the form from code.
+      instructions: |
+        Make `Use example` set `Notebook` as the product and `3` as the quantity.
+      hints:
+        - "The button calls a method with `(click)`."
+        - There's a method to change several values at once.
+        - "`this.form.patchValue({ product: 'Notebook', quantity: 3 });`"
+      explanation: |
+        `patchValue` updates the controls, and the fields reflect the change. The button is `type="button"` so it doesn't submit the form.
+      failure: The button must fill both fields with `patchValue`.
