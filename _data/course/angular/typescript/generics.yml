@@ -1,0 +1,250 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: last
+      kind: exercise
+      mode: typescript
+      starter: |
+        function last(items: any[]): any {
+          return items[items.length - 1];
+        }
+
+        const letter = last(['a', 'b', 'c']);
+        const number = last([1, 2, 3]);
+
+        console.log(letter);
+        console.log(number);
+      solution: |
+        function last<T>(items: T[]): T | undefined {
+          return items[items.length - 1];
+        }
+
+        const letter = last(['a', 'b', 'c']);
+        const number = last([1, 2, 3]);
+
+        console.log(letter);
+        console.log(number);
+      runs:
+        - stdout: "c\n3\n"
+      rules:
+        - { kind: uses-syntax, name: TypeParameter }
+        - { kind: avoids-syntax, name: AnyKeyword }
+    - id: page
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface Page {
+          items: string[];
+          total: number;
+        }
+
+        const users: Page = { items: [{ name: 'Ana' }], total: 1 };
+
+        console.log(users.items[0]?.name, users.total);
+      solution: |
+        interface Page<T> {
+          items: T[];
+          total: number;
+        }
+
+        const users: Page<{ name: string }> = { items: [{ name: 'Ana' }], total: 1 };
+
+        console.log(users.items[0]?.name, users.total);
+      runs:
+        - stdout: "Ana 1\n"
+      rules:
+        - { kind: uses-syntax, name: TypeParameter }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface User {
+          id: number;
+          name: string;
+        }
+
+        const users: User[] = [
+          { id: 1, name: 'Ana' },
+          { id: 2, name: 'Luis' },
+        ];
+
+        // Write findById, generic and limited to objects with an id.
+      solution: |
+        interface User {
+          id: number;
+          name: string;
+        }
+
+        const users: User[] = [
+          { id: 1, name: 'Ana' },
+          { id: 2, name: 'Luis' },
+        ];
+
+        function findById<T extends { id: number }>(items: T[], id: number): T | undefined {
+          return items.find((item) => item.id === id);
+        }
+
+        console.log(findById(users, 2)?.name);
+        console.log(findById(users, 9)?.name ?? 'not found');
+      runs:
+        - stdout: "Luis\nnot found\n"
+      rules:
+        - { kind: uses-syntax, name: TypeParameter }
+        - { kind: avoids-syntax, name: AnyKeyword }
+es:
+  slug: genericos
+  title: Genéricos básicos
+  summary: Funciones e interfaces que trabajan con cualquier tipo sin perder cuál es.
+  steps:
+    intro:
+      title: Un tipo como parámetro
+      text: |
+        Un **genérico** es un parámetro de tipo: la función o la interfaz lo recibe, como un valor, y lo usa en su firma. Se escribe entre `<` y `>`, y por costumbre se llama `T`.
+
+        ```ts
+        function first<T>(items: T[]): T | undefined {
+          return items[0];
+        }
+
+        console.log(first([3, 4, 5]));
+        console.log(first(['a', 'b'])?.toUpperCase());
+        ```
+
+        ```text
+        3
+        A
+        ```
+
+        TypeScript deduce `T` de lo que le pasas: en la primera llamada es `number` y en la segunda `string`. En Angular verás genéricos en todas partes: `signal<User[]>([])` o `http.get<User>(url)`.
+    last:
+      title: Adiós a any
+      text: |
+        Con `any`, el resultado podría ser cualquier cosa y TypeScript no revisa nada. Un genérico conserva el tipo: si entra un `string[]`, sale un `string`.
+      instructions: |
+        Convierte `last` en una función genérica que devuelva `T | undefined`, sin usar `any`.
+      hints:
+        - "Declara el parámetro de tipo después del nombre: `last<T>`."
+        - "El arreglo es de `T[]`."
+        - "`function last<T>(items: T[]): T | undefined`"
+      explanation: |
+        `T | undefined` también recuerda que un arreglo vacío no tiene último elemento. Ahora `letter` es un texto y `number` un número, y el editor lo sabe.
+      failure: La función debe tener un parámetro de tipo, sin `any`.
+    page:
+      title: Una interfaz genérica
+      text: |
+        Las interfaces también reciben tipos. Una respuesta paginada tiene la misma forma para usuarios, productos o pedidos: solo cambia el tipo de sus elementos.
+      instructions: |
+        Haz genérica la interfaz `Page` y úsala para una página de usuarios con la forma `{ name: string }`.
+      hints:
+        - "`interface Page<T> { items: T[]; total: number; }`"
+        - Al usarla se escribe el tipo entre los signos de menor y mayor.
+        - "`const users: Page<{ name: string }> = ...`"
+      explanation: |
+        `Page<T>` es una plantilla de tipos: `Page<{ name: string }>` tiene `items` de ese tipo. Así defines la forma una sola vez.
+      failure: "`Page` debe ser genérica y el programa debe imprimir `Ana 1`."
+    quiz:
+      title: Qué tipo sale
+      text: |
+        Piensa en cómo se deduce `T`.
+      question: "¿Qué tipo tiene `r` en `const r = first([true, false]);`, con la función `first<T>` de la lectura?"
+      options:
+        - "`any`"
+        - "`boolean[]`"
+        - "`boolean | undefined`"
+        - "`T`"
+      explanation: |
+        El arreglo es de booleanos, así que `T` es `boolean`, y la función devuelve `T | undefined`.
+    your-turn:
+      title: "Tu turno: buscar por id"
+      text: |
+        Con `extends` limitas qué tipos acepta un genérico. `T extends { id: number }` admite cualquier objeto que tenga un `id` numérico, y dentro de la función puedes usarlo.
+      instructions: |
+        Escribe `findById<T extends { id: number }>(items: T[], id: number): T | undefined`. Imprime el nombre del usuario `2` y, para el `9`, `not found`.
+      hints:
+        - "`items.find((item) => item.id === id)` devuelve el primero que coincide."
+        - Usa `?.name` para leer el nombre de algo que puede no existir.
+        - "Para el `9`: `findById(users, 9)?.name ?? 'not found'`."
+      explanation: |
+        La restricción permite leer `item.id` y, a la vez, la función devuelve el tipo completo: con usuarios devuelve `User`, con productos devolvería `Product`.
+      failure: Deben salir `Luis` y `not found`, con una función genérica sin `any`.
+en:
+  slug: generics
+  title: Basic generics
+  summary: Functions and interfaces that work with any type without losing which one it is.
+  steps:
+    intro:
+      title: A type as a parameter
+      text: |
+        A **generic** is a type parameter: the function or interface receives it, like a value, and uses it in its signature. It's written between `<` and `>`, and by convention it's called `T`.
+
+        ```ts
+        function first<T>(items: T[]): T | undefined {
+          return items[0];
+        }
+
+        console.log(first([3, 4, 5]));
+        console.log(first(['a', 'b'])?.toUpperCase());
+        ```
+
+        ```text
+        3
+        A
+        ```
+
+        TypeScript infers `T` from what you pass: in the first call it's `number` and in the second `string`. In Angular you'll see generics everywhere: `signal<User[]>([])` or `http.get<User>(url)`.
+    last:
+      title: Goodbye, any
+      text: |
+        With `any`, the result could be anything and TypeScript checks nothing. A generic keeps the type: if a `string[]` goes in, a `string` comes out.
+      instructions: |
+        Turn `last` into a generic function that returns `T | undefined`, without using `any`.
+      hints:
+        - "Declare the type parameter after the name: `last<T>`."
+        - "The array is `T[]`."
+        - "`function last<T>(items: T[]): T | undefined`"
+      explanation: |
+        `T | undefined` also remembers that an empty array has no last element. Now `letter` is text and `number` is a number, and the editor knows it.
+      failure: The function must have a type parameter, without `any`.
+    page:
+      title: A generic interface
+      text: |
+        Interfaces receive types too. A paged response has the same shape for users, products, or orders: only the type of its items changes.
+      instructions: |
+        Make the `Page` interface generic and use it for a page of users shaped like `{ name: string }`.
+      hints:
+        - "`interface Page<T> { items: T[]; total: number; }`"
+        - When using it, the type goes between angle brackets.
+        - "`const users: Page<{ name: string }> = ...`"
+      explanation: |
+        `Page<T>` is a type template: `Page<{ name: string }>` has `items` of that type. That way you define the shape only once.
+      failure: "`Page` must be generic and the program must print `Ana 1`."
+    quiz:
+      title: Which type comes out
+      text: |
+        Think about how `T` is inferred.
+      question: "What type does `r` have in `const r = first([true, false]);`, with the `first<T>` function from the reading?"
+      options:
+        - "`any`"
+        - "`boolean[]`"
+        - "`boolean | undefined`"
+        - "`T`"
+      explanation: |
+        The array holds booleans, so `T` is `boolean`, and the function returns `T | undefined`.
+    your-turn:
+      title: "Your turn: find by id"
+      text: |
+        With `extends` you limit which types a generic accepts. `T extends { id: number }` allows any object with a numeric `id`, and you can use it inside the function.
+      instructions: |
+        Write `findById<T extends { id: number }>(items: T[], id: number): T | undefined`. Print the name of user `2` and, for `9`, `not found`.
+      hints:
+        - "`items.find((item) => item.id === id)` returns the first match."
+        - Use `?.name` to read the name of something that may not exist.
+        - "For `9`: `findById(users, 9)?.name ?? 'not found'`."
+      explanation: |
+        The constraint lets you read `item.id` and, at the same time, the function returns the full type: with users it returns `User`, with products it would return `Product`.
+      failure: The output must be `Luis` and `not found`, with a generic function without `any`.

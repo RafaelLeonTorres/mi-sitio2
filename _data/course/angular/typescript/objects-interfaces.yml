@@ -1,0 +1,249 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: property
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface User {
+          id: number;
+          name: string;
+        }
+
+        const user: User = { id: 1, name: 'Ana', email: 'ana@example.com' };
+
+        console.log(`${user.name} <${user.email}>`);
+      solution: |
+        interface User {
+          id: number;
+          name: string;
+          email: string;
+        }
+
+        const user: User = { id: 1, name: 'Ana', email: 'ana@example.com' };
+
+        console.log(`${user.name} <${user.email}>`);
+      runs:
+        - stdout: "Ana <ana@example.com>\n"
+    - id: optional
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface Book {
+          title: string;
+          author: string;
+        }
+
+        const books: Book[] = [{ title: 'Emma', author: 'Jane Austen' }, { title: 'Beowulf' }];
+
+        for (const book of books) {
+          console.log(`${book.title}: ${book.author}`);
+        }
+      solution: |
+        interface Book {
+          title: string;
+          author?: string;
+        }
+
+        const books: Book[] = [{ title: 'Emma', author: 'Jane Austen' }, { title: 'Beowulf' }];
+
+        for (const book of books) {
+          console.log(`${book.title}: ${book.author ?? 'unknown'}`);
+        }
+      runs:
+        - stdout: "Emma: Jane Austen\nBeowulf: unknown\n"
+      rules:
+        - { kind: uses-syntax, name: QuestionToken }
+        - { kind: uses-syntax, name: QuestionQuestionToken }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        const course = { title: 'Angular', lessons: 81, published: true };
+      solution: |
+        interface Course {
+          title: string;
+          lessons: number;
+          published: boolean;
+        }
+
+        function describe(course: Course): string {
+          const state = course.published ? 'published' : 'draft';
+          return `${course.title}: ${course.lessons} lessons (${state})`;
+        }
+
+        const course: Course = { title: 'Angular', lessons: 81, published: true };
+
+        console.log(describe(course));
+        console.log(describe({ title: 'RxJS', lessons: 6, published: false }));
+      runs:
+        - stdout: "Angular: 81 lessons (published)\nRxJS: 6 lessons (draft)\n"
+      rules:
+        - { kind: uses-syntax, name: InterfaceDeclaration }
+es:
+  slug: objetos-e-interfaces
+  title: Objetos e interfaces
+  summary: Describir la forma de un objeto, con propiedades opcionales y de solo lectura.
+  steps:
+    intro:
+      title: La forma de un objeto
+      text: |
+        Una **interfaz** describe qué propiedades tiene un objeto y de qué tipo es cada una. TypeScript comprueba que no falte ninguna, que no sobre ninguna al crearlo y que cada una se use bien.
+
+        ```ts
+        interface Product {
+          readonly id: number;
+          name: string;
+          price: number;
+          tags?: string[];
+        }
+
+        const pen: Product = { id: 1, name: 'Pen', price: 12 };
+        pen.price = 15;
+
+        console.log(pen);
+        ```
+
+        ```text
+        { id: 1, name: 'Pen', price: 15 }
+        ```
+
+        `readonly` impide cambiar una propiedad después de crear el objeto, y `?` marca una que puede faltar. En Angular describirás así los datos que llegan de una API.
+    property:
+      title: Falta una propiedad en la interfaz
+      text: |
+        El objeto trae un `email` que la interfaz no declara. TypeScript lo marca dos veces: al crear el objeto y al leer la propiedad.
+      instructions: |
+        Agrega a `User` la propiedad `email`, de tipo texto.
+      hints:
+        - El error habla de una propiedad que no conoce.
+        - Las propiedades de la interfaz van entre sus llaves.
+        - "Agrega la línea `email: string;`."
+      explanation: |
+        La interfaz es el contrato: si un objeto debe traer correo, se declara ahí, y TypeScript avisa si algún `User` no lo tiene o lo tiene con otro tipo.
+      failure: La interfaz debe declarar `email` como texto.
+    optional:
+      title: Una propiedad que puede faltar
+      text: |
+        El segundo libro no tiene autor, y la interfaz lo exige. Con `?` la propiedad es opcional, y su tipo pasa a ser `string | undefined`. El operador `??` da un valor de reserva cuando es `null` o `undefined`.
+      instructions: |
+        Haz opcional el autor y muestra `unknown` cuando un libro no lo tenga.
+      hints:
+        - "La propiedad opcional se escribe `author?: string;`."
+        - "`book.author ?? 'unknown'` usa el texto de reserva si no hay autor."
+        - Cambia la interpolación para usar `??`.
+      explanation: |
+        Al marcar `author?`, TypeScript recuerda que puede faltar. Escribir `?? 'unknown'` decide qué mostrar en ese caso, en lugar de imprimir `undefined`.
+      failure: "Deben salir `Emma: Jane Austen` y `Beowulf: unknown`."
+    quiz:
+      title: Una propiedad de solo lectura
+      text: |
+        Mira esta interfaz y este objeto.
+      question: |
+        Con `interface Point { readonly x: number; y: number }` y `const p: Point = { x: 1, y: 2 };`, ¿qué línea da error?
+      options:
+        - "`p.y = 5;`"
+        - "`console.log(p.x);`"
+        - "`p.x = 5;`"
+        - "`const q: Point = p;`"
+      explanation: |
+        `readonly` solo impide asignar la propiedad después de crear el objeto. Leerla, cambiar `y` o guardar el mismo objeto en otra constante es válido.
+    your-turn:
+      title: "Tu turno: un curso"
+      text: |
+        Una interfaz y una función que la recibe dejan claro qué datos necesita cada parte del programa.
+      instructions: |
+        Declara la interfaz `Course` con `title` (texto), `lessons` (número) y `published` (booleano). Escribe `describe(course: Course): string`, que devuelva por ejemplo `Angular: 81 lessons (published)` (o `draft` si no está publicado). Imprime la descripción de `Angular` (81 lecciones, publicado) y de `RxJS` (6 lecciones, sin publicar).
+      hints:
+        - "El estado sale de `course.published ? 'published' : 'draft'`."
+        - La función arma el texto con una plantilla entre comillas invertidas.
+        - "El segundo se puede pasar directo: `describe({ title: 'RxJS', lessons: 6, published: false })`."
+      explanation: |
+        La interfaz documenta los datos y la función solo acepta objetos con esa forma, escritos antes o en la misma llamada.
+      failure: Deben salir las dos descripciones, usando la interfaz `Course`.
+en:
+  slug: objects-and-interfaces
+  title: Objects and interfaces
+  summary: Describe the shape of an object, with optional and read-only properties.
+  steps:
+    intro:
+      title: The shape of an object
+      text: |
+        An **interface** describes which properties an object has and the type of each one. TypeScript checks that none is missing, that there are no extra ones when you create it, and that each one is used properly.
+
+        ```ts
+        interface Product {
+          readonly id: number;
+          name: string;
+          price: number;
+          tags?: string[];
+        }
+
+        const pen: Product = { id: 1, name: 'Pen', price: 12 };
+        pen.price = 15;
+
+        console.log(pen);
+        ```
+
+        ```text
+        { id: 1, name: 'Pen', price: 15 }
+        ```
+
+        `readonly` prevents changing a property after the object is created, and `?` marks one that may be missing. In Angular you'll describe the data that comes from an API this way.
+    property:
+      title: A property missing from the interface
+      text: |
+        The object brings an `email` that the interface doesn't declare. TypeScript flags it twice: when creating the object and when reading the property.
+      instructions: |
+        Add the `email` property, of type text, to `User`.
+      hints:
+        - The error mentions an unknown property.
+        - Interface properties go between its braces.
+        - "Add the line `email: string;`."
+      explanation: |
+        The interface is the contract: if an object must have an email, it's declared there, and TypeScript warns you if some `User` lacks it or has it with another type.
+      failure: The interface must declare `email` as text.
+    optional:
+      title: A property that may be missing
+      text: |
+        The second book has no author, and the interface requires one. With `?` the property is optional, and its type becomes `string | undefined`. The `??` operator gives a fallback value when it's `null` or `undefined`.
+      instructions: |
+        Make the author optional and show `unknown` when a book doesn't have one.
+      hints:
+        - "An optional property is written `author?: string;`."
+        - "`book.author ?? 'unknown'` uses the fallback text if there's no author."
+        - Change the interpolation to use `??`.
+      explanation: |
+        By marking `author?`, TypeScript remembers it can be missing. Writing `?? 'unknown'` decides what to show in that case, instead of printing `undefined`.
+      failure: "The output must be `Emma: Jane Austen` and `Beowulf: unknown`."
+    quiz:
+      title: A read-only property
+      text: |
+        Look at this interface and this object.
+      question: |
+        With `interface Point { readonly x: number; y: number }` and `const p: Point = { x: 1, y: 2 };`, which line fails?
+      options:
+        - "`p.y = 5;`"
+        - "`console.log(p.x);`"
+        - "`p.x = 5;`"
+        - "`const q: Point = p;`"
+      explanation: |
+        `readonly` only prevents assigning the property after the object is created. Reading it, changing `y`, or storing the same object in another constant is valid.
+    your-turn:
+      title: "Your turn: a course"
+      text: |
+        An interface and a function that receives it make clear which data each part of the program needs.
+      instructions: |
+        Declare the `Course` interface with `title` (text), `lessons` (number), and `published` (boolean). Write `describe(course: Course): string`, which returns for example `Angular: 81 lessons (published)` (or `draft` if it isn't published). Print the description of `Angular` (81 lessons, published) and of `RxJS` (6 lessons, unpublished).
+      hints:
+        - "The state comes from `course.published ? 'published' : 'draft'`."
+        - The function builds the text with a template between backticks.
+        - "The second one can be passed directly: `describe({ title: 'RxJS', lessons: 6, published: false })`."
+      explanation: |
+        The interface documents the data, and the function only accepts objects with that shape, written beforehand or right in the call.
+      failure: Both descriptions must be printed, using the `Course` interface.

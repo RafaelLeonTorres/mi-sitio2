@@ -1,0 +1,287 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: getter
+      kind: exercise
+      mode: typescript
+      starter: |
+        class Account {
+          private balance = 0;
+
+          deposit(amount: number): void {
+            this.balance += amount;
+          }
+        }
+
+        const account = new Account();
+        account.deposit(500);
+        account.deposit(250);
+
+        console.log(account.balance);
+      solution: |
+        class Account {
+          private balance = 0;
+
+          deposit(amount: number): void {
+            this.balance += amount;
+          }
+
+          get total(): number {
+            return this.balance;
+          }
+        }
+
+        const account = new Account();
+        account.deposit(500);
+        account.deposit(250);
+
+        console.log(account.total);
+      runs:
+        - stdout: "750\n"
+      rules:
+        - { kind: uses-syntax, name: PrivateKeyword }
+        - { kind: uses-syntax, name: GetAccessor }
+    - id: shorthand
+      kind: exercise
+      mode: typescript
+      starter: |
+        class Product {
+          name: string;
+          price: number;
+
+          constructor(name: string, price: number) {
+            this.name = name;
+            this.price = price;
+          }
+        }
+
+        const product = new Product('Mug', 120);
+
+        console.log(product.label());
+      solution: |
+        class Product {
+          constructor(
+            readonly name: string,
+            private price: number,
+          ) {}
+
+          label(): string {
+            return `${this.name}: $${this.price}`;
+          }
+        }
+
+        const product = new Product('Mug', 120);
+
+        console.log(product.label());
+      runs:
+        - stdout: "Mug: $120\n"
+      rules:
+        - { kind: uses-syntax, name: ReadonlyKeyword }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface Greeter {
+          greet(): string;
+        }
+
+        // Create the Friendly class that implements Greeter.
+      solution: |
+        interface Greeter {
+          greet(): string;
+        }
+
+        class Friendly implements Greeter {
+          constructor(private readonly name: string) {}
+
+          greet(): string {
+            return `Hello from ${this.name}`;
+          }
+        }
+
+        const greeters: Greeter[] = [new Friendly('Ana'), new Friendly('Luis')];
+
+        for (const greeter of greeters) {
+          console.log(greeter.greet());
+        }
+      runs:
+        - stdout: "Hello from Ana\nHello from Luis\n"
+      rules:
+        - { kind: uses-syntax, name: HeritageClause }
+es:
+  slug: clases-y-modificadores
+  title: Clases y modificadores
+  summary: Campos, constructores, métodos, getters y los modificadores private y readonly.
+  steps:
+    intro:
+      title: Las clases de Angular
+      text: |
+        Un componente de Angular es una **clase**. Una clase agrupa datos (campos) y lo que se hace con ellos (métodos). `private` esconde un miembro fuera de la clase y un **getter** (`get`) expone un valor calculado como si fuera un campo.
+
+        ```ts
+        class Counter {
+          private count = 0;
+
+          increment(): void {
+            this.count++;
+          }
+
+          get value(): number {
+            return this.count;
+          }
+        }
+
+        const counter = new Counter();
+        counter.increment();
+        counter.increment();
+
+        console.log(counter.value);
+        ```
+
+        ```text
+        2
+        ```
+
+        Dentro de la clase, cada miembro se usa con `this.`.
+    getter:
+      title: Un dato privado
+      text: |
+        `balance` es privado: solo la propia clase puede tocarlo. Así nadie cambia el saldo sin pasar por `deposit`.
+      instructions: |
+        Agrega un getter `total` que devuelva el saldo e imprímelo en lugar de `balance`.
+      hints:
+        - "Un getter se escribe `get total(): number { ... }`."
+        - Dentro devuelve `this.balance`.
+        - "Imprime `account.total`, sin paréntesis."
+      explanation: |
+        El getter deja leer el saldo, pero no escribirlo: `account.total = 0` daría error. El campo sigue siendo privado.
+      failure: "`balance` debe seguir siendo privado y el programa debe imprimir `750` desde un getter."
+    shorthand:
+      title: El atajo del constructor
+      text: |
+        Un parámetro del constructor con `readonly`, `private` o `public` crea el campo y lo asigna solo. Es la forma corta que verás en código de Angular anterior para inyectar servicios; hoy se usa más `inject()`.
+      instructions: |
+        Usa ese atajo (`name` de solo lectura y `price` privado) y agrega el método `label()` que devuelva `Mug: $120`.
+      hints:
+        - "El constructor queda `constructor(readonly name: string, private price: number) {}`."
+        - Ya no hace falta declarar los campos arriba ni asignarlos.
+        - "`label()` devuelve el texto `${this.name}: $${this.price}`."
+      explanation: |
+        Los modificadores en los parámetros declaran y asignan los campos en una sola línea. `label` usa ambos con `this`.
+      failure: "Debe imprimir `Mug: $120`, con el nombre de solo lectura declarado en el constructor."
+    quiz:
+      title: private y readonly
+      text: |
+        Cada modificador limita algo distinto.
+      question: ¿Cuál es la diferencia entre `private` y `readonly`?
+      options:
+        - Son sinónimos.
+        - "`private` limita quién usa el miembro; `readonly` impide volver a asignarlo."
+        - "`private` impide cambiarlo; `readonly` lo esconde."
+        - "`readonly` solo existe en las interfaces."
+      explanation: |
+        `private` es sobre el acceso: solo la clase lo ve. `readonly` es sobre cambiarlo: se asigna al crear el objeto y no más. Se pueden combinar: `private readonly`.
+    your-turn:
+      title: "Tu turno: cumplir una interfaz"
+      text: |
+        Una clase puede declarar que cumple una interfaz con `implements`. TypeScript comprueba que tenga todo lo que la interfaz pide.
+      instructions: |
+        Crea la clase `Friendly`, que cumpla `Greeter`, reciba un nombre en el constructor y en `greet()` devuelva `Hello from` y el nombre. Imprime el saludo de `Ana` y de `Luis`.
+      hints:
+        - "`class Friendly implements Greeter { ... }`"
+        - "El nombre llega así: `constructor(private readonly name: string) {}`."
+        - Crea dos instancias, guárdalas en un `Greeter[]` y recórrelas.
+      explanation: |
+        El arreglo es de `Greeter`, no de `Friendly`: cualquier clase que cumpla la interfaz podría ir ahí. Esa idea es la base de la inyección de dependencias.
+      failure: Deben salir los dos saludos, con una clase que implemente `Greeter`.
+en:
+  slug: classes-and-modifiers
+  title: Classes and modifiers
+  summary: Fields, constructors, methods, getters, and the private and readonly modifiers.
+  steps:
+    intro:
+      title: Angular's classes
+      text: |
+        An Angular component is a **class**. A class groups data (fields) and what's done with it (methods). `private` hides a member outside the class, and a **getter** (`get`) exposes a computed value as if it were a field.
+
+        ```ts
+        class Counter {
+          private count = 0;
+
+          increment(): void {
+            this.count++;
+          }
+
+          get value(): number {
+            return this.count;
+          }
+        }
+
+        const counter = new Counter();
+        counter.increment();
+        counter.increment();
+
+        console.log(counter.value);
+        ```
+
+        ```text
+        2
+        ```
+
+        Inside the class, every member is used with `this.`.
+    getter:
+      title: A private piece of data
+      text: |
+        `balance` is private: only the class itself can touch it. That way nobody changes the balance without going through `deposit`.
+      instructions: |
+        Add a `total` getter that returns the balance and print it instead of `balance`.
+      hints:
+        - "A getter is written `get total(): number { ... }`."
+        - Inside, return `this.balance`.
+        - "Print `account.total`, without parentheses."
+      explanation: |
+        The getter lets you read the balance but not write it: `account.total = 0` would be an error. The field is still private.
+      failure: "`balance` must remain private and the program must print `750` from a getter."
+    shorthand:
+      title: The constructor shortcut
+      text: |
+        A constructor parameter with `readonly`, `private`, or `public` creates the field and assigns it by itself. It's the short form you'll see in older Angular code to inject services; today `inject()` is more common.
+      instructions: |
+        Use that shortcut (`name` read-only and `price` private) and add the `label()` method that returns `Mug: $120`.
+      hints:
+        - "The constructor becomes `constructor(readonly name: string, private price: number) {}`."
+        - You no longer need to declare the fields above or assign them.
+        - "`label()` returns the text `${this.name}: $${this.price}`."
+      explanation: |
+        Modifiers on the parameters declare and assign the fields in a single line. `label` uses both with `this`.
+      failure: "It must print `Mug: $120`, with the read-only name declared in the constructor."
+    quiz:
+      title: private and readonly
+      text: |
+        Each modifier limits something different.
+      question: What's the difference between `private` and `readonly`?
+      options:
+        - They're synonyms.
+        - "`private` limits who uses the member; `readonly` prevents assigning it again."
+        - "`private` prevents changing it; `readonly` hides it."
+        - "`readonly` only exists in interfaces."
+      explanation: |
+        `private` is about access: only the class sees it. `readonly` is about changing it: it's assigned when the object is created and never again. They can be combined: `private readonly`.
+    your-turn:
+      title: "Your turn: fulfilling an interface"
+      text: |
+        A class can declare that it fulfills an interface with `implements`. TypeScript checks that it has everything the interface asks for.
+      instructions: |
+        Create the `Friendly` class, which fulfills `Greeter`, receives a name in the constructor, and in `greet()` returns `Hello from` and the name. Print the greeting of `Ana` and of `Luis`.
+      hints:
+        - "`class Friendly implements Greeter { ... }`"
+        - "The name arrives like this: `constructor(private readonly name: string) {}`."
+        - Create two instances, store them in a `Greeter[]`, and loop over them.
+      explanation: |
+        The array is of `Greeter`, not of `Friendly`: any class that fulfills the interface could go there. That idea is the basis of dependency injection.
+      failure: Both greetings must be printed, with a class that implements `Greeter`.

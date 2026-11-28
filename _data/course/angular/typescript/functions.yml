@@ -1,0 +1,215 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: signature
+      kind: exercise
+      mode: typescript
+      starter: |
+        function greet(name) {
+          return `Hi, ${name}!`;
+        }
+
+        console.log(greet('Ana'));
+      solution: |
+        function greet(name: string): string {
+          return `Hi, ${name}!`;
+        }
+
+        console.log(greet('Ana'));
+      runs:
+        - stdout: "Hi, Ana!\n"
+    - id: defaults
+      kind: exercise
+      mode: typescript
+      starter: |
+        function formatPrice(amount: number, currency: string): string {
+          return `$${amount} ${currency}`;
+        }
+
+        console.log(formatPrice(189));
+        console.log(formatPrice(20, 'USD'));
+      solution: |
+        function formatPrice(amount: number, currency = 'MXN'): string {
+          return `$${amount} ${currency}`;
+        }
+
+        console.log(formatPrice(189));
+        console.log(formatPrice(20, 'USD'));
+      runs:
+        - stdout: "$189 MXN\n$20 USD\n"
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        // Write applyDiscount as an arrow function and print both prices.
+      solution: |
+        const applyDiscount = (price: number, percent = 10): number =>
+          price - (price * percent) / 100;
+
+        console.log(applyDiscount(200));
+        console.log(applyDiscount(200, 25));
+      runs:
+        - stdout: "180\n150\n"
+      rules:
+        - { kind: uses-syntax, name: ArrowFunction }
+es:
+  slug: funciones
+  title: Funciones
+  summary: Los tipos de los parámetros y del valor que devuelven, parámetros opcionales y funciones flecha.
+  steps:
+    intro:
+      title: Una función con tipos
+      text: |
+        En una función se escribe el tipo de cada parámetro y, si quieres, el del valor que devuelve. Si no escribes este último, TypeScript lo deduce de los `return`.
+
+        ```ts
+        function total(price: number, quantity: number): number {
+          return price * quantity;
+        }
+
+        const label = (name: string) => `Item: ${name}`;
+
+        console.log(total(20, 3));
+        console.log(label('Pen'));
+        ```
+
+        ```text
+        60
+        Item: Pen
+        ```
+
+        La segunda es una **función flecha**: una forma corta que usarás mucho en Angular. Si su cuerpo es una sola expresión, no necesita llaves ni `return`. Una función que no devuelve nada tiene el tipo `void`.
+    signature:
+      title: Parámetros sin tipo
+      text: |
+        Un parámetro sin tipo quedaría como `any`, que acepta cualquier cosa y apaga las comprobaciones. Con las reglas estrictas (las de un proyecto de Angular), eso es un error: `TS7006`.
+      instructions: |
+        Escribe el tipo del parámetro `name` (un texto) y el del valor que devuelve la función.
+      hints:
+        - Los dos son textos.
+        - "El tipo del resultado va después de los paréntesis: `function greet(...): string`."
+        - "La firma completa es `function greet(name: string): string`."
+      explanation: |
+        Con `name: string`, TypeScript comprueba cada llamada. Escribir también `: string` como resultado hace que, si un día la función devolviera otra cosa, el error aparezca en la función y no donde se usa.
+      failure: La función debe declarar el tipo de su parámetro y el de su resultado.
+    defaults:
+      title: Un valor por omisión
+      text: |
+        Un parámetro con **valor por omisión** (`currency = 'MXN'`) se puede dejar fuera al llamar. Uno **opcional** se marca con `?` (`note?: string`) y vale `undefined` si no llega.
+      instructions: |
+        La primera llamada no pasa la moneda y da error. Haz que `currency` valga `MXN` cuando no se indique.
+      hints:
+        - El error dice que faltan argumentos.
+        - "Un valor por omisión se escribe con `=` después del parámetro."
+        - "Cambia `currency: string` por `currency = 'MXN'`."
+      explanation: |
+        Con un valor por omisión, el tipo se deduce de ese valor, así que no hace falta escribir `: string`. La llamada sin el segundo argumento usa `MXN`.
+      failure: El programa debe imprimir `$189 MXN` y `$20 USD`, sin errores de tipos.
+    quiz:
+      title: El tipo que se deduce
+      text: |
+        El compilador sigue lo que devuelve la función.
+      question: "¿Qué tipo de resultado deduce TypeScript para `const double = (n: number) => n * 2;`?"
+      options:
+        - "`number`, porque multiplica dos números."
+        - "`any`, porque no se escribió."
+        - "`void`, porque no tiene `return`."
+        - Un error, porque las flechas necesitan el tipo escrito.
+      explanation: |
+        Una flecha con una sola expresión la devuelve sin escribir `return`. Como `n * 2` es un número, el resultado se deduce como `number`.
+    your-turn:
+      title: "Tu turno: un descuento"
+      text: |
+        Junta lo anterior: una función flecha con un parámetro que tiene valor por omisión.
+      instructions: |
+        Crea `applyDiscount`, una **función flecha** que recibe `price` (número) y `percent` (por omisión `10`) y devuelve el precio con el descuento. Imprime `applyDiscount(200)` y `applyDiscount(200, 25)`.
+      hints:
+        - "El precio con descuento es `price - (price * percent) / 100`."
+        - "`const applyDiscount = (price: number, percent = 10): number => ...;`"
+        - Imprime cada resultado con `console.log`.
+      explanation: |
+        El parámetro `percent` toma `10` cuando no se pasa, y la flecha devuelve la cuenta sin necesidad de `return`.
+      failure: Debe imprimir `180` y `150`, con una función flecha.
+en:
+  slug: functions
+  title: Functions
+  summary: The types of parameters and return values, optional parameters, and arrow functions.
+  steps:
+    intro:
+      title: A function with types
+      text: |
+        In a function you write the type of each parameter and, if you want, the type of the value it returns. If you don't write the latter, TypeScript infers it from the `return` statements.
+
+        ```ts
+        function total(price: number, quantity: number): number {
+          return price * quantity;
+        }
+
+        const label = (name: string) => `Item: ${name}`;
+
+        console.log(total(20, 3));
+        console.log(label('Pen'));
+        ```
+
+        ```text
+        60
+        Item: Pen
+        ```
+
+        The second one is an **arrow function**: a short form you'll use a lot in Angular. If its body is a single expression, it needs no braces and no `return`. A function that returns nothing has the `void` type.
+    signature:
+      title: Parameters without a type
+      text: |
+        A parameter without a type would be `any`, which accepts anything and turns off the checks. With strict rules (the ones in an Angular project), that's an error: `TS7006`.
+      instructions: |
+        Write the type of the `name` parameter (text) and the type of the value the function returns.
+      hints:
+        - Both are text.
+        - "The return type goes after the parentheses: `function greet(...): string`."
+        - "The full signature is `function greet(name: string): string`."
+      explanation: |
+        With `name: string`, TypeScript checks every call. Also writing `: string` for the result means that if the function ever returned something else, the error would show up in the function and not where it's used.
+      failure: The function must declare the type of its parameter and of its result.
+    defaults:
+      title: A default value
+      text: |
+        A parameter with a **default value** (`currency = 'MXN'`) can be left out of the call. An **optional** one is marked with `?` (`note?: string`) and is `undefined` when it isn't passed.
+      instructions: |
+        The first call doesn't pass the currency and fails. Make `currency` be `MXN` when it isn't given.
+      hints:
+        - The error says arguments are missing.
+        - "A default value is written with `=` after the parameter."
+        - "Change `currency: string` to `currency = 'MXN'`."
+      explanation: |
+        With a default value, the type is inferred from that value, so there's no need to write `: string`. The call without the second argument uses `MXN`.
+      failure: The program must print `$189 MXN` and `$20 USD`, without type errors.
+    quiz:
+      title: The inferred type
+      text: |
+        The compiler follows what the function returns.
+      question: "What return type does TypeScript infer for `const double = (n: number) => n * 2;`?"
+      options:
+        - "`number`, because it multiplies two numbers."
+        - "`any`, because it wasn't written."
+        - "`void`, because it has no `return`."
+        - An error, because arrows need the type written.
+      explanation: |
+        An arrow with a single expression returns it without writing `return`. Since `n * 2` is a number, the result is inferred as `number`.
+    your-turn:
+      title: "Your turn: a discount"
+      text: |
+        Put it all together: an arrow function with a parameter that has a default value.
+      instructions: |
+        Create `applyDiscount`, an **arrow function** that receives `price` (a number) and `percent` (`10` by default) and returns the discounted price. Print `applyDiscount(200)` and `applyDiscount(200, 25)`.
+      hints:
+        - "The discounted price is `price - (price * percent) / 100`."
+        - "`const applyDiscount = (price: number, percent = 10): number => ...;`"
+        - Print each result with `console.log`.
+      explanation: |
+        The `percent` parameter takes `10` when it isn't passed, and the arrow returns the calculation without needing `return`.
+      failure: It must print `180` and `150`, with an arrow function.

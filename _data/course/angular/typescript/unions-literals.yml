@@ -1,0 +1,255 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: narrow
+      kind: exercise
+      mode: typescript
+      starter: |
+        function formatId(id: number | string): string {
+          return id.toUpperCase();
+        }
+
+        console.log(formatId(42));
+        console.log(formatId('abc'));
+      solution: |
+        function formatId(id: number | string): string {
+          if (typeof id === 'number') {
+            return '#' + String(id).padStart(4, '0');
+          }
+          return id.toUpperCase();
+        }
+
+        console.log(formatId(42));
+        console.log(formatId('abc'));
+      runs:
+        - stdout: "#0042\nABC\n"
+    - id: literals
+      kind: exercise
+      mode: typescript
+      starter: |
+        type Status = 'todo' | 'doing' | 'done';
+
+        function label(status: Status): string {
+          switch (status) {
+            case 'todo':
+              return 'To do';
+            case 'doing':
+              return 'In progress';
+          }
+        }
+
+        console.log(label('todo'));
+        console.log(label('finished'));
+      solution: |
+        type Status = 'todo' | 'doing' | 'done';
+
+        function label(status: Status): string {
+          switch (status) {
+            case 'todo':
+              return 'To do';
+            case 'doing':
+              return 'In progress';
+            case 'done':
+              return 'Done';
+          }
+        }
+
+        console.log(label('todo'));
+        console.log(label('done'));
+      runs:
+        - stdout: "To do\nDone\n"
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        type Shape =
+          | { kind: 'circle'; radius: number }
+          | { kind: 'square'; side: number };
+
+        const shapes: Shape[] = [
+          { kind: 'circle', radius: 1 },
+          { kind: 'square', side: 2 },
+        ];
+
+        // Print the area of each shape with two decimals.
+      solution: |
+        type Shape =
+          | { kind: 'circle'; radius: number }
+          | { kind: 'square'; side: number };
+
+        const shapes: Shape[] = [
+          { kind: 'circle', radius: 1 },
+          { kind: 'square', side: 2 },
+        ];
+
+        function area(shape: Shape): number {
+          if (shape.kind === 'circle') {
+            return Math.PI * shape.radius ** 2;
+          }
+          return shape.side ** 2;
+        }
+
+        for (const shape of shapes) {
+          console.log(area(shape).toFixed(2));
+        }
+      runs:
+        - stdout: "3.14\n4.00\n"
+es:
+  slug: uniones-y-literales
+  title: Uniones y tipos literales
+  summary: Un valor que puede ser de varios tipos, valores fijos como tipos y cómo estrechar un tipo.
+  steps:
+    intro:
+      title: "Uno u otro"
+      text: |
+        Una **unión** (`|`) dice que un valor puede ser de uno de varios tipos. Un **tipo literal** es un valor concreto usado como tipo: `'small'` solo acepta ese texto. Juntos describen listas cerradas de opciones, y `type` les pone nombre.
+
+        ```ts
+        type Size = 'small' | 'medium' | 'large';
+
+        function price(size: Size): number {
+          if (size === 'small') return 30;
+          return size === 'medium' ? 40 : 50;
+        }
+
+        console.log(price('medium'));
+        ```
+
+        ```text
+        40
+        ```
+
+        Si escribieras `price('huge')`, TypeScript lo rechazaría antes de correr.
+    narrow:
+      title: Estrechar un tipo
+      text: |
+        Con `number | string` solo puedes usar lo que ambos tipos tienen. Después de un `if (typeof id === 'number')`, TypeScript sabe que dentro es un número y fuera es un texto: a eso se le llama **estrechar** el tipo.
+      instructions: |
+        Haz que un número salga como `#0042` (con ceros hasta cuatro cifras) y un texto en mayúsculas.
+      hints:
+        - "Comprueba primero con `typeof id === 'number'`."
+        - "`String(id).padStart(4, '0')` rellena con ceros."
+        - "Dentro del `if` devuelve `'#' + ...`; fuera, `id.toUpperCase()`."
+      explanation: |
+        `typeof` le dice a TypeScript qué tipo tiene el valor en cada camino, y así permite los métodos de cada uno sin conversiones.
+      failure: Debe imprimir `#0042` y `ABC`.
+    literals:
+      title: Todas las opciones
+      text: |
+        Cuando una función cubre cada valor de una unión de literales con un `switch`, TypeScript sabe que siempre devuelve algo. Si falta un caso, lo marca.
+      instructions: |
+        Agrega el caso `done` (devuelve `Done`) y corrige la segunda llamada para que use `done`.
+      hints:
+        - A la función le falta un `return` para uno de los estados.
+        - "`'finished'` no es un `Status`."
+        - "Agrega `case 'done': return 'Done';` y llama `label('done')`."
+      explanation: |
+        Con los tres casos, la función cubre toda la unión. Si mañana agregas un estado a `Status`, el compilador señalará este `switch` para que lo atiendas.
+      failure: Debe imprimir `To do` y `Done`, sin errores de tipos.
+    quiz:
+      title: Guardar otro tipo
+      text: |
+        Las uniones también valen en variables.
+      question: "¿Qué pasa con `let value: string | number = 'a'; value = 5;`?"
+      options:
+        - Error, porque `value` empezó como texto.
+        - Error, porque una variable no puede cambiar de tipo.
+        - Se convierte el 5 en el texto `'5'`.
+        - Es válido, porque 5 es un número y la unión lo admite.
+      explanation: |
+        El tipo declarado manda: `value` puede guardar textos o números. Si no hubieras escrito la unión, TypeScript habría inferido `string` y la segunda línea fallaría.
+    your-turn:
+      title: "Tu turno: figuras"
+      text: |
+        Una **unión discriminada** junta objetos distintos con una propiedad común (`kind`) que dice cuál es cada uno. Al preguntar por `kind`, TypeScript sabe qué propiedades hay.
+      instructions: |
+        Escribe `area(shape: Shape): number` (el círculo: `Math.PI * radius ** 2`; el cuadrado: `side ** 2`) e imprime el área de cada figura con dos decimales (`toFixed(2)`).
+      hints:
+        - "Pregunta `if (shape.kind === 'circle')`."
+        - Dentro del `if` ya puedes usar `shape.radius`; fuera, `shape.side`.
+        - "Recorre con `for (const shape of shapes) console.log(area(shape).toFixed(2));`."
+      explanation: |
+        `kind` distingue las dos formas. TypeScript no deja leer `radius` de un cuadrado, porque en ese camino sabe que no existe.
+      failure: Deben salir `3.14` y `4.00`.
+en:
+  slug: unions-and-literals
+  title: Unions and literal types
+  summary: A value that can have several types, fixed values used as types, and how to narrow a type.
+  steps:
+    intro:
+      title: One or the other
+      text: |
+        A **union** (`|`) says a value can be one of several types. A **literal type** is a specific value used as a type: `'small'` only accepts that text. Together they describe closed lists of options, and `type` gives them a name.
+
+        ```ts
+        type Size = 'small' | 'medium' | 'large';
+
+        function price(size: Size): number {
+          if (size === 'small') return 30;
+          return size === 'medium' ? 40 : 50;
+        }
+
+        console.log(price('medium'));
+        ```
+
+        ```text
+        40
+        ```
+
+        If you wrote `price('huge')`, TypeScript would reject it before running.
+    narrow:
+      title: Narrowing a type
+      text: |
+        With `number | string` you can only use what both types have. After an `if (typeof id === 'number')`, TypeScript knows it's a number inside and text outside: this is called **narrowing** the type.
+      instructions: |
+        Make a number come out as `#0042` (padded with zeros to four digits) and text in uppercase.
+      hints:
+        - "Check first with `typeof id === 'number'`."
+        - "`String(id).padStart(4, '0')` pads with zeros."
+        - "Inside the `if` return `'#' + ...`; outside, `id.toUpperCase()`."
+      explanation: |
+        `typeof` tells TypeScript which type the value has on each path, so it allows each type's methods without conversions.
+      failure: It must print `#0042` and `ABC`.
+    literals:
+      title: Every option
+      text: |
+        When a function covers each value of a union of literals with a `switch`, TypeScript knows it always returns something. If a case is missing, it flags it.
+      instructions: |
+        Add the `done` case (it returns `Done`) and fix the second call so it uses `done`.
+      hints:
+        - The function is missing a `return` for one of the states.
+        - "`'finished'` isn't a `Status`."
+        - "Add `case 'done': return 'Done';` and call `label('done')`."
+      explanation: |
+        With all three cases, the function covers the whole union. If you add a state to `Status` tomorrow, the compiler will point at this `switch` so you handle it.
+      failure: It must print `To do` and `Done`, without type errors.
+    quiz:
+      title: Storing another type
+      text: |
+        Unions work for variables too.
+      question: "What happens with `let value: string | number = 'a'; value = 5;`?"
+      options:
+        - An error, because `value` started as text.
+        - An error, because a variable can't change type.
+        - The 5 becomes the text `'5'`.
+        - It's valid, because 5 is a number and the union allows it.
+      explanation: |
+        The declared type rules: `value` can hold text or numbers. If you hadn't written the union, TypeScript would have inferred `string` and the second line would fail.
+    your-turn:
+      title: "Your turn: shapes"
+      text: |
+        A **discriminated union** groups different objects with a common property (`kind`) that says which is which. When you ask about `kind`, TypeScript knows which properties exist.
+      instructions: |
+        Write `area(shape: Shape): number` (circle: `Math.PI * radius ** 2`; square: `side ** 2`) and print each shape's area with two decimals (`toFixed(2)`).
+      hints:
+        - "Ask `if (shape.kind === 'circle')`."
+        - Inside the `if` you can use `shape.radius`; outside, `shape.side`.
+        - "Loop with `for (const shape of shapes) console.log(area(shape).toFixed(2));`."
+      explanation: |
+        `kind` tells the two shapes apart. TypeScript won't let you read `radius` from a square, because on that path it knows it doesn't exist.
+      failure: The output must be `3.14` and `4.00`.
