@@ -61,10 +61,39 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v4
 
+  # El navegador del curso de Angular corre en JIT y no revisa los tipos de las plantillas: aquí las
+  # soluciones se compilan con el compilador real, y el transformador del curso se compara con el
+  # oficial. Va en su propio paquete porque compiler-cli pide TypeScript 6 y el repositorio usa el 7.
+  angular-aot:
+    name: Curso de Angular con el compilador real
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tools/angular-aot/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Instalar el compilador de Angular
+        run: npm ci --prefix tools/angular-aot
+
+      - name: Comparar el transformador del curso con el oficial
+        run: node tools/angular-aot/oracle.mjs
+
+      - name: Compilar las soluciones con AOT y strictTemplates
+        run: npm run angular:check
+
   deploy:
     name: Publicar
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, angular-aot]
     runs-on: ubuntu-latest
     permissions:
       pages: write
