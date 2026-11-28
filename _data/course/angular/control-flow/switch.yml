@@ -1,0 +1,361 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: tabs
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            type Tab = 'home' | 'profile' | 'settings';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="tab.set('home')">Home</button>
+                <button (click)="tab.set('profile')">Profile</button>
+                <button (click)="tab.set('settings')">Settings</button>
+                <p class="panel">{{ tab() }}</p>
+              `,
+            })
+            export class App {
+              tab = signal<Tab>('home');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            type Tab = 'home' | 'profile' | 'settings';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="tab.set('home')">Home</button>
+                <button (click)="tab.set('profile')">Profile</button>
+                <button (click)="tab.set('settings')">Settings</button>
+                @switch (tab()) {
+                  @case ('home') {
+                    <p class="panel">Latest news</p>
+                  }
+                  @case ('profile') {
+                    <p class="panel">Your profile</p>
+                  }
+                  @case ('settings') {
+                    <p class="panel">Preferences</p>
+                  }
+                }
+              `,
+            })
+            export class App {
+              tab = signal<Tab>('home');
+            }
+      checks:
+        - render: { selector: ".panel", count: 1, text: "Latest news" }
+        - interact: [{ click: "button:nth-of-type(2)" }]
+        - render: { selector: ".panel", count: 1, text: "Your profile" }
+        - interact: [{ click: "button:nth-of-type(3)" }]
+        - render: { selector: ".panel", count: 1, text: "Preferences" }
+      rules:
+        - { kind: template-uses, name: "@switch" }
+    - id: weekend
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="kind">Day {{ day() }}</p>
+                <button (click)="day.set((day() + 1) % 7)">Next day</button>
+              `,
+            })
+            export class App {
+              // 0 is Sunday, 6 is Saturday
+              day = signal(5);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @switch (day()) {
+                  @case (0)
+                  @case (6) {
+                    <p class="kind">Weekend</p>
+                  }
+                  @default {
+                    <p class="kind">Weekday</p>
+                  }
+                }
+                <button (click)="day.set((day() + 1) % 7)">Next day</button>
+              `,
+            })
+            export class App {
+              // 0 is Sunday, 6 is Saturday
+              day = signal(5);
+            }
+      checks:
+        - render: { selector: ".kind", text: "Weekday" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".kind", text: "Weekend" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".kind", text: "Weekend" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".kind", text: "Weekday" }
+      rules:
+        - { kind: template-uses, name: "@default" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            type Light = 'red' | 'yellow' | 'green';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="signal"></p>
+                <button (click)="next()">Change</button>
+              `,
+            })
+            export class App {
+              light = signal<Light>('red');
+
+              next() {
+                const order: Record<Light, Light> = { red: 'green', green: 'yellow', yellow: 'red' };
+                this.light.set(order[this.light()]);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            type Light = 'red' | 'yellow' | 'green';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @let current = light();
+                @switch (current) {
+                  @case ('red') {
+                    <p class="signal">Stop</p>
+                  }
+                  @case ('yellow') {
+                    <p class="signal">Slow down</p>
+                  }
+                  @case ('green') {
+                    <p class="signal">Go</p>
+                  }
+                  @default never;
+                }
+                <button (click)="next()">Change</button>
+              `,
+            })
+            export class App {
+              light = signal<Light>('red');
+
+              next() {
+                const order: Record<Light, Light> = { red: 'green', green: 'yellow', yellow: 'red' };
+                this.light.set(order[this.light()]);
+              }
+            }
+      checks:
+        - render: { selector: ".signal", text: "Stop" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".signal", text: "Go" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".signal", text: "Slow down" }
+      rules:
+        - { kind: template-uses, name: "@switch" }
+es:
+  slug: switch
+  title: "@switch"
+  summary: Elegir entre varios bloques según un valor, agrupar casos y comprobar que no falte ninguno.
+  steps:
+    intro:
+      title: Un valor, varios bloques
+      text: |
+        `@switch` compara un valor con cada `@case` y muestra el bloque del que coincide. `@default` es lo que se muestra si ninguno coincide. La comparación es estricta, como `===`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @switch (status) {
+              @case ('pending') {
+                <p>Waiting</p>
+              }
+              @case ('shipped') {
+                <p>On the way</p>
+              }
+              @default {
+                <p>Delivered</p>
+              }
+            }
+          `,
+        })
+        export class App {
+          status = 'shipped';
+        }
+        ```
+
+        ```text
+        On the way
+        ```
+
+        No hay `break`: cada caso muestra solo su bloque.
+    tabs:
+      title: Pestañas
+      text: |
+        La señal `tab` solo puede valer uno de tres textos: una unión de literales.
+      instructions: |
+        Con `@switch`, muestra en `.panel` `Latest news` en `home`, `Your profile` en `profile` y `Preferences` en `settings`.
+      hints:
+        - "Empieza con `@switch (tab()) { }`."
+        - "Cada caso es `@case ('home') { <p class=\"panel\">...</p> }`."
+        - Debe haber tres casos, uno por valor.
+      explanation: |
+        Solo el panel del valor actual está en la página. Al cambiar la pestaña, Angular reemplaza uno por otro.
+      failure: Cada pestaña debe mostrar su texto, usando `@switch`.
+    weekend:
+      title: Casos agrupados
+      text: |
+        Dos `@case` seguidos comparten el mismo bloque, como en `case 0: case 6:` de TypeScript.
+      instructions: |
+        Muestra en `.kind` `Weekend` para los días `0` y `6`, y `Weekday` para los demás.
+      hints:
+        - Escribe los dos casos uno debajo del otro, con un solo bloque después.
+        - "Usa `@default` para el resto."
+        - "`@case (0) @case (6) { <p class=\"kind\">Weekend</p> }`"
+      explanation: |
+        Agrupar casos evita repetir el bloque. `@default` cubre cualquier otro número.
+      failure: Sábado y domingo dicen `Weekend`; los demás días, `Weekday`.
+    quiz:
+      title: "@default never"
+      text: |
+        Angular puede comprobar que no falte ningún caso.
+      question: "Con `status()` de tipo `'open' | 'closed'`, ¿para qué sirve `@default never;`?"
+      options:
+        - Para que el bloque por omisión nunca se muestre, aunque el valor no coincida.
+        - Para que el compilador marque un error si falta un caso de la unión.
+        - Para ocultar errores de plantilla.
+        - Es lo mismo que no escribir `@default`.
+      explanation: |
+        El compilador de Angular (con comprobación de tipos) revisa que los casos cubran toda la unión. Si mañana agregas `'archived'` y no su caso, el proyecto no compila.
+    your-turn:
+      title: "Tu turno: el semáforo"
+      text: |
+        El botón cambia la luz en orden. Falta decir qué hacer con cada una.
+      instructions: |
+        Guarda la luz con `@let current = light();` y muestra en `.signal` `Stop` (rojo), `Slow down` (amarillo) o `Go` (verde) con `@switch (current)`, comprobando que no falte ningún caso.
+      hints:
+        - Un caso por cada valor de `Light`.
+        - Al final del `@switch`, la comprobación exhaustiva.
+        - "`@default never;`"
+      explanation: |
+        Con `@default never;`, agregar una cuarta luz al tipo obligaría a decidir qué mostrar. El compilador solo puede comprobarlo sobre una variable, como la de `@let`: cada llamada a `light()` podría devolver otro valor.
+      failure: Cada color debe mostrar su indicación, con `@switch`.
+en:
+  slug: switch
+  title: "@switch"
+  summary: Choose among several blocks based on a value, group cases, and check that none is missing.
+  steps:
+    intro:
+      title: One value, several blocks
+      text: |
+        `@switch` compares a value with each `@case` and shows the block of the one that matches. `@default` is what shows if none matches. The comparison is strict, like `===`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @switch (status) {
+              @case ('pending') {
+                <p>Waiting</p>
+              }
+              @case ('shipped') {
+                <p>On the way</p>
+              }
+              @default {
+                <p>Delivered</p>
+              }
+            }
+          `,
+        })
+        export class App {
+          status = 'shipped';
+        }
+        ```
+
+        ```text
+        On the way
+        ```
+
+        There's no `break`: each case shows only its block.
+    tabs:
+      title: Tabs
+      text: |
+        The `tab` signal can only be one of three strings: a union of literals.
+      instructions: |
+        With `@switch`, show in `.panel` `Latest news` on `home`, `Your profile` on `profile`, and `Preferences` on `settings`.
+      hints:
+        - "Start with `@switch (tab()) { }`."
+        - "Each case is `@case ('home') { <p class=\"panel\">...</p> }`."
+        - There must be three cases, one per value.
+      explanation: |
+        Only the current value's panel is on the page. When the tab changes, Angular swaps one for another.
+      failure: Each tab must show its text, using `@switch`.
+    weekend:
+      title: Grouped cases
+      text: |
+        Two consecutive `@case` blocks share the same block, like TypeScript's `case 0: case 6:`.
+      instructions: |
+        Show `Weekend` in `.kind` for days `0` and `6`, and `Weekday` for the others.
+      hints:
+        - Write the two cases one below the other, with a single block after them.
+        - "Use `@default` for the rest."
+        - "`@case (0) @case (6) { <p class=\"kind\">Weekend</p> }`"
+      explanation: |
+        Grouping cases avoids repeating the block. `@default` covers any other number.
+      failure: Saturday and Sunday say `Weekend`; the other days, `Weekday`.
+    quiz:
+      title: "@default never"
+      text: |
+        Angular can check that no case is missing.
+      question: "With `status()` of type `'open' | 'closed'`, what is `@default never;` for?"
+      options:
+        - So the default block never shows, even if the value doesn't match.
+        - So the compiler reports an error if a case of the union is missing.
+        - To hide template errors.
+        - It's the same as not writing `@default`.
+      explanation: |
+        Angular's compiler (with type checking) verifies that the cases cover the whole union. If you add `'archived'` tomorrow without its case, the project won't compile.
+    your-turn:
+      title: "Your turn: the traffic light"
+      text: |
+        The button changes the light in order. What's missing is saying what to do with each one.
+      instructions: |
+        Store the light with `@let current = light();` and show `Stop` (red), `Slow down` (yellow), or `Go` (green) in `.signal` with `@switch (current)`, checking that no case is missing.
+      hints:
+        - One case for each value of `Light`.
+        - At the end of the `@switch`, the exhaustive check.
+        - "`@default never;`"
+      explanation: |
+        With `@default never;`, adding a fourth light to the type would force you to decide what to show. The compiler can only check this on a variable, like the `@let` one: each call to `light()` could return another value.
+      failure: Each color must show its instruction, with `@switch`.

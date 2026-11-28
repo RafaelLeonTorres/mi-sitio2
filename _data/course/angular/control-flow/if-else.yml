@@ -1,0 +1,323 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: login
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="welcome">Welcome back!</p>
+                <p class="login">Please sign in.</p>
+                <button (click)="loggedIn.set(!loggedIn())">Toggle</button>
+              `,
+            })
+            export class App {
+              loggedIn = signal(false);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (loggedIn()) {
+                  <p class="welcome">Welcome back!</p>
+                } @else {
+                  <p class="login">Please sign in.</p>
+                }
+                <button (click)="loggedIn.set(!loggedIn())">Toggle</button>
+              `,
+            })
+            export class App {
+              loggedIn = signal(false);
+            }
+      checks:
+        - render: { selector: ".welcome", count: 0 }
+        - render: { selector: ".login", text: "Please sign in." }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".welcome", text: "Welcome back!" }
+        - render: { selector: ".login", count: 0 }
+      rules:
+        - { kind: template-uses, name: "@if" }
+        - { kind: template-uses, name: "@else" }
+    - id: levels
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="result">{{ score() }}</p>
+                <button (click)="score.set(95)">Improve</button>
+                <button (click)="score.set(40)">Drop</button>
+              `,
+            })
+            export class App {
+              score = signal(75);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (score() >= 90) {
+                  <p class="result">Excellent</p>
+                } @else if (score() >= 60) {
+                  <p class="result">Passed</p>
+                } @else {
+                  <p class="result">Failed</p>
+                }
+                <button (click)="score.set(95)">Improve</button>
+                <button (click)="score.set(40)">Drop</button>
+              `,
+            })
+            export class App {
+              score = signal(75);
+            }
+      checks:
+        - render: { selector: ".result", count: 1, text: "Passed" }
+        - interact: [{ click: "button:first-of-type" }]
+        - render: { selector: ".result", count: 1, text: "Excellent" }
+        - interact: [{ click: "button:last-of-type" }]
+        - render: { selector: ".result", count: 1, text: "Failed" }
+      rules:
+        - { kind: template-uses, name: "@else if" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="add()">Add apple</button>
+                <p class="cart">{{ items().length }}</p>
+              `,
+            })
+            export class App {
+              items = signal<string[]>([]);
+
+              add() {
+                this.items.update((list) => [...list, 'Apple']);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="add()">Add apple</button>
+                @if (items().length > 0) {
+                  <p class="cart">Items in cart: {{ items().length }}</p>
+                } @else {
+                  <p class="empty">Your cart is empty.</p>
+                }
+              `,
+            })
+            export class App {
+              items = signal<string[]>([]);
+
+              add() {
+                this.items.update((list) => [...list, 'Apple']);
+              }
+            }
+      checks:
+        - render: { selector: ".empty", text: "Your cart is empty." }
+        - render: { selector: ".cart", count: 0 }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: ".cart", text: "Items in cart: 2" }
+        - render: { selector: ".empty", count: 0 }
+      rules:
+        - { kind: template-uses, name: "@if" }
+es:
+  slug: if-y-else
+  title: "@if y @else"
+  summary: Mostrar partes de la plantilla solo cuando se cumple una condición.
+  steps:
+    intro:
+      title: Condiciones en la plantilla
+      text: |
+        El **control de flujo** de Angular escribe condiciones y ciclos dentro de la plantilla, con bloques que empiezan con `@`. El más usado es `@if`: lo que está entre llaves solo existe si la condición es verdadera.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @if (stock === 0) {
+              <p>Sold out</p>
+            } @else if (stock < 5) {
+              <p>Last units</p>
+            } @else {
+              <p>In stock</p>
+            }
+          `,
+        })
+        export class App {
+          stock = 3;
+        }
+        ```
+
+        ```text
+        Last units
+        ```
+
+        Lo que no se muestra no está en la página: Angular lo crea y lo destruye según cambia la condición. No hace falta importar nada.
+    login:
+      title: Uno u otro
+      text: |
+        Los dos mensajes se ven a la vez, y deberían alternar.
+      instructions: |
+        Muestra `Welcome back!` solo cuando `loggedIn` sea verdadero, y `Please sign in.` en caso contrario.
+      hints:
+        - "El bloque es `@if (condición) { ... }`."
+        - "La otra rama va en `@else { ... }`."
+        - "La condición es `loggedIn()`."
+      explanation: |
+        Cada pulsación cambia la señal y Angular reemplaza un párrafo por el otro.
+      failure: Debe verse solo el mensaje que corresponde, con `@if` y `@else`.
+    levels:
+      title: Varios casos
+      text: |
+        `@else if` encadena condiciones: se evalúan en orden y gana la primera que se cumple.
+      instructions: |
+        Muestra en `.result` solo uno de estos textos: `Excellent` con 90 o más, `Passed` con 60 o más, y `Failed` en otro caso.
+      hints:
+        - Empieza por la condición más exigente.
+        - "`@else if (score() >= 60) { ... }`"
+        - La última rama es un `@else` sin condición.
+      explanation: |
+        El orden importa: si preguntaras primero por `>= 60`, un 95 nunca llegaría a `Excellent`.
+      failure: "Con 75 debe decir `Passed`; con 95, `Excellent`; con 40, `Failed`."
+    quiz:
+      title: Guardar el resultado
+      text: |
+        La condición puede ponerle nombre a su valor.
+      question: "¿Qué hace `@if (user(); as person) { ... }`?"
+      options:
+        - Compara `user()` con la variable `person`.
+        - Muestra el bloque si `user()` tiene valor, y dentro lo llama `person`.
+        - Crea la propiedad `person` en la clase.
+        - Da error, porque `@if` no admite `as`.
+      explanation: |
+        `as` guarda el resultado de la expresión en una variable del bloque. Evita llamar varias veces a `user()` y estrecha su tipo: dentro, `person` no es `null`.
+    your-turn:
+      title: "Tu turno: el carrito"
+      text: |
+        Una lista vacía merece un mensaje, no un cero.
+      instructions: |
+        Si hay artículos, muestra en `.cart` `Items in cart: ` y cuántos son; si no, muestra en `.empty` `Your cart is empty.`.
+      hints:
+        - "La condición es `items().length > 0`."
+        - Cada rama tiene su propio párrafo con su clase.
+        - "`@if (items().length > 0) { ... } @else { ... }`"
+      explanation: |
+        La plantilla responde al estado de la señal: con el primer artículo cambia de mensaje sin escribir código en la clase.
+      failure: Sin artículos debe verse el mensaje de carrito vacío; con artículos, la cuenta.
+en:
+  slug: if-and-else
+  title: "@if and @else"
+  summary: Show parts of the template only when a condition is met.
+  steps:
+    intro:
+      title: Conditions in the template
+      text: |
+        Angular's **control flow** writes conditions and loops inside the template, with blocks that start with `@`. The most common one is `@if`: what's between the braces only exists if the condition is true.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @if (stock === 0) {
+              <p>Sold out</p>
+            } @else if (stock < 5) {
+              <p>Last units</p>
+            } @else {
+              <p>In stock</p>
+            }
+          `,
+        })
+        export class App {
+          stock = 3;
+        }
+        ```
+
+        ```text
+        Last units
+        ```
+
+        What isn't shown isn't on the page: Angular creates and destroys it as the condition changes. There's nothing to import.
+    login:
+      title: One or the other
+      text: |
+        Both messages show at once, and they should alternate.
+      instructions: |
+        Show `Welcome back!` only when `loggedIn` is true, and `Please sign in.` otherwise.
+      hints:
+        - "The block is `@if (condition) { ... }`."
+        - "The other branch goes in `@else { ... }`."
+        - "The condition is `loggedIn()`."
+      explanation: |
+        Each press changes the signal and Angular swaps one paragraph for the other.
+      failure: Only the matching message must show, with `@if` and `@else`.
+    levels:
+      title: Several cases
+      text: |
+        `@else if` chains conditions: they're checked in order and the first one that holds wins.
+      instructions: |
+        Show only one of these texts in `.result`: `Excellent` with 90 or more, `Passed` with 60 or more, and `Failed` otherwise.
+      hints:
+        - Start with the strictest condition.
+        - "`@else if (score() >= 60) { ... }`"
+        - The last branch is an `@else` without a condition.
+      explanation: |
+        Order matters: if you asked about `>= 60` first, a 95 would never reach `Excellent`.
+      failure: "With 75 it must say `Passed`; with 95, `Excellent`; with 40, `Failed`."
+    quiz:
+      title: Keeping the result
+      text: |
+        The condition can give its value a name.
+      question: "What does `@if (user(); as person) { ... }` do?"
+      options:
+        - It compares `user()` with the `person` variable.
+        - It shows the block if `user()` has a value, and calls it `person` inside.
+        - It creates the `person` property on the class.
+        - It fails, because `@if` doesn't accept `as`.
+      explanation: |
+        `as` stores the expression's result in a variable of the block. It avoids calling `user()` several times and narrows its type: inside, `person` isn't `null`.
+    your-turn:
+      title: "Your turn: the cart"
+      text: |
+        An empty list deserves a message, not a zero.
+      instructions: |
+        If there are items, show `Items in cart: ` and how many in `.cart`; if not, show `Your cart is empty.` in `.empty`.
+      hints:
+        - "The condition is `items().length > 0`."
+        - Each branch has its own paragraph with its class.
+        - "`@if (items().length > 0) { ... } @else { ... }`"
+      explanation: |
+        The template responds to the signal's state: with the first item it changes the message without any code in the class.
+      failure: With no items the empty-cart message must show; with items, the count.

@@ -1,0 +1,315 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: interaction
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Reviews } from './reviews';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Reviews],
+              template: `
+                <h2>Mug</h2>
+                <app-reviews />
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { Reviews } from './reviews';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Reviews],
+              template: `
+                <h2>Mug</h2>
+                @defer (on interaction) {
+                  <app-reviews />
+                } @placeholder {
+                  <button>Show reviews</button>
+                }
+              `,
+            })
+            export class App {}
+        - name: reviews.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-reviews',
+              template: `<p class="review">"Great mug" — Ana</p>`,
+            })
+            export class Reviews {}
+      checks:
+        - render: { selector: ".review", count: 0 }
+        - render: { selector: "button", text: "Show reviews" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".review", text: "\"Great mug\" — Ana" }
+      rules:
+        - { kind: template-uses, name: "@defer" }
+        - { kind: template-uses, name: "@placeholder" }
+    - id: timer
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="offer">Offer of the day</p>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @defer (on timer(300ms)) {
+                  <p class="offer">Offer of the day</p>
+                } @placeholder {
+                  <p class="wait">Looking for offers…</p>
+                }
+              `,
+            })
+            export class App {}
+      checks:
+        - render: { selector: ".wait", text: "Looking for offers…" }
+        - { render: { selector: ".offer", text: "Offer of the day" }, within: 1500 }
+        - render: { selector: ".wait", count: 0 }
+      rules:
+        - { kind: template-uses, name: "on timer" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="ready.set(true)">Load report</button>
+                <p class="report">Sales went up 12%</p>
+              `,
+            })
+            export class App {
+              ready = signal(false);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="ready.set(true)">Load report</button>
+                @defer (when ready()) {
+                  <p class="report">Sales went up 12%</p>
+                } @placeholder {
+                  <p class="hint">The report loads on demand.</p>
+                }
+              `,
+            })
+            export class App {
+              ready = signal(false);
+            }
+      checks:
+        - render: { selector: ".report", count: 0 }
+        - render: { selector: ".hint", text: "The report loads on demand." }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".report", text: "Sales went up 12%" }
+        - render: { selector: ".hint", count: 0 }
+      rules:
+        - { kind: template-uses, name: "when ready()" }
+es:
+  slug: defer
+  title: "@defer"
+  summary: Dejar para después las partes pesadas de una pantalla y elegir cuándo cargarlas.
+  steps:
+    intro:
+      title: Cargar más tarde
+      text: |
+        `@defer` retrasa un bloque hasta que ocurre su **disparador**. En un proyecto real, además, los componentes que solo se usan ahí van en un archivo aparte que se descarga en ese momento: la primera pantalla pesa menos.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @defer (on interaction) {
+              <p>Full description</p>
+            } @placeholder {
+              <button>Read more</button>
+            }
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Read more
+        ```
+
+        - `on idle` (el predeterminado): cuando el navegador está libre.
+        - `on viewport`: cuando el bloque entra en la pantalla.
+        - `on interaction` y `on hover`: cuando el visitante lo usa o pasa encima.
+        - `on timer(500ms)` y `on immediate`: tras un tiempo, o enseguida.
+        - `when condición`: cuando la condición se vuelve verdadera.
+
+        `@placeholder` se ve antes; `@loading`, mientras carga; y `@error`, si falla. En este curso todo se compila a la vez, así que aquí practicas los disparadores.
+    interaction:
+      title: Al pedirlas
+      text: |
+        Las reseñas (en `reviews.ts`) no siempre se leen. Muéstralas solo cuando alguien las pida.
+      instructions: |
+        Envuelve `<app-reviews />` en un `@defer` que espere una interacción, con un botón `Show reviews` como marcador.
+      hints:
+        - "El disparador es `on interaction`."
+        - El botón va dentro de `@placeholder`.
+        - "`@defer (on interaction) { <app-reviews /> } @placeholder { <button>Show reviews</button> }`"
+      explanation: |
+        El marcador es lo que el visitante ve y toca; al hacer clic, Angular lo cambia por el contenido diferido.
+      failure: Las reseñas deben aparecer solo después de pulsar el botón del marcador.
+    timer:
+      title: Un momento después
+      text: |
+        `on timer` espera el tiempo que le digas.
+      instructions: |
+        Muestra la oferta 300 ms después de arrancar, con un párrafo `.wait` que diga `Looking for offers…` mientras tanto.
+      hints:
+        - "`@defer (on timer(300ms))`"
+        - El texto de espera va en `@placeholder`.
+        - "Usa el carácter `…` (puntos suspensivos)."
+      explanation: |
+        Hasta que el temporizador termina, la página muestra el marcador. Con un disparador así se pueden escalonar secciones secundarias.
+      failure: Primero debe verse el marcador y a los 300 ms, la oferta.
+    quiz:
+      title: Para qué diferir
+      text: |
+        Piensa en un proyecto real.
+      question: ¿Qué ventaja da `@defer` en un proyecto compilado?
+      options:
+        - Hace que las peticiones HTTP sean más rápidas.
+        - Evita que Angular revise la plantilla.
+        - Los componentes del bloque se descargan aparte, cuando se activan.
+        - Guarda el bloque en el almacenamiento del navegador.
+      explanation: |
+        El compilador separa en otro archivo lo que solo usa el bloque diferido. La carga inicial es menor y el resto llega cuando hace falta.
+    your-turn:
+      title: "Tu turno: bajo demanda"
+      text: |
+        `when` conecta el disparador con tus datos.
+      instructions: |
+        Muestra el informe solo cuando `ready` sea verdadero; mientras, un párrafo `.hint` con `The report loads on demand.`.
+      hints:
+        - "`@defer (when ready())`"
+        - El texto de ayuda va en `@placeholder`.
+        - El botón ya cambia la señal.
+      explanation: |
+        `when` se activa cuando la condición se vuelve verdadera. Una vez cargado, el bloque ya no vuelve al marcador.
+      failure: El informe debe aparecer al pulsar el botón, con `@defer (when ready())`.
+en:
+  slug: defer
+  title: "@defer"
+  summary: Leave a screen's heavy parts for later and choose when to load them.
+  steps:
+    intro:
+      title: Loading later
+      text: |
+        `@defer` delays a block until its **trigger** happens. In a real project, the components used only there also go into a separate file that's downloaded at that moment: the first screen weighs less.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @defer (on interaction) {
+              <p>Full description</p>
+            } @placeholder {
+              <button>Read more</button>
+            }
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Read more
+        ```
+
+        - `on idle` (the default): when the browser is free.
+        - `on viewport`: when the block enters the screen.
+        - `on interaction` and `on hover`: when the visitor uses it or hovers over it.
+        - `on timer(500ms)` and `on immediate`: after a while, or right away.
+        - `when condition`: when the condition becomes true.
+
+        `@placeholder` shows before; `@loading`, while loading; and `@error`, if it fails. In this course everything compiles at once, so here you practice the triggers.
+    interaction:
+      title: When asked
+      text: |
+        The reviews (in `reviews.ts`) aren't always read. Show them only when someone asks.
+      instructions: |
+        Wrap `<app-reviews />` in a `@defer` that waits for an interaction, with a `Show reviews` button as placeholder.
+      hints:
+        - "The trigger is `on interaction`."
+        - The button goes inside `@placeholder`.
+        - "`@defer (on interaction) { <app-reviews /> } @placeholder { <button>Show reviews</button> }`"
+      explanation: |
+        The placeholder is what the visitor sees and touches; on click, Angular swaps it for the deferred content.
+      failure: The reviews must appear only after pressing the placeholder button.
+    timer:
+      title: A moment later
+      text: |
+        `on timer` waits for the time you give it.
+      instructions: |
+        Show the offer 300 ms after starting, with a `.wait` paragraph saying `Looking for offers…` meanwhile.
+      hints:
+        - "`@defer (on timer(300ms))`"
+        - The waiting text goes in `@placeholder`.
+        - "Use the `…` character (ellipsis)."
+      explanation: |
+        Until the timer ends, the page shows the placeholder. With a trigger like this you can stagger secondary sections.
+      failure: First the placeholder must show and after 300 ms, the offer.
+    quiz:
+      title: Why defer
+      text: |
+        Think of a real project.
+      question: What advantage does `@defer` give in a compiled project?
+      options:
+        - It makes HTTP requests faster.
+        - It stops Angular from checking the template.
+        - The block's components are downloaded separately, when activated.
+        - It stores the block in the browser's storage.
+      explanation: |
+        The compiler separates into another file what only the deferred block uses. The initial load is smaller and the rest arrives when needed.
+    your-turn:
+      title: "Your turn: on demand"
+      text: |
+        `when` connects the trigger to your data.
+      instructions: |
+        Show the report only when `ready` is true; meanwhile, a `.hint` paragraph with `The report loads on demand.`.
+      hints:
+        - "`@defer (when ready())`"
+        - The help text goes in `@placeholder`.
+        - The button already changes the signal.
+      explanation: |
+        `when` activates when the condition becomes true. Once loaded, the block doesn't go back to the placeholder.
+      failure: The report must appear when pressing the button, with `@defer (when ready())`.
