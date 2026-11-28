@@ -1,0 +1,414 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: product
+      kind: exercise
+      mode: component
+      url: /products/1
+      backend:
+        delay: 100
+        data:
+          products:
+            - { id: 1, name: Mug, price: 150 }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: product.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, input } from '@angular/core';
+            import { ResolveFn } from '@angular/router';
+
+            export interface Product {
+              id: number;
+              name: string;
+              price: number;
+            }
+
+            export const productResolver: ResolveFn<Product | undefined> = () => undefined;
+
+            @Component({
+              selector: 'app-product',
+              template: `<h2>{{ product()?.name }}</h2>`,
+            })
+            export class ProductPage {
+              product = input<Product>();
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, input } from '@angular/core';
+            import { ResolveFn } from '@angular/router';
+
+            export interface Product {
+              id: number;
+              name: string;
+              price: number;
+            }
+
+            export const productResolver: ResolveFn<Product> = (route) => {
+              const id = route.paramMap.get('id');
+              return inject(HttpClient).get<Product>(`/api/products/${id}`);
+            };
+
+            @Component({
+              selector: 'app-product',
+              template: `<h2>{{ product()?.name }}</h2>`,
+            })
+            export class ProductPage {
+              product = input<Product>();
+            }
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { productResolver, ProductPage } from './product';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    {
+                      path: 'products/:id',
+                      component: ProductPage,
+                      resolve: { product: productResolver },
+                    },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - { render: { selector: "h2", text: "Mug" }, within: 2000 }
+        - requests: { url: /api/products/1 }
+    - id: missing
+      kind: exercise
+      mode: component
+      url: /authors/9
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: author.resolver.ts
+          starter: |
+            import { inject } from '@angular/core';
+            import { RedirectCommand, ResolveFn, Router } from '@angular/router';
+
+            export const AUTHORS: Record<string, string> = { '1': 'Jane Austen' };
+
+            export const authorResolver: ResolveFn<string> = (route) => {
+              return AUTHORS[route.paramMap.get('id') ?? ''] ?? '';
+            };
+          solution: |
+            import { inject } from '@angular/core';
+            import { RedirectCommand, ResolveFn, Router } from '@angular/router';
+
+            export const AUTHORS: Record<string, string> = { '1': 'Jane Austen' };
+
+            export const authorResolver: ResolveFn<string> = (route) => {
+              const name = AUTHORS[route.paramMap.get('id') ?? ''];
+              if (name) return name;
+              return new RedirectCommand(inject(Router).parseUrl('/not-found'));
+            };
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component, input } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { authorResolver } from './author.resolver';
+
+            @Component({ selector: 'app-author', template: '<h2>{{ author() }}</h2>' })
+            export class Author {
+              author = input('');
+            }
+
+            @Component({ selector: 'app-missing', template: '<h2>Not found</h2>' })
+            export class Missing {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    { path: 'authors/:id', component: Author, resolve: { author: authorResolver } },
+                    { path: 'not-found', component: Missing },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - url: /not-found
+        - render: { selector: "h2", text: "Not found" }
+        - interact: [{ navigate: /authors/1 }]
+        - render: { selector: "h2", text: "Jane Austen" }
+      rules:
+        - { kind: uses-call, name: RedirectCommand }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /ranking
+      backend:
+        data:
+          players:
+            - { id: 1, name: Luis, score: 40 }
+            - { id: 2, name: Ana, score: 90 }
+            - { id: 3, name: Sofia, score: 70 }
+        routes:
+          - { path: /api/players, collection: players }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: ranking.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, input } from '@angular/core';
+            import { ResolveFn } from '@angular/router';
+            import { map } from 'rxjs';
+
+            export interface Player {
+              id: number;
+              name: string;
+              score: number;
+            }
+
+            export const rankingResolver: ResolveFn<Player[]> = () =>
+              inject(HttpClient).get<Player[]>('/api/players');
+
+            @Component({
+              selector: 'app-ranking',
+              template: `
+                <ol>
+                  @for (player of players(); track player.id) {
+                    <li>{{ player.name }}</li>
+                  }
+                </ol>
+              `,
+            })
+            export class Ranking {
+              players = input<Player[]>([]);
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, input } from '@angular/core';
+            import { ResolveFn } from '@angular/router';
+            import { map } from 'rxjs';
+
+            export interface Player {
+              id: number;
+              name: string;
+              score: number;
+            }
+
+            export const rankingResolver: ResolveFn<Player[]> = () =>
+              inject(HttpClient)
+                .get<Player[]>('/api/players')
+                .pipe(map((players) => [...players].sort((a, b) => b.score - a.score)));
+
+            @Component({
+              selector: 'app-ranking',
+              template: `
+                <ol>
+                  @for (player of players(); track player.id) {
+                    <li>{{ player.name }}</li>
+                  }
+                </ol>
+              `,
+            })
+            export class Ranking {
+              players = input<Player[]>([]);
+            }
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Ranking, rankingResolver } from './ranking';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [{ path: 'ranking', component: Ranking, resolve: { players: rankingResolver } }],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - { render: { selector: "li", texts: ["Ana", "Sofia", "Luis"] }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: map }
+es:
+  slug: resolvers
+  title: Resolvers
+  summary: Tener los datos listos antes de mostrar una pantalla.
+  steps:
+    intro:
+      title: Datos antes de la pantalla
+      text: |
+        Un **resolver** es una función que el enrutador ejecuta antes de mostrar una ruta. Espera a que termine (promesa u observable) y entrega el resultado; con `withComponentInputBinding()`, llega como entrada del componente.
+
+        ```ts
+        export const productResolver: ResolveFn<Product> = (route) =>
+          inject(HttpClient).get<Product>(`/api/products/${route.paramMap.get('id')}`);
+
+        // route
+        { path: 'products/:id', component: ProductPage, resolve: { product: productResolver } }
+        ```
+
+        La pantalla aparece completa, pero la navegación tarda lo que tarde el resolver. Para mostrar algo mientras llega, `httpResource` dentro del componente suele ser mejor.
+    product:
+      title: El producto, listo
+      text: |
+        La ruta ya declara el resolver `product`, pero no pide nada.
+      instructions: |
+        Haz que `productResolver` pida `/api/products/` seguido del `id` de la ruta.
+      hints:
+        - "El `id` está en `route.paramMap.get('id')`."
+        - "Usa `inject(HttpClient)` dentro del resolver."
+        - "Devuelve el observable: el enrutador se suscribe."
+      explanation: |
+        El componente recibe el producto ya cargado, sin escribir carga ni suscripciones.
+      failure: Debe mostrarse el nombre del producto pedido por el resolver.
+    missing:
+      title: Cuando no existe
+      text: |
+        No hay autor `9`, y la pantalla queda vacía.
+      instructions: |
+        Si el autor no existe, redirige a `/not-found` devolviendo un `RedirectCommand`.
+      hints:
+        - Revisa si el nombre existe antes de devolverlo.
+        - "`new RedirectCommand(inject(Router).parseUrl('/not-found'))`"
+        - El resolver puede devolver el dato o la redirección.
+      explanation: |
+        El resolver decide: entrega el dato o manda a otra ruta antes de crear la pantalla.
+      failure: Un autor inexistente debe llevar a `Not found`, usando `RedirectCommand`.
+    quiz:
+      title: Cuándo aparece
+      text: |
+        Piensa en el orden.
+      question: ¿Cuándo se crea el componente de una ruta con resolver?
+      options:
+        - Antes de ejecutar el resolver.
+        - Al mismo tiempo que el resolver.
+        - Después de que el resolver entrega sus datos.
+        - Solo si el resolver falla.
+      explanation: |
+        El enrutador espera los datos y luego activa la ruta, por eso el componente los tiene desde el principio.
+    your-turn:
+      title: "Tu turno: el ranking ordenado"
+      text: |
+        Un resolver también puede preparar los datos.
+      instructions: |
+        Haz que `rankingResolver` entregue los jugadores ordenados de mayor a menor puntaje, usando `map`.
+      hints:
+        - "`.pipe(map((players) => ...))`"
+        - "Ordena una copia: `[...players].sort(...)`."
+        - "La comparación es `b.score - a.score`."
+      explanation: |
+        El componente solo dibuja: la preparación quedó antes de la pantalla. Ordenar una copia evita modificar la respuesta original.
+      failure: La lista debe salir ordenada por puntaje, de mayor a menor.
+en:
+  slug: resolvers
+  title: Resolvers
+  summary: Have the data ready before showing a screen.
+  steps:
+    intro:
+      title: Data before the screen
+      text: |
+        A **resolver** is a function the router runs before showing a route. It waits for it to finish (promise or observable) and hands over the result; with `withComponentInputBinding()`, it arrives as a component input.
+
+        ```ts
+        export const productResolver: ResolveFn<Product> = (route) =>
+          inject(HttpClient).get<Product>(`/api/products/${route.paramMap.get('id')}`);
+
+        // route
+        { path: 'products/:id', component: ProductPage, resolve: { product: productResolver } }
+        ```
+
+        The screen appears complete, but navigation takes as long as the resolver does. To show something while it arrives, `httpResource` inside the component is usually better.
+    product:
+      title: The product, ready
+      text: |
+        The route already declares the `product` resolver, but it requests nothing.
+      instructions: |
+        Make `productResolver` request `/api/products/` followed by the route's `id`.
+      hints:
+        - "The `id` is in `route.paramMap.get('id')`."
+        - "Use `inject(HttpClient)` inside the resolver."
+        - "Return the observable: the router subscribes."
+      explanation: |
+        The component receives the product already loaded, without writing loading or subscriptions.
+      failure: The name of the product requested by the resolver must show.
+    missing:
+      title: When it doesn't exist
+      text: |
+        There's no author `9`, and the screen is empty.
+      instructions: |
+        If the author doesn't exist, redirect to `/not-found` by returning a `RedirectCommand`.
+      hints:
+        - Check whether the name exists before returning it.
+        - "`new RedirectCommand(inject(Router).parseUrl('/not-found'))`"
+        - The resolver can return the data or the redirect.
+      explanation: |
+        The resolver decides: it delivers the data or sends you to another route before creating the screen.
+      failure: A nonexistent author must lead to `Not found`, using `RedirectCommand`.
+    quiz:
+      title: When it appears
+      text: |
+        Think about the order.
+      question: When is the component of a route with a resolver created?
+      options:
+        - Before running the resolver.
+        - At the same time as the resolver.
+        - After the resolver delivers its data.
+        - Only if the resolver fails.
+      explanation: |
+        The router waits for the data and then activates the route, which is why the component has it from the start.
+    your-turn:
+      title: "Your turn: the sorted ranking"
+      text: |
+        A resolver can also prepare the data.
+      instructions: |
+        Make `rankingResolver` deliver the players sorted from highest to lowest score, using `map`.
+      hints:
+        - "`.pipe(map((players) => ...))`"
+        - "Sort a copy: `[...players].sort(...)`."
+        - "The comparison is `b.score - a.score`."
+      explanation: |
+        The component only draws: the preparation happened before the screen. Sorting a copy avoids modifying the original response.
+      failure: The list must be sorted by score, highest first.

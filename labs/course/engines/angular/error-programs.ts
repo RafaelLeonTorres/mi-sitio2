@@ -48,6 +48,18 @@ export class Child {
 @Component({ selector: 'app-root', imports: [Child], template: '<app-child name="x" />' })
 export class App {}`,
   },
+  NG04002: {
+    mode: 'component',
+    code: `import { ApplicationConfig, Component, inject } from '@angular/core';
+import { provideRouter, Router } from '@angular/router';
+@Component({ selector: 'app-root', template: '' })
+export class App {
+  constructor() {
+    inject(Router).navigateByUrl('/nowhere').catch((error) => console.error(error));
+  }
+}
+export const appConfig: ApplicationConfig = { providers: [provideRouter([])] };`,
+  },
   TS2304: typescript('console.log(missing);'),
   TS2322: typescript("const id: number = '42';"),
   TS2339: typescript("const user = { name: 'Ana' };\nconsole.log(user.age);"),

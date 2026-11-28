@@ -1,0 +1,374 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: auth
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `<a routerLink="/admin">Admin</a> <router-outlet />`,
+            })
+            export class App {}
+        - name: auth.ts
+          starter: |
+            import { inject, Injectable, signal } from '@angular/core';
+            import { CanActivateFn, Router } from '@angular/router';
+
+            @Injectable({ providedIn: 'root' })
+            export class Session {
+              loggedIn = signal(false);
+            }
+
+            export const authGuard: CanActivateFn = () => true;
+          solution: |
+            import { inject, Injectable, signal } from '@angular/core';
+            import { CanActivateFn, Router } from '@angular/router';
+
+            @Injectable({ providedIn: 'root' })
+            export class Session {
+              loggedIn = signal(false);
+            }
+
+            export const authGuard: CanActivateFn = () => {
+              const session = inject(Session);
+              const router = inject(Router);
+              return session.loggedIn() ? true : router.parseUrl('/login');
+            };
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component, inject } from '@angular/core';
+            import { provideRouter, Router } from '@angular/router';
+            import { authGuard, Session } from './auth';
+
+            @Component({ selector: 'app-login', template: '<button (click)="enter()">Sign in</button>' })
+            export class Login {
+              private session = inject(Session);
+              private router = inject(Router);
+
+              enter() {
+                this.session.loggedIn.set(true);
+                this.router.navigate(['/admin']);
+              }
+            }
+
+            @Component({ selector: 'app-admin', template: '<h2>Admin panel</h2>' })
+            export class Admin {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: 'admin', component: Admin, canActivate: [authGuard] },
+                  { path: 'login', component: Login },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a" }]
+        - url: /login
+        - render: { selector: "h2", count: 0 }
+        - interact: [{ click: "button" }]
+        - url: /admin
+        - render: { selector: "h2", text: "Admin panel" }
+      rules:
+        - { kind: uses-call, name: parseUrl }
+    - id: leave
+      kind: exercise
+      mode: component
+      url: /editor
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `<a routerLink="/">Home</a> <router-outlet />`,
+            })
+            export class App {}
+        - name: editor.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { CanDeactivateFn } from '@angular/router';
+
+            @Component({
+              selector: 'app-editor',
+              template: `
+                <textarea (input)="dirty.set(true)"></textarea>
+                <button (click)="dirty.set(false)">Save</button>
+              `,
+            })
+            export class Editor {
+              dirty = signal(false);
+            }
+
+            export const unsavedGuard: CanDeactivateFn<Editor> = () => true;
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { CanDeactivateFn } from '@angular/router';
+
+            @Component({
+              selector: 'app-editor',
+              template: `
+                <textarea (input)="dirty.set(true)"></textarea>
+                <button (click)="dirty.set(false)">Save</button>
+              `,
+            })
+            export class Editor {
+              dirty = signal(false);
+            }
+
+            export const unsavedGuard: CanDeactivateFn<Editor> = (editor) => !editor.dirty();
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Editor, unsavedGuard } from './editor';
+
+            @Component({ selector: 'app-home', template: '<h2>Home</h2>' })
+            export class Home {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: '', component: Home },
+                  { path: 'editor', component: Editor, canDeactivate: [unsavedGuard] },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ type: "textarea", text: "Draft" }, { click: "a" }]
+        - url: /editor
+        - render: { selector: "textarea", count: 1 }
+        - interact: [{ click: "button" }, { click: "a" }]
+        - url: /
+        - render: { selector: "h2", text: "Home" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /reports
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: role.guard.ts
+          starter: |
+            import { inject, Injectable } from '@angular/core';
+            import { CanActivateFn, Router } from '@angular/router';
+
+            @Injectable({ providedIn: 'root' })
+            export class CurrentUser {
+              role = 'editor';
+            }
+
+            export function requireRole(role: string): CanActivateFn {
+              return () => true;
+            }
+          solution: |
+            import { inject, Injectable } from '@angular/core';
+            import { CanActivateFn, Router } from '@angular/router';
+
+            @Injectable({ providedIn: 'root' })
+            export class CurrentUser {
+              role = 'editor';
+            }
+
+            export function requireRole(role: string): CanActivateFn {
+              return () => {
+                const user = inject(CurrentUser);
+                const router = inject(Router);
+                return user.role === role || router.parseUrl('/denied');
+              };
+            }
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { requireRole } from './role.guard';
+
+            @Component({ selector: 'app-reports', template: '<h2>Reports</h2>' })
+            export class Reports {}
+
+            @Component({ selector: 'app-drafts', template: '<h2>Drafts</h2>' })
+            export class Drafts {}
+
+            @Component({ selector: 'app-denied', template: '<h2>Access denied</h2>' })
+            export class Denied {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: 'reports', component: Reports, canActivate: [requireRole('admin')] },
+                  { path: 'drafts', component: Drafts, canActivate: [requireRole('editor')] },
+                  { path: 'denied', component: Denied },
+                ]),
+              ],
+            };
+      checks:
+        - url: /denied
+        - render: { selector: "h2", text: "Access denied" }
+        - interact: [{ navigate: /drafts }]
+        - render: { selector: "h2", text: "Drafts" }
+es:
+  slug: guards
+  title: Guards
+  summary: Decidir si se puede entrar o salir de una ruta, y redirigir cuando no.
+  steps:
+    intro:
+      title: Un guardián en la ruta
+      text: |
+        Un **guard** es una función que el enrutador consulta antes de cambiar de pantalla:
+
+        - `canActivate`: ¿se puede entrar?
+        - `canDeactivate`: ¿se puede salir?
+        - `canMatch`: ¿esta ruta aplica?
+
+        Devuelve `true`, `false` (cancela) o una **redirección** (`router.parseUrl('/login')`). Puede usar `inject()`, y también devolver una promesa o un observable.
+
+        Un guard mejora la experiencia, pero **no protege los datos**: el servidor siempre debe revisar los permisos.
+    auth:
+      title: Solo con sesión
+      text: |
+        Cualquiera entra a `/admin`.
+      instructions: |
+        Haz que `authGuard` deje pasar solo si `Session.loggedIn()` es verdadero; si no, redirige a `/login`.
+      hints:
+        - "Pide `Session` y `Router` con `inject()` dentro del guard."
+        - "`router.parseUrl('/login')` crea la redirección."
+        - "`return session.loggedIn() ? true : router.parseUrl('/login');`"
+      explanation: |
+        El guard decide antes de crear la pantalla de administración. Tras iniciar sesión, la misma ruta deja pasar.
+      failure: Sin sesión debe ir a `/login`; después de entrar, a `/admin`.
+    leave:
+      title: No perder cambios
+      text: |
+        Si hay texto sin guardar, salir lo perdería.
+      instructions: |
+        Haz que `unsavedGuard` impida salir mientras el editor tenga cambios (`dirty`).
+      hints:
+        - El guard recibe el componente que se va a dejar.
+        - "`(editor) => !editor.dirty()`"
+        - "`false` cancela la navegación."
+      explanation: |
+        Con `canDeactivate` la pantalla decide si se puede abandonar. En un proyecto real podrías preguntar con un diálogo.
+      failure: Con cambios debe quedarse en el editor; después de guardar, poder salir.
+    quiz:
+      title: Una redirección
+      text: |
+        Los guards pueden devolver más que sí o no.
+      question: "¿Qué hace un guard que devuelve `router.parseUrl('/login')`?"
+      options:
+        - Muestra la página de acceso encima de la actual.
+        - Cancela la navegación y navega a `/login`.
+        - Recarga la aplicación.
+        - Lo trata como `true`.
+      explanation: |
+        Devolver un `UrlTree` es la forma de redirigir: el enrutador abandona la ruta pedida y va a la nueva.
+    your-turn:
+      title: "Tu turno: por rol"
+      text: |
+        Una función que **crea** guards según el rol requerido.
+      instructions: |
+        Haz que `requireRole(role)` deje pasar solo si `CurrentUser.role` coincide; si no, redirige a `/denied`.
+      hints:
+        - "La función devuelve el guard: `return () => { ... };`"
+        - "Dentro, pide `inject(CurrentUser)` e `inject(Router)`."
+        - "`return user.role === role || router.parseUrl('/denied');`"
+      explanation: |
+        La misma función protege varias rutas con distintos requisitos. `inject` funciona dentro del guard porque el enrutador lo ejecuta en un contexto de inyección.
+      failure: "`/reports` debe negar el acceso al editor y `/drafts` dejarlo pasar."
+en:
+  slug: guards
+  title: Guards
+  summary: Decide whether a route can be entered or left, and redirect when it can't.
+  steps:
+    intro:
+      title: A keeper on the route
+      text: |
+        A **guard** is a function the router asks before switching screens:
+
+        - `canActivate`: can you enter?
+        - `canDeactivate`: can you leave?
+        - `canMatch`: does this route apply?
+
+        It returns `true`, `false` (cancels), or a **redirect** (`router.parseUrl('/login')`). It can use `inject()`, and may also return a promise or an observable.
+
+        A guard improves the experience, but **doesn't protect data**: the server must always check permissions.
+    auth:
+      title: Only signed in
+      text: |
+        Anyone can enter `/admin`.
+      instructions: |
+        Make `authGuard` allow only if `Session.loggedIn()` is true; otherwise, redirect to `/login`.
+      hints:
+        - "Ask for `Session` and `Router` with `inject()` inside the guard."
+        - "`router.parseUrl('/login')` creates the redirect."
+        - "`return session.loggedIn() ? true : router.parseUrl('/login');`"
+      explanation: |
+        The guard decides before creating the admin screen. After signing in, the same route lets you through.
+      failure: Without a session it must go to `/login`; after signing in, to `/admin`.
+    leave:
+      title: Not losing changes
+      text: |
+        If there's unsaved text, leaving would lose it.
+      instructions: |
+        Make `unsavedGuard` prevent leaving while the editor has changes (`dirty`).
+      hints:
+        - The guard receives the component being left.
+        - "`(editor) => !editor.dirty()`"
+        - "`false` cancels the navigation."
+      explanation: |
+        With `canDeactivate` the screen decides whether it can be left. In a real project you could ask with a dialog.
+      failure: With changes it must stay on the editor; after saving, you can leave.
+    quiz:
+      title: A redirect
+      text: |
+        Guards can return more than yes or no.
+      question: "What does a guard that returns `router.parseUrl('/login')` do?"
+      options:
+        - It shows the sign-in page on top of the current one.
+        - It cancels the navigation and navigates to `/login`.
+        - It reloads the application.
+        - It treats it as `true`.
+      explanation: |
+        Returning a `UrlTree` is how you redirect: the router abandons the requested route and goes to the new one.
+    your-turn:
+      title: "Your turn: by role"
+      text: |
+        A function that **creates** guards for the required role.
+      instructions: |
+        Make `requireRole(role)` allow only if `CurrentUser.role` matches; otherwise, redirect to `/denied`.
+      hints:
+        - "The function returns the guard: `return () => { ... };`"
+        - "Inside, ask for `inject(CurrentUser)` and `inject(Router)`."
+        - "`return user.role === role || router.parseUrl('/denied');`"
+      explanation: |
+        The same function protects several routes with different requirements. `inject` works inside the guard because the router runs it in an injection context.
+      failure: "`/reports` must deny the editor and `/drafts` let them through."

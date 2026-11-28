@@ -1,0 +1,402 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: children
+      kind: exercise
+      mode: component
+      url: /settings/profile
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: settings.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-settings',
+              imports: [RouterLink],
+              template: `
+                <h2>Settings</h2>
+                <a routerLink="/settings/profile">Profile</a>
+                <a routerLink="/settings/security">Security</a>
+              `,
+            })
+            export class Settings {}
+
+            @Component({ selector: 'app-profile', template: '<p>Your name and photo</p>' })
+            export class Profile {}
+
+            @Component({ selector: 'app-security', template: '<p>Password and sessions</p>' })
+            export class Security {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-settings',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <h2>Settings</h2>
+                <a routerLink="/settings/profile">Profile</a>
+                <a routerLink="/settings/security">Security</a>
+                <router-outlet />
+              `,
+            })
+            export class Settings {}
+
+            @Component({ selector: 'app-profile', template: '<p>Your name and photo</p>' })
+            export class Profile {}
+
+            @Component({ selector: 'app-security', template: '<p>Password and sessions</p>' })
+            export class Security {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Profile, Security, Settings } from './settings';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([{ path: 'settings', component: Settings }])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Profile, Security, Settings } from './settings';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  {
+                    path: 'settings',
+                    component: Settings,
+                    children: [
+                      { path: 'profile', component: Profile },
+                      { path: 'security', component: Security },
+                    ],
+                  },
+                ]),
+              ],
+            };
+      checks:
+        - render: { selector: "h2", text: "Settings" }
+        - render: { selector: "p", text: "Your name and photo" }
+        - interact: [{ click: "a:nth-of-type(2)" }]
+        - render: { selector: "p", text: "Password and sessions" }
+        - render: { selector: "h2", text: "Settings" }
+    - id: default
+      kind: exercise
+      mode: component
+      url: /help
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: help.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-help',
+              imports: [RouterOutlet],
+              template: `<h2>Help center</h2> <router-outlet />`,
+            })
+            export class Help {}
+
+            @Component({ selector: 'app-faq', template: '<p>Frequent questions</p>' })
+            export class Faq {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Faq, Help } from './help';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  {
+                    path: 'help',
+                    component: Help,
+                    children: [{ path: 'faq', component: Faq }],
+                  },
+                ]),
+              ],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Faq, Help } from './help';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  {
+                    path: 'help',
+                    component: Help,
+                    children: [
+                      { path: '', redirectTo: 'faq', pathMatch: 'full' },
+                      { path: 'faq', component: Faq },
+                    ],
+                  },
+                ]),
+              ],
+            };
+      checks:
+        - url: /help/faq
+        - render: { selector: "p", text: "Frequent questions" }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /book
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: book.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-book',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <h2>Dune</h2>
+                <a>Reviews</a>
+                <router-outlet />
+              `,
+            })
+            export class Book {}
+
+            @Component({ selector: 'app-reviews', template: '<p>4.8 stars</p>' })
+            export class Reviews {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-book',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <h2>Dune</h2>
+                <a routerLink="reviews">Reviews</a>
+                <router-outlet />
+              `,
+            })
+            export class Book {}
+
+            @Component({ selector: 'app-reviews', template: '<p>4.8 stars</p>' })
+            export class Reviews {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Book, Reviews } from './book';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([{ path: 'book', component: Book }])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Book, Reviews } from './book';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  {
+                    path: 'book',
+                    component: Book,
+                    children: [{ path: 'reviews', component: Reviews }],
+                  },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a" }]
+        - url: /book/reviews
+        - render: { selector: "p", text: "4.8 stars" }
+        - render: { selector: "h2", text: "Dune" }
+      rules:
+        - { kind: template-uses, name: "routerLink=\"reviews\"" }
+es:
+  slug: rutas-hijas
+  title: Rutas hijas
+  summary: Pantallas dentro de pantallas, con su propio outlet y enlaces relativos.
+  steps:
+    intro:
+      title: Pantallas anidadas
+      text: |
+        Una ruta puede tener **hijas** (`children`): se dibujan en un `<router-outlet />` que está en la plantilla del componente padre. El padre (un encabezado, unas pestañas) se queda mientras cambia la hija.
+
+        ```ts
+        {
+          path: 'settings',
+          component: Settings,
+          children: [
+            { path: 'profile', component: Profile },     // /settings/profile
+            { path: 'security', component: Security },   // /settings/security
+          ],
+        }
+        ```
+
+        Un `routerLink` sin barra inicial es **relativo** a la ruta actual.
+    children:
+      title: Los ajustes
+      text: |
+        La dirección es `/settings/profile`, pero solo hay una ruta `settings` sin hijas.
+      instructions: |
+        Agrega las hijas `profile` y `security`, y en `Settings` el `router-outlet` donde se dibujan.
+      hints:
+        - "La ruta de `settings` lleva `children: [...]`."
+        - "En `settings.ts`, importa `RouterOutlet` y agrégalo a la plantilla."
+        - Cada hija solo tiene su parte de la dirección.
+      explanation: |
+        El outlet de la raíz muestra `Settings`, y el de `Settings` muestra la hija.
+      failure: Deben verse los ajustes con la sección que pide la dirección.
+    default:
+      title: Una hija por omisión
+      text: |
+        En `/help` la página queda vacía debajo del título.
+      instructions: |
+        Redirige la dirección vacía de las hijas a `faq`.
+      hints:
+        - La redirección va entre las hijas.
+        - "`{ path: '', redirectTo: 'faq', pathMatch: 'full' }`"
+        - Sin `pathMatch`, la ruta vacía no se puede redirigir.
+      explanation: |
+        La redirección relativa lleva a `/help/faq`.
+      failure: "`/help` debe terminar en `/help/faq`."
+    quiz:
+      title: La dirección de una hija
+      text: |
+        Las rutas se suman.
+      question: "Con una ruta `orders` que tiene la hija `:id`, ¿qué dirección muestra el pedido 5?"
+      options:
+        - "`/5`"
+        - "`/orders?id=5`"
+        - "`/orders-5`"
+        - "`/orders/5`"
+      explanation: |
+        La dirección de una hija es la del padre seguida de la suya.
+    your-turn:
+      title: "Tu turno: las reseñas"
+      text: |
+        La página de un libro con una sección hija.
+      instructions: |
+        Agrega la ruta hija `reviews` y haz que el enlace use una dirección relativa (`reviews`).
+      hints:
+        - "`children: [{ path: 'reviews', component: Reviews }]`"
+        - "El enlace relativo no empieza con `/`."
+        - "`<a routerLink=\"reviews\">`"
+      explanation: |
+        El enlace relativo sigue funcionando aunque el libro cambie de dirección.
+      failure: El enlace debe mostrar las reseñas dentro de la página del libro.
+en:
+  slug: child-routes
+  title: Child routes
+  summary: Screens inside screens, with their own outlet and relative links.
+  steps:
+    intro:
+      title: Nested screens
+      text: |
+        A route can have **children** (`children`): they're drawn in a `<router-outlet />` inside the parent component's template. The parent (a header, some tabs) stays while the child changes.
+
+        ```ts
+        {
+          path: 'settings',
+          component: Settings,
+          children: [
+            { path: 'profile', component: Profile },     // /settings/profile
+            { path: 'security', component: Security },   // /settings/security
+          ],
+        }
+        ```
+
+        A `routerLink` without a leading slash is **relative** to the current route.
+    children:
+      title: The settings
+      text: |
+        The address is `/settings/profile`, but there's only a `settings` route without children.
+      instructions: |
+        Add the `profile` and `security` children, and in `Settings` the `router-outlet` where they're drawn.
+      hints:
+        - "The `settings` route takes `children: [...]`."
+        - "In `settings.ts`, import `RouterOutlet` and add it to the template."
+        - Each child only has its part of the address.
+      explanation: |
+        The root outlet shows `Settings`, and `Settings`'s outlet shows the child.
+      failure: The settings must show with the section the address asks for.
+    default:
+      title: A default child
+      text: |
+        At `/help` the page is empty below the title.
+      instructions: |
+        Redirect the children's empty address to `faq`.
+      hints:
+        - The redirect goes among the children.
+        - "`{ path: '', redirectTo: 'faq', pathMatch: 'full' }`"
+        - Without `pathMatch`, the empty route can't be redirected.
+      explanation: |
+        The relative redirect leads to `/help/faq`.
+      failure: "`/help` must end up at `/help/faq`."
+    quiz:
+      title: A child's address
+      text: |
+        Routes add up.
+      question: "With an `orders` route that has a `:id` child, which address shows order 5?"
+      options:
+        - "`/5`"
+        - "`/orders?id=5`"
+        - "`/orders-5`"
+        - "`/orders/5`"
+      explanation: |
+        A child's address is the parent's followed by its own.
+    your-turn:
+      title: "Your turn: the reviews"
+      text: |
+        A book's page with a child section.
+      instructions: |
+        Add the `reviews` child route and make the link use a relative address (`reviews`).
+      hints:
+        - "`children: [{ path: 'reviews', component: Reviews }]`"
+        - "The relative link doesn't start with `/`."
+        - "`<a routerLink=\"reviews\">`"
+      explanation: |
+        The relative link keeps working even if the book's address changes.
+      failure: The link must show the reviews inside the book's page.

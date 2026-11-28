@@ -1,0 +1,349 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: links
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `
+                <nav>
+                  <a>Home</a>
+                  <a>Docs</a>
+                </nav>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <nav>
+                  <a routerLink="/">Home</a>
+                  <a routerLink="/docs">Docs</a>
+                </nav>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            @Component({ selector: 'app-home', template: '<h2>Home</h2>' })
+            export class Home {}
+
+            @Component({ selector: 'app-docs', template: '<h2>Documentation</h2>' })
+            export class Docs {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: '', component: Home },
+                  { path: 'docs', component: Docs },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a:nth-of-type(2)" }]
+        - render: { selector: "h2", text: "Documentation" }
+        - url: /docs
+        - render: { selector: "a:nth-of-type(2)", attr: { href: /docs } }
+        - interact: [{ click: "a:nth-of-type(1)" }]
+        - render: { selector: "h2", text: "Home" }
+      rules:
+        - { kind: template-uses, name: "routerLink", min: 2 }
+    - id: active
+      kind: exercise
+      mode: component
+      url: /inbox
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <a routerLink="/inbox">Inbox</a>
+                <a routerLink="/sent">Sent</a>
+                <router-outlet />
+              `,
+              styles: `
+                .active {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterLinkActive, RouterOutlet],
+              template: `
+                <a routerLink="/inbox" routerLinkActive="active">Inbox</a>
+                <a routerLink="/sent" routerLinkActive="active">Sent</a>
+                <router-outlet />
+              `,
+              styles: `
+                .active {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class App {}
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            @Component({ selector: 'app-inbox', template: '<p>2 new messages</p>' })
+            export class Inbox {}
+
+            @Component({ selector: 'app-sent', template: '<p>Nothing sent today</p>' })
+            export class Sent {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: 'inbox', component: Inbox },
+                  { path: 'sent', component: Sent },
+                ]),
+              ],
+            };
+      checks:
+        - render: { selector: "a:nth-of-type(1)", class: "active" }
+        - interact: [{ click: "a:nth-of-type(2)" }]
+        - render: { selector: "a:nth-of-type(2)", class: "active" }
+        - render: { selector: "a:nth-of-type(1)", noClass: "active" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: pages.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Router } from '@angular/router';
+
+            @Component({
+              selector: 'app-checkout',
+              template: `<button>Place order</button>`,
+            })
+            export class Checkout {}
+
+            @Component({ selector: 'app-thanks', template: '<h2>Thank you!</h2>' })
+            export class Thanks {}
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { Router } from '@angular/router';
+
+            @Component({
+              selector: 'app-checkout',
+              template: `<button (click)="order()">Place order</button>`,
+            })
+            export class Checkout {
+              private router = inject(Router);
+
+              order() {
+                this.router.navigate(['/thanks']);
+              }
+            }
+
+            @Component({ selector: 'app-thanks', template: '<h2>Thank you!</h2>' })
+            export class Thanks {}
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Checkout, Thanks } from './pages';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: '', component: Checkout },
+                  { path: 'thanks', component: Thanks },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: "h2", text: "Thank you!" }
+        - url: /thanks
+      rules:
+        - { kind: uses-call, name: navigate }
+es:
+  slug: router-link-y-navegacion
+  title: routerLink y navegación
+  summary: Enlaces que cambian de pantalla sin recargar, resaltar el activo y navegar desde el código.
+  steps:
+    intro:
+      title: Moverse por la aplicación
+      text: |
+        Un `href` normal recarga toda la página. `routerLink` navega dentro de la aplicación, y además escribe el `href` para que el enlace se pueda abrir en otra pestaña.
+
+        ```ts
+        // template
+        <a routerLink="/docs" routerLinkActive="active">Docs</a>
+        <a [routerLink]="['/users', user.id]">Profile</a>
+        ```
+
+        - `routerLinkActive` agrega una clase cuando la ruta del enlace está activa.
+        - Desde la clase, `inject(Router)` permite navegar: `router.navigate(['/users', 7])` o `router.navigateByUrl('/users/7')`.
+    links:
+      title: Enlaces
+      text: |
+        Los enlaces no llevan a ninguna parte.
+      instructions: |
+        Haz que `Home` lleve a la raíz y `Docs` a `/docs` con `routerLink`.
+      hints:
+        - "Importa `RouterLink`."
+        - "`<a routerLink=\"/docs\">`"
+        - La raíz es `"/"`.
+      explanation: |
+        El enrutador cambia la pantalla sin recargar, y cada enlace tiene un `href` real.
+      failure: Cada enlace debe cambiar de pantalla con `routerLink`.
+    active:
+      title: El enlace activo
+      text: |
+        La persona debe saber en qué sección está.
+      instructions: |
+        Agrega la clase `active` al enlace de la ruta actual con `routerLinkActive`.
+      hints:
+        - "Importa `RouterLinkActive`."
+        - "El atributo lleva el nombre de la clase."
+        - "`routerLinkActive=\"active\"` en los dos enlaces."
+      explanation: |
+        La clase aparece en el enlace cuya ruta coincide con la dirección y se quita de los demás.
+      failure: El enlace de la sección actual debe tener la clase `active`.
+    quiz:
+      title: Por qué no href
+      text: |
+        Dos enlaces parecidos.
+      question: ¿Qué diferencia hay entre `<a href="/docs">` y `<a routerLink="/docs">` en una aplicación de Angular?
+      options:
+        - Ninguna.
+        - "`routerLink` no se puede abrir en otra pestaña."
+        - "`href` recarga la página entera; `routerLink` cambia de pantalla sin perder el estado."
+        - "`href` solo funciona con direcciones externas."
+      explanation: |
+        Recargar descarga todo otra vez y reinicia la aplicación. `routerLink` navega dentro de ella.
+    your-turn:
+      title: "Tu turno: después de comprar"
+      text: |
+        A veces se navega después de hacer algo, no con un enlace.
+      instructions: |
+        En `pages.ts`, haz que `Place order` navegue a `/thanks`.
+      hints:
+        - "`private router = inject(Router);`"
+        - Escribe un método y conéctalo al botón.
+        - "`this.router.navigate(['/thanks']);`"
+      explanation: |
+        `navigate` recibe la ruta por partes, útil para armarla con datos, como `['/orders', id]`.
+      failure: El botón debe llevar a la pantalla de agradecimiento con `navigate`.
+en:
+  slug: router-link-and-navigation
+  title: routerLink and navigation
+  summary: Links that switch screens without reloading, highlight the active one, and navigate from code.
+  steps:
+    intro:
+      title: Moving around the application
+      text: |
+        A regular `href` reloads the whole page. `routerLink` navigates inside the application, and also writes the `href` so the link can be opened in another tab.
+
+        ```ts
+        // template
+        <a routerLink="/docs" routerLinkActive="active">Docs</a>
+        <a [routerLink]="['/users', user.id]">Profile</a>
+        ```
+
+        - `routerLinkActive` adds a class when the link's route is active.
+        - From the class, `inject(Router)` lets you navigate: `router.navigate(['/users', 7])` or `router.navigateByUrl('/users/7')`.
+    links:
+      title: Links
+      text: |
+        The links lead nowhere.
+      instructions: |
+        Make `Home` lead to the root and `Docs` to `/docs` with `routerLink`.
+      hints:
+        - "Import `RouterLink`."
+        - "`<a routerLink=\"/docs\">`"
+        - The root is `"/"`.
+      explanation: |
+        The router switches screens without reloading, and each link has a real `href`.
+      failure: Each link must switch screens with `routerLink`.
+    active:
+      title: The active link
+      text: |
+        The person should know which section they're in.
+      instructions: |
+        Add the `active` class to the current route's link with `routerLinkActive`.
+      hints:
+        - "Import `RouterLinkActive`."
+        - "The attribute takes the class name."
+        - "`routerLinkActive=\"active\"` on both links."
+      explanation: |
+        The class appears on the link whose route matches the address and is removed from the others.
+      failure: The current section's link must have the `active` class.
+    quiz:
+      title: Why not href
+      text: |
+        Two similar links.
+      question: What's the difference between `<a href="/docs">` and `<a routerLink="/docs">` in an Angular application?
+      options:
+        - None.
+        - "`routerLink` can't be opened in another tab."
+        - "`href` reloads the whole page; `routerLink` switches screens without losing state."
+        - "`href` only works with external addresses."
+      explanation: |
+        Reloading downloads everything again and restarts the application. `routerLink` navigates inside it.
+    your-turn:
+      title: "Your turn: after buying"
+      text: |
+        Sometimes you navigate after doing something, not with a link.
+      instructions: |
+        In `pages.ts`, make `Place order` navigate to `/thanks`.
+      hints:
+        - "`private router = inject(Router);`"
+        - Write a method and connect it to the button.
+        - "`this.router.navigate(['/thanks']);`"
+      explanation: |
+        `navigate` takes the route in parts, handy for building it with data, like `['/orders', id]`.
+      failure: The button must lead to the thank-you screen with `navigate`.
