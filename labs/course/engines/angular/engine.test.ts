@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { typescriptLibs } from '../../../../scripts/angular-lib.mjs';
 import { compileStep } from './compile';
 import type { AngularRule, Backend, Check, CompileRequest, RunResult } from './protocol';
+import { focusOn, leave } from './runtime/dom';
 import { run } from './runtime/harness';
 import { LIBRARIES } from './runtime/libraries';
 
@@ -568,6 +569,34 @@ export class App {
     expect(compiled.diagnostics.map((d) => [d.code, d.line])).toEqual([
       ['NG1053', 4],
       ['NG1052', 5],
+    ]);
+  });
+});
+
+describe('el foco en una vista previa que no lo tiene', () => {
+  it('manda focus y blur aunque el navegador mueva activeElement sin avisar', () => {
+    document.body.innerHTML = '<input id="first" /><input id="second" />';
+    const [first, second] = [...document.querySelectorAll('input')];
+    // Como en un iframe sin el foco: cambia activeElement, pero no llega ningún evento.
+    let active: Element = document.body;
+    Object.defineProperty(document, 'activeElement', { configurable: true, get: () => active });
+    first!.focus = () => void (active = first!);
+    second!.focus = () => void (active = second!);
+    second!.blur = () => void (active = document.body);
+    const seen: string[] = [];
+    for (const input of [first!, second!])
+      for (const type of ['focus', 'blur', 'focusout'])
+        input.addEventListener(type, () => seen.push(`${input.id} ${type}`));
+    focusOn(first!);
+    leave(second!);
+    delete (document as { activeElement?: Element | null }).activeElement;
+    expect(seen).toEqual([
+      'first focus',
+      'first blur',
+      'first focusout',
+      'second focus',
+      'second blur',
+      'second focusout',
     ]);
   });
 });

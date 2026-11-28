@@ -173,6 +173,44 @@ function setValue(element: HTMLInputElement | HTMLTextAreaElement, value: string
 const send = (element: Element, type: string) =>
   element.dispatchEvent(new Event(type, { bubbles: true }));
 
+/** Si `act` produjo ese evento en `target`. */
+function fires(target: Element, type: string, act: () => void): boolean {
+  let fired = false;
+  const mark = () => {
+    fired = true;
+  };
+  target.addEventListener(type, mark);
+  act();
+  target.removeEventListener(type, mark);
+  return fired;
+}
+
+function announce(target: Element, type: 'focus' | 'blur'): void {
+  target.dispatchEvent(new FocusEvent(type));
+  const bubbling = type === 'focus' ? 'focusin' : 'focusout';
+  target.dispatchEvent(new FocusEvent(bubbling, { bubbles: true }));
+}
+
+/**
+ * Lleva el foco al elemento como lo haría el visitante. La vista previa corre en un iframe que no
+ * tiene el foco: ahí el navegador mueve `activeElement` sin mandar los eventos, así que se mandan
+ * aquí, incluido el `blur` de lo que lo tenía.
+ */
+export function focusOn(element: HTMLElement): void {
+  const doc = element.ownerDocument;
+  const previous = doc.activeElement;
+  if (previous === element) return;
+  if (fires(element, 'focus', () => element.focus()) || doc.activeElement !== element) return;
+  if (previous && previous !== doc.body) announce(previous, 'blur');
+  announce(element, 'focus');
+}
+
+/** Quita el foco del elemento (lo enfoca antes si no lo tiene), con su evento. */
+export function leave(element: HTMLElement): void {
+  focusOn(element);
+  if (!fires(element, 'blur', () => element.blur())) announce(element, 'blur');
+}
+
 export type DomAction = Exclude<
   Action,
   { readonly navigate: string } | { readonly back: true } | { readonly wait: number }
@@ -204,7 +242,7 @@ export function perform(doc: Document, action: DomAction): Failure | null {
     element.click();
   } else if ('type' in action) {
     if (blocked) return blocked;
-    element.focus();
+    focusOn(element);
     setValue(element as HTMLInputElement, action.text);
     send(element, 'input');
     send(element, 'change');
@@ -218,14 +256,14 @@ export function perform(doc: Document, action: DomAction): Failure | null {
     );
     if (matches.some((option) => !option))
       return { kind: 'noOption', selector, expected: wanted.join(', ') };
-    select.focus();
+    focusOn(select);
     if (select.multiple) for (const option of options) option.selected = matches.includes(option);
     else select.selectedIndex = options.indexOf(matches[0]!);
     send(select, 'input');
     send(select, 'change');
   } else if ('press' in action) {
     if (blocked) return blocked;
-    element.focus();
+    focusOn(element);
     const init = { key: action.key, bubbles: true, cancelable: true };
     const proceed = element.dispatchEvent(new KeyboardEvent('keydown', init));
     element.dispatchEvent(new KeyboardEvent('keyup', init));
@@ -233,10 +271,9 @@ export function perform(doc: Document, action: DomAction): Failure | null {
     if (proceed && action.key === 'Enter' && element instanceof HTMLInputElement)
       element.form?.requestSubmit();
   } else if ('focus' in action) {
-    element.focus();
+    focusOn(element);
   } else if ('blur' in action) {
-    if (doc.activeElement !== element) element.focus();
-    element.blur();
+    leave(element);
   } else {
     (element.closest('form') ?? (element as HTMLFormElement)).requestSubmit();
   }
