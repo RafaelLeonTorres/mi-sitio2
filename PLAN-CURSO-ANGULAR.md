@@ -12,7 +12,9 @@ Dónde vive cada cosa:
 - **Planes hermanos:** `PLAN-CURSO.md` (C#, de donde sale el formato), `PLAN-CURSO-POSTGRESQL.md` (la plataforma compartida) y `PLAN-CURSO-SQLSERVER.md`.
 - **Plan del laboratorio:** `PLAN.md`.
 
-**Estado (23 de noviembre de 2026):** propuesto, sin implementar. Se hizo un prototipo de viabilidad (sección 4.2): Angular 22 corre en una página estática y el tamaño es de unos 440 kB comprimidos. Quedó un hallazgo que el plan tiene que resolver: `input()` y `output()` no funcionan en JIT sin una transformación previa (sección 4.3). **El 27 de noviembre de 2026 se publicó solo el temario** (14 módulos y 81 lecciones como "Próximamente"), sin motor ni lecciones.
+**Estado (28 de noviembre de 2026):** implementado completo en la rama `curso-interactivo`: el motor, las 82 lecciones en español e inglés (14 módulos, con el mini-proyecto del módulo 5), sus pruebas y la comprobación AOT en CI. Falta mezclar a `main` (que publica el sitio), revisar el sitio publicado y probar una lección con alguien que no sepa Angular. Lo que cambió respecto de la propuesta está en la sección 4.11.
+
+Antes: el 23 de noviembre se hizo un prototipo de viabilidad (sección 4.2), que encontró que `input()` y `output()` no funcionan en JIT sin una transformación previa (sección 4.3), y el 27 se publicó solo el temario.
 
 ---
 
@@ -41,9 +43,9 @@ Dónde vive cada cosa:
 
 ---
 
-## 2. Decisiones por confirmar
+## 2. Decisiones
 
-Cada una trae una opción recomendada.
+Cada una traía una opción recomendada; al construir el curso se aplicaron esas (la sección 4.11 dice en qué cambió la forma de hacerlo).
 
 1. **Dónde vive.** **A (recomendada):** `/curso/angular/` y `/en/course/angular/`.
 2. **Motor.**
@@ -178,6 +180,19 @@ Un bloque ` ```ts ` con un componente seguido de otro ` ```text ` con lo que se 
 - No comprueba los tipos de Angular en los ejercicios de componente.
 - No ejecuta `ng`, SSR ni hidratación.
 - Los disparadores de `@defer` que dependen de la vista (`on viewport`) no se pueden verificar en jsdom; las lecciones usan `on timer`, `on interaction` e `on immediate`.
+
+### 4.11 Cómo quedó (28 de noviembre de 2026)
+
+Lo que se hizo distinto de lo propuesto, y por qué:
+
+- **Un solo paquete en vez de import maps.** El worker compila los archivos del paso a CommonJS y el iframe recibe por `postMessage` un paquete (`assets/labs/angular/sandbox.js`: Angular, RxJS y el arnés) junto con el código; los `import` entre archivos del paso los resuelve el arnés. Así no hacen falta URL de Blob ni import maps, y la política del iframe puede cerrar toda la red. El paquete no se precomprime: GitHub Pages lo comprime al enviarlo.
+- **Sandbox:** `sandbox="allow-scripts allow-forms"` y `default-src 'none'`, con `'unsafe-inline'` y `'unsafe-eval'` para el compilador JIT. La lección espera 15 s a que arranque y 10 s a que termine; un iframe oculto mantiene vivo el proceso aislado para que cada ejecución no arranque otro. El iframe recién creado mide 0×0 un momento, así que el arnés espera a tener tamaño (si no, nada se puede enfocar), y manda los eventos `focus` y `blur` que el navegador omite en un iframe sin el foco.
+- **El enrutador guarda la dirección en memoria** (no en el hash): el iframe no tiene origen.
+- **Archivos publicados:** todo va en `assets/labs/angular/` (la vista previa, las bibliotecas de TypeScript y las licencias); el worker de TypeScript es un archivo más de `assets/js/labs/`.
+- **Pruebas:** las lecciones se prueban en `labs/course/engines/angular/lessons.test.ts` (no en `scripts/`) y los datos en `scripts/course-data-angular.test.ts`. La comprobación AOT no es opcional: el trabajo `angular-aot` del workflow decide la publicación.
+- **Revisiones y reglas de más:** `requests` y `url`; en `interact`, `focus`, `blur`, `submit`, `wait`, `navigate` y `back`; y la regla `avoids-import`.
+- **Cierre de módulo sin retos:** el laboratorio no tiene retos de TypeScript ni de Angular; los módulos enlazan publicaciones del blog cuando hay una sobre el tema.
+- **Medidas:** vista previa 443 kB, worker de TypeScript 1009 kB, bibliotecas 50 kB, adaptador 7,5 kB (comprimidos). Con el motor cargado, una ejecución tarda cerca de 1 s en el navegador integrado con su panel oculto (que dibuja un cuadro por segundo), dentro del límite de 1,5 s.
 
 ---
 
@@ -365,69 +380,70 @@ Es la del curso de PostgreSQL (su fase 0). Este curso espera a que esté hecha.
 
 ### Fase 1. Decisiones y prototipo
 - [x] Prototipo de viabilidad (sección 4.2): JIT en una página estática, tamaños y el hallazgo de `input()` y `output()`.
-- [ ] Confirmar las decisiones de la sección 2.
-- [ ] **Criterios de éxito del prototipo en el navegador**, con el transformador de TypeScript 6.0 dentro de un worker:
+- [x] Confirmar las decisiones de la sección 2 (se aplicaron las recomendadas).
+- [x] **Criterios de éxito del prototipo en el navegador**, con el transformador de TypeScript 6.0 dentro de un worker (el 3, con ubicación en memoria; sección 4.11):
   1. Un componente editado corre y se ve en la vista previa en menos de 1,5 s con el motor ya cargado (se mide).
   2. El transformador produce los mismos decoradores que `getInitializerApiJitTransform` para todas las APIs de inicialización.
   3. `HttpClient` con un servidor simulado, `Router` con ubicación por hash y formularios reactivos corren dentro del iframe.
   4. Un bucle infinito en el código del alumno se detiene sin colgar la página.
   5. Los tamaños caben en los presupuestos de la sección 9, y se averigua qué necesita la política de seguridad (`unsafe-eval`).
   6. Los errores de plantilla (`NG0303`, `NG0304`...) llegan a la consola con su código.
-- [ ] **Plan B** si fallan los criterios 1 a 4: lecciones con vista previa estática (el HTML de la solución, generado en el build) y revisión solo sobre el código, más el enlace "Abrir en StackBlitz".
-- [ ] Escribir a mano la lección piloto "Tu primer componente" en español e inglés.
+- [x] **Plan B** si fallan los criterios 1 a 4: no hizo falta.
+- [x] Escribir a mano la lección piloto "Tu primer componente" en español e inglés.
 
 **Entregable:** decisiones aprobadas y un componente editable que corre en una página del curso, o el plan B elegido con sus razones.
 
 ### Fase 2. Datos y páginas
-- [ ] Esquema de lección con archivos, `mode`, `checks` y `rules`; `ui-angular.yml` y un `errors.yml` inicial.
-- [ ] Comprobar con un paso de prueba si las llaves dobles de las plantillas rompen el build de Jekyll, y resolverlo (sección 9).
-- [x] El curso en `courses.yml` y su temario en `catalog.yml`, todavía como "Próximamente". (Publicado ya, solo el temario.)
-- [ ] Pruebas de datos y la lección piloto en el repositorio.
+- [x] Esquema de lección con archivos, `mode`, `checks` y `rules`; `ui-angular.yml` y un `errors.yml` inicial.
+- [x] Comprobar con un paso de prueba si las llaves dobles de las plantillas rompen el build de Jekyll, y resolverlo (sección 9): no lo rompen, y la regla se quitó para este curso.
+- [x] El curso en `courses.yml` y su temario en `catalog.yml`.
+- [x] Pruebas de datos y la lección piloto en el repositorio.
 
 **Entregable:** las páginas existen y se leen sin JavaScript; los datos se validan en CI.
 
 ### Fase 3. Motor del curso
-- [ ] `scripts/angular-runtime.mjs` y `npm run angular`, con los avisos de licencia.
-- [ ] Worker de TypeScript: transformador (con sus guardas de bucles), diagnósticos y reglas sobre el árbol.
-- [ ] Página del iframe, arnés, cargador de archivos y servidor simulado.
-- [ ] Lenguaje de aserciones (`render`, `interact`, `console`).
-- [ ] `scripts/angular-lessons.test.ts` y el paquete `tools/angular-aot/`.
+- [x] `scripts/angular-runtime.mjs` y `npm run angular`, con los avisos de licencia.
+- [x] Worker de TypeScript: transformador (con sus guardas de bucles), diagnósticos y reglas sobre el árbol.
+- [x] Página del iframe, arnés, cargador de archivos y servidor simulado.
+- [x] Lenguaje de aserciones (`render`, `interact`, `console`).
+- [x] Las pruebas de lecciones (`lessons.test.ts`) y el paquete `tools/angular-aot/`.
 
 **Entregable:** una prueba en Node revisa cada lección del curso, y una página de prueba corre una en el navegador.
 
 ### Fase 4. Página de la lección
-- [ ] Adaptador de Angular: pestañas de archivos, vista previa, consola y atajos.
-- [ ] Módulo de TypeScript: comprobación de tipos con `ts.createProgram` y los `lib.d.ts`.
-- [ ] Móvil, temas claro y oscuro, `aria-live` y foco; presupuestos y pruebas de interfaz con jsdom.
+- [x] Adaptador de Angular: pestañas de archivos, vista previa, consola y atajos.
+- [x] Módulo de TypeScript: comprobación de tipos con `ts.createProgram` y los `lib.d.ts`.
+- [x] Móvil, temas claro y oscuro, `aria-live` y foco; presupuestos y pruebas de interfaz con jsdom.
 
 **Entregable:** la lección piloto funciona completa en español e inglés.
 
 ### Fase 5. Contenido: módulos 1 a 5 (versión 1)
-- [ ] Las 31 lecciones de los módulos 1 a 5, en español e inglés, revisadas en el navegador.
-- [ ] Mini-proyecto del módulo 5: un contador de tareas con señales, por etapas.
-- [ ] Retos del laboratorio al cierre de cada módulo.
-- [ ] README: cómo agregar una lección de Angular, correr sus pruebas y publicar el tiempo de ejecución.
-- [x] Publicar: quitar Angular de "próximos" y enlazar su temario. (Solo el temario, a pedido del autor.)
+- [x] Las 31 lecciones de los módulos 1 a 5, en español e inglés, revisadas en el navegador.
+- [x] Mini-proyecto del módulo 5: un contador de tareas con señales, por etapas.
+- [ ] Retos del laboratorio al cierre de cada módulo: no hay retos de TypeScript ni de Angular; mientras tanto, se enlazan publicaciones.
+- [x] README: cómo agregar una lección de Angular, correr sus pruebas y publicar el tiempo de ejecución.
+- [x] Publicar: quitar Angular de "próximos" y enlazar su temario.
 
 **Entregable:** el curso, con los módulos 1 a 5, publicado.
 
 ### Fase 6. Contenido: módulos 6 a 10
-- [ ] Componentes en profundidad, servicios, formularios, HTTP y enrutamiento (32 lecciones).
-- [ ] La comprobación AOT de las soluciones en CI.
+- [x] Componentes en profundidad, servicios, formularios, HTTP y enrutamiento (32 lecciones).
+- [x] La comprobación AOT de las soluciones en CI.
 
 **Entregable:** los módulos 6 a 10 publicados.
 
 ### Fase 7. Contenido: módulos 11 a 14
-- [ ] RxJS, rendimiento, proyecto final y apéndice (18 lecciones).
-- [ ] Revisar las lecciones contra la versión estable de Angular vigente.
+- [x] RxJS, rendimiento, proyecto final y apéndice (18 lecciones).
+- [x] Revisar las lecciones contra la versión estable de Angular vigente (22.3.0 al 28 de noviembre de 2026).
 
 **Entregable:** el temario completo publicado.
 
 ### Fase 8. Cierre
-- [ ] Revisión de accesibilidad y rendimiento.
-- [ ] Revisión en español e inglés, tema claro y oscuro, escritorio y móvil.
+- [x] Revisión de accesibilidad y rendimiento (contraste, desbordes a 320 y 375 px, objetivos táctiles, nombres accesibles y presupuestos).
+- [x] Revisión en español e inglés, tema claro y oscuro, escritorio y móvil.
 - [ ] Probar una lección con alguien que no sepa Angular y ajustar lo que se atore.
-- [ ] README completo y revisión del sitio publicado.
+- [x] README completo.
+- [ ] Revisión del sitio publicado, después de mezclar a `main`.
 
 **Entregable:** el curso publicado y documentado.
 
