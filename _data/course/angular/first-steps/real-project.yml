@@ -1,0 +1,255 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: files
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '',
+            })
+            export class App {
+              title = 'Task board';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              templateUrl: './app.html',
+              styleUrl: './app.css',
+            })
+            export class App {
+              title = 'Task board';
+            }
+        - name: app.html
+          readonly: true
+          starter: |
+            <h1>{{ title }}</h1>
+        - name: app.css
+          readonly: true
+          starter: |
+            h1 {
+              color: darkblue;
+            }
+      checks:
+        - render: { selector: "h1", text: "Task board", style: { color: "darkblue" } }
+    - id: config
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<p>Configured application</p>',
+            })
+            export class App {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideBrowserGlobalErrorListeners()],
+            };
+      checks:
+        - render: { selector: "p", text: "Configured application" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: provideBrowserGlobalErrorListeners }
+    - id: quiz-main
+      kind: choice
+      answer: 1
+    - id: quiz-styles
+      kind: choice
+      answer: 0
+es:
+  slug: un-proyecto-real
+  title: Un proyecto real (ng new, main.ts y app.config.ts)
+  summary: Cómo se crea un proyecto con la CLI, qué hace cada archivo y dónde se configura la aplicación.
+  steps:
+    intro:
+      title: Del navegador a tu máquina
+      text: |
+        En tu computadora, la **CLI de Angular** crea y compila el proyecto:
+
+        ```bash
+        npm install -g @angular/cli
+        ng new my-app
+        cd my-app
+        ng serve
+        ```
+
+        `ng serve` levanta la aplicación en `http://localhost:4200` y la recarga al guardar. `ng generate component header` crea un componente, y `ng build` deja la versión para publicar.
+
+        El proyecto tiene, entre otros, estos archivos:
+
+        - `src/main.ts` arranca la aplicación con `bootstrapApplication`.
+        - `src/app/app.ts`, `app.html` y `app.css`: el componente raíz.
+        - `src/app/app.config.ts`: la configuración de la aplicación (sus **proveedores**).
+        - `src/app/app.routes.ts`: las rutas.
+        - `src/index.html` y `src/styles.css`: la página y los estilos globales.
+
+        ```ts
+        // src/main.ts
+        import { bootstrapApplication } from '@angular/platform-browser';
+        import { App } from './app/app';
+        import { appConfig } from './app/app.config';
+
+        bootstrapApplication(App, appConfig).catch((error) => console.error(error));
+        ```
+
+        En este curso no escribes `main.ts`: la vista previa arranca tu `App` y usa el `appConfig` que exportes en `app.ts` o en `app.config.ts`.
+    files:
+      title: La plantilla en su archivo
+      text: |
+        La CLI pone la plantilla y los estilos en archivos separados. El decorador los señala con `templateUrl` y `styleUrl`, con rutas relativas al componente. Los archivos `app.html` y `app.css` ya están escritos.
+      instructions: |
+        Haz que `App` use `app.html` como plantilla y `app.css` como estilos, en lugar de la plantilla vacía.
+      hints:
+        - Quita la propiedad `template`.
+        - "La ruta empieza con `./`."
+        - "`templateUrl: './app.html',` y `styleUrl: './app.css',`."
+      explanation: |
+        Separar archivos ayuda cuando la plantilla crece. Para componentes pequeños, la plantilla en línea es perfectamente válida.
+      failure: El encabezado de `app.html` debe verse, en el color de `app.css`.
+    config:
+      title: La configuración de la aplicación
+      text: |
+        `app.config.ts` exporta un `ApplicationConfig` con los **proveedores**: lo que la aplicación entera puede usar, como el enrutador o la configuración de HTTP. Los proyectos nuevos traen `provideBrowserGlobalErrorListeners()`, que reporta los errores no atrapados del navegador.
+      instructions: |
+        Agrega `provideBrowserGlobalErrorListeners()` a los proveedores de `appConfig`.
+      hints:
+        - Se importa de `@angular/core`.
+        - Va dentro del arreglo `providers`.
+        - "`providers: [provideBrowserGlobalErrorListeners()],`"
+      explanation: |
+        Las funciones `provide...` son la forma de activar partes de Angular. Más adelante agregarás `provideRouter` y `provideHttpClient` aquí.
+      failure: "`appConfig` debe llamar a `provideBrowserGlobalErrorListeners()` en sus proveedores."
+    quiz-main:
+      title: Quién arranca la aplicación
+      text: |
+        Revisa los archivos del proyecto.
+      question: ¿Qué archivo llama a `bootstrapApplication`?
+      options:
+        - "`app.config.ts`"
+        - "`main.ts`"
+        - "`index.html`"
+        - "`app.routes.ts`"
+      explanation: |
+        `main.ts` es el punto de entrada: arranca el componente raíz con la configuración de `app.config.ts`. `index.html` solo tiene la etiqueta `<app-root>` donde se dibuja.
+    quiz-styles:
+      title: Estilos globales
+      text: |
+        Quieres que todos los botones de la aplicación usen la misma tipografía.
+      question: ¿Dónde pones esa regla de CSS?
+      options:
+        - En `src/styles.css`, que se aplica a toda la aplicación.
+        - En los `styles` del componente raíz, que llegan a todos los componentes.
+        - En `app.config.ts`.
+        - En `index.html`, dentro de `<app-root>`.
+      explanation: |
+        Los estilos de un componente están encapsulados, también los del raíz. Las reglas para toda la aplicación van en `styles.css`.
+en:
+  slug: a-real-project
+  title: A real project (ng new, main.ts, and app.config.ts)
+  summary: How a project is created with the CLI, what each file does, and where the application is configured.
+  steps:
+    intro:
+      title: From the browser to your machine
+      text: |
+        On your computer, the **Angular CLI** creates and builds the project:
+
+        ```bash
+        npm install -g @angular/cli
+        ng new my-app
+        cd my-app
+        ng serve
+        ```
+
+        `ng serve` starts the application at `http://localhost:4200` and reloads it when you save. `ng generate component header` creates a component, and `ng build` produces the version to publish.
+
+        The project has, among others, these files:
+
+        - `src/main.ts` starts the application with `bootstrapApplication`.
+        - `src/app/app.ts`, `app.html`, and `app.css`: the root component.
+        - `src/app/app.config.ts`: the application's configuration (its **providers**).
+        - `src/app/app.routes.ts`: the routes.
+        - `src/index.html` and `src/styles.css`: the page and the global styles.
+
+        ```ts
+        // src/main.ts
+        import { bootstrapApplication } from '@angular/platform-browser';
+        import { App } from './app/app';
+        import { appConfig } from './app/app.config';
+
+        bootstrapApplication(App, appConfig).catch((error) => console.error(error));
+        ```
+
+        In this course you don't write `main.ts`: the preview starts your `App` and uses the `appConfig` you export in `app.ts` or in `app.config.ts`.
+    files:
+      title: The template in its own file
+      text: |
+        The CLI puts the template and the styles in separate files. The decorator points to them with `templateUrl` and `styleUrl`, with paths relative to the component. The `app.html` and `app.css` files are already written.
+      instructions: |
+        Make `App` use `app.html` as its template and `app.css` as its styles, instead of the empty template.
+      hints:
+        - Remove the `template` property.
+        - "The path starts with `./`."
+        - "`templateUrl: './app.html',` and `styleUrl: './app.css',`."
+      explanation: |
+        Separate files help when the template grows. For small components, an inline template is perfectly fine.
+      failure: The heading from `app.html` must show, in the color from `app.css`.
+    config:
+      title: The application configuration
+      text: |
+        `app.config.ts` exports an `ApplicationConfig` with the **providers**: what the whole application can use, such as the router or the HTTP setup. New projects include `provideBrowserGlobalErrorListeners()`, which reports the browser's uncaught errors.
+      instructions: |
+        Add `provideBrowserGlobalErrorListeners()` to the providers of `appConfig`.
+      hints:
+        - It's imported from `@angular/core`.
+        - It goes inside the `providers` array.
+        - "`providers: [provideBrowserGlobalErrorListeners()],`"
+      explanation: |
+        The `provide...` functions are how you turn on parts of Angular. Later you'll add `provideRouter` and `provideHttpClient` here.
+      failure: "`appConfig` must call `provideBrowserGlobalErrorListeners()` in its providers."
+    quiz-main:
+      title: Who starts the application
+      text: |
+        Look over the project's files.
+      question: Which file calls `bootstrapApplication`?
+      options:
+        - "`app.config.ts`"
+        - "`main.ts`"
+        - "`index.html`"
+        - "`app.routes.ts`"
+      explanation: |
+        `main.ts` is the entry point: it starts the root component with the configuration from `app.config.ts`. `index.html` only has the `<app-root>` tag where it's drawn.
+    quiz-styles:
+      title: Global styles
+      text: |
+        You want every button in the application to use the same font.
+      question: Where do you put that CSS rule?
+      options:
+        - In `src/styles.css`, which applies to the whole application.
+        - In the root component's `styles`, which reach every component.
+        - In `app.config.ts`.
+        - In `index.html`, inside `<app-root>`.
+      explanation: |
+        A component's styles are encapsulated, the root's too. Rules for the whole application go in `styles.css`.

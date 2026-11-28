@@ -1,0 +1,326 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: set-update
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="likes">{{ likes() }} likes</p>
+                <button class="like">Like</button>
+                <button class="reset">Reset</button>
+              `,
+            })
+            export class App {
+              likes = signal(10);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="likes">{{ likes() }} likes</p>
+                <button class="like" (click)="like()">Like</button>
+                <button class="reset" (click)="reset()">Reset</button>
+              `,
+            })
+            export class App {
+              likes = signal(10);
+
+              like() {
+                this.likes.update((value) => value + 1);
+              }
+
+              reset() {
+                this.likes.set(0);
+              }
+            }
+      checks:
+        - render: { selector: ".likes", text: "10 likes" }
+        - interact: [{ click: ".like" }, { click: ".like" }]
+        - render: { selector: ".likes", text: "12 likes" }
+        - interact: [{ click: ".reset" }]
+        - render: { selector: ".likes", text: "0 likes" }
+      rules:
+        - { kind: uses-call, name: update }
+        - { kind: uses-call, name: set }
+    - id: async
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="status">{{ status }}</p>`,
+            })
+            export class App {
+              status = 'Loading…';
+
+              constructor() {
+                setTimeout(() => {
+                  this.status = 'Ready';
+                }, 100);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="status">{{ status() }}</p>`,
+            })
+            export class App {
+              status = signal('Loading…');
+
+              constructor() {
+                setTimeout(() => {
+                  this.status.set('Ready');
+                }, 100);
+              }
+            }
+      checks:
+        - render: { selector: ".status", text: "Ready" }
+      rules:
+        - { kind: uses-call, name: signal }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            type Theme = 'light' | 'dark';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="theme">light</p>
+                <button>Switch theme</button>
+              `,
+              styles: `
+                .night {
+                  background-color: black;
+                  color: white;
+                }
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            type Theme = 'light' | 'dark';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="theme" [class.night]="theme() === 'dark'">{{ theme() }}</p>
+                <button (click)="toggle()">Switch theme</button>
+              `,
+              styles: `
+                .night {
+                  background-color: black;
+                  color: white;
+                }
+              `,
+            })
+            export class App {
+              theme = signal<Theme>('light');
+
+              toggle() {
+                this.theme.update((current) => (current === 'light' ? 'dark' : 'light'));
+              }
+            }
+      checks:
+        - render: { selector: ".theme", text: "light", noClass: "night" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".theme", text: "dark", class: "night" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".theme", text: "light", noClass: "night" }
+      rules:
+        - { kind: uses-call, name: signal }
+es:
+  slug: signal
+  title: signal
+  summary: Un valor que avisa cuando cambia, y cómo leerlo, reemplazarlo y actualizarlo.
+  steps:
+    intro:
+      title: Valores que avisan
+      text: |
+        Una **señal** guarda un valor y avisa a quien lo usa cuando cambia. Así Angular sabe exactamente qué parte de la pantalla actualizar.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Score: {{ score() }}</p>`,
+        })
+        export class App {
+          score = signal(0);
+
+          constructor() {
+            this.score.set(10);
+            this.score.update((value) => value + 5);
+          }
+        }
+        ```
+
+        ```text
+        Score: 15
+        ```
+
+        - `signal(valor)` la crea; el tipo se deduce del valor (o se indica: `signal<string[]>([])`).
+        - `score()` la **lee**.
+        - `set(nuevo)` la reemplaza y `update(actual => nuevo)` calcula a partir del valor actual.
+    set-update:
+      title: Me gusta
+      text: |
+        Dos botones sin acciones y una señal con diez.
+      instructions: |
+        Escribe `like()`, que sume uno con `update`, y `reset()`, que ponga cero con `set`. Conecta cada botón con su método.
+      hints:
+        - "`this.likes.update((value) => value + 1);`"
+        - "`this.likes.set(0);`"
+        - "Los botones usan `(click)=\"like()\"` y `(click)=\"reset()\"`."
+      explanation: |
+        `update` es para cambios que dependen del valor anterior; `set`, para poner un valor sin más.
+      failure: Cada botón debe cambiar la señal con `update` y `set`.
+    async:
+      title: Un cambio fuera de un evento
+      text: |
+        Ejecuta este código: el texto se queda en `Loading…`. Desde Angular 22, un componente se vuelve a revisar solo cuando algo le avisa: un evento de su plantilla o una señal que cambió. Asignar una propiedad normal desde un temporizador no avisa a nadie.
+      instructions: |
+        Convierte `status` en una señal para que la pantalla muestre `Ready`.
+      hints:
+        - "`status = signal('Loading…');`"
+        - En el temporizador usa `set`.
+        - En la plantilla, la señal se lee con paréntesis.
+      explanation: |
+        Al cambiar la señal, Angular sabe que la plantilla que la leyó debe actualizarse, venga el cambio de un temporizador, una petición o un evento.
+      failure: El texto debe cambiar a `Ready` con una señal.
+    quiz:
+      title: Leer una señal
+      text: |
+        La forma de leerla también importa.
+      question: ¿Cómo se lee el valor de `count = signal(0)` en la plantilla?
+      options:
+        - "`{{ count }}`"
+        - "`{{ count() }}`"
+        - "`{{ count.value }}`"
+        - "`{{ count.get() }}`"
+      explanation: |
+        Una señal es una función: llamarla devuelve su valor y, además, registra que esa plantilla depende de ella. `{{ count }}` mostraría la función.
+    your-turn:
+      title: "Tu turno: tema claro u oscuro"
+      text: |
+        Una señal con tipo de unión describe un estado con dos valores posibles.
+      instructions: |
+        Crea la señal `theme` de tipo `Theme` (empieza en `light`). Muestra su valor en `.theme`, pon la clase `night` cuando sea `dark` y haz que el botón alterne entre los dos.
+      hints:
+        - "`theme = signal<Theme>('light');`"
+        - "`[class.night]=\"theme() === 'dark'\"`"
+        - "En `toggle()`: `update((current) => (current === 'light' ? 'dark' : 'light'))`."
+      explanation: |
+        El texto y la clase salen de la misma señal, así que siempre coinciden.
+      failure: El botón debe alternar el texto y la clase `night`.
+en:
+  slug: signal
+  title: signal
+  summary: A value that notifies when it changes, and how to read, replace, and update it.
+  steps:
+    intro:
+      title: Values that notify
+      text: |
+        A **signal** holds a value and notifies whoever uses it when it changes. That way Angular knows exactly which part of the screen to update.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Score: {{ score() }}</p>`,
+        })
+        export class App {
+          score = signal(0);
+
+          constructor() {
+            this.score.set(10);
+            this.score.update((value) => value + 5);
+          }
+        }
+        ```
+
+        ```text
+        Score: 15
+        ```
+
+        - `signal(value)` creates it; the type is inferred from the value (or stated: `signal<string[]>([])`).
+        - `score()` **reads** it.
+        - `set(next)` replaces it, and `update(current => next)` computes from the current value.
+    set-update:
+      title: Likes
+      text: |
+        Two buttons with no actions and a signal holding ten.
+      instructions: |
+        Write `like()`, which adds one with `update`, and `reset()`, which sets zero with `set`. Connect each button to its method.
+      hints:
+        - "`this.likes.update((value) => value + 1);`"
+        - "`this.likes.set(0);`"
+        - "The buttons use `(click)=\"like()\"` and `(click)=\"reset()\"`."
+      explanation: |
+        `update` is for changes that depend on the previous value; `set`, for just putting a value.
+      failure: Each button must change the signal with `update` and `set`.
+    async:
+      title: A change outside an event
+      text: |
+        Run this code: the text stays at `Loading…`. Since Angular 22, a component is checked again only when something notifies it: an event in its template or a signal that changed. Assigning a plain property from a timer notifies nobody.
+      instructions: |
+        Turn `status` into a signal so the screen shows `Ready`.
+      hints:
+        - "`status = signal('Loading…');`"
+        - In the timer use `set`.
+        - In the template, the signal is read with parentheses.
+      explanation: |
+        When the signal changes, Angular knows the template that read it must update, whether the change comes from a timer, a request, or an event.
+      failure: The text must change to `Ready` with a signal.
+    quiz:
+      title: Reading a signal
+      text: |
+        How you read it matters too.
+      question: How do you read the value of `count = signal(0)` in the template?
+      options:
+        - "`{{ count }}`"
+        - "`{{ count() }}`"
+        - "`{{ count.value }}`"
+        - "`{{ count.get() }}`"
+      explanation: |
+        A signal is a function: calling it returns its value and also records that this template depends on it. `{{ count }}` would show the function.
+    your-turn:
+      title: "Your turn: light or dark theme"
+      text: |
+        A signal with a union type describes a state with two possible values.
+      instructions: |
+        Create the `theme` signal of type `Theme` (starting at `light`). Show its value in `.theme`, add the `night` class when it's `dark`, and make the button switch between both.
+      hints:
+        - "`theme = signal<Theme>('light');`"
+        - "`[class.night]=\"theme() === 'dark'\"`"
+        - "In `toggle()`: `update((current) => (current === 'light' ? 'dark' : 'light'))`."
+      explanation: |
+        The text and the class come from the same signal, so they always match.
+      failure: The button must switch the text and the `night` class.

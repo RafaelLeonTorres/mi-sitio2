@@ -1,0 +1,360 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: about
+      kind: exercise
+      mode: component
+      url: /about
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<h1>My site</h1> <router-outlet />`,
+            })
+            export class App {}
+        - name: pages.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-home', template: '<h2>Welcome</h2>' })
+            export class Home {}
+
+            @Component({ selector: 'app-about', template: '<h2>About us</h2>' })
+            export class About {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, Routes } from '@angular/router';
+            import { About, Home } from './pages';
+
+            const routes: Routes = [];
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter(routes)],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, Routes } from '@angular/router';
+            import { About, Home } from './pages';
+
+            const routes: Routes = [
+              { path: '', component: Home },
+              { path: 'about', component: About },
+            ];
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter(routes)],
+            };
+      checks:
+        - render: { selector: "h2", text: "About us" }
+        - interact: [{ navigate: / }]
+        - render: { selector: "h2", text: "Welcome" }
+        - console: { errors: none }
+    - id: not-found
+      kind: exercise
+      mode: component
+      url: /old-home
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: pages.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-home', template: '<h2>Home</h2>' })
+            export class Home {}
+
+            @Component({ selector: 'app-missing', template: '<h2>Page not found</h2>' })
+            export class NotFound {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, Routes } from '@angular/router';
+            import { Home, NotFound } from './pages';
+
+            const routes: Routes = [{ path: '', component: Home }];
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter(routes)],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, Routes } from '@angular/router';
+            import { Home, NotFound } from './pages';
+
+            const routes: Routes = [
+              { path: '', component: Home },
+              { path: 'old-home', redirectTo: '' },
+              { path: '**', component: NotFound },
+            ];
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter(routes)],
+            };
+      checks:
+        - url: /
+        - render: { selector: "h2", text: "Home" }
+        - interact: [{ navigate: /nowhere }]
+        - render: { selector: "h2", text: "Page not found" }
+        - url: /nowhere
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<h1>Shop</h1>`,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<h1>Shop</h1> <router-outlet />`,
+            })
+            export class App {}
+        - name: pages.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-products', template: '<h2>Products</h2>' })
+            export class Products {}
+
+            @Component({ selector: 'app-cart', template: '<h2>Cart</h2>' })
+            export class Cart {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, Routes } from '@angular/router';
+            import { Cart, Products } from './pages';
+
+            const routes: Routes = [
+              { path: '', redirectTo: 'products', pathMatch: 'full' },
+              { path: 'products', component: Products },
+              { path: 'cart', component: Cart },
+            ];
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter(routes)],
+            };
+      checks:
+        - url: /products
+        - render: { selector: "h2", text: "Products" }
+        - interact: [{ navigate: /cart }]
+        - render: { selector: "h2", text: "Cart" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: provideRouter }
+es:
+  slug: rutas
+  title: Rutas y RouterOutlet
+  summary: Mostrar una pantalla distinta según la dirección, redirigir y atender lo que no existe.
+  steps:
+    intro:
+      title: Una dirección, una pantalla
+      text: |
+        El **enrutador** muestra un componente según la dirección. Se configura con una lista de **rutas** y se activa con `provideRouter` en `appConfig`. Donde esté `<router-outlet />` aparece el componente de la ruta actual.
+
+        ```ts
+        import { ApplicationConfig, Component } from '@angular/core';
+        import { provideRouter, RouterOutlet } from '@angular/router';
+
+        @Component({ selector: 'app-home', template: '<p>Home page</p>' })
+        export class Home {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [RouterOutlet],
+          template: '<router-outlet />',
+        })
+        export class App {}
+
+        export const appConfig: ApplicationConfig = {
+          providers: [provideRouter([{ path: '', component: Home }])],
+        };
+        ```
+
+        ```text
+        Home page
+        ```
+
+        - `path` va sin la barra inicial; `''` es la raíz.
+        - `redirectTo` manda a otra ruta, y `'**'` atiende cualquier dirección que no coincidió (va al final).
+
+        La vista previa guarda la dirección en memoria y la muestra junto a su título.
+    about:
+      title: Dos pantallas
+      text: |
+        La aplicación arranca en `/about`, pero no hay rutas configuradas.
+      instructions: |
+        En `app.config.ts`, agrega la ruta raíz para `Home` y la ruta `about` para `About`.
+      hints:
+        - "Cada ruta es `{ path: '...', component: ... }`."
+        - "La raíz usa `path: ''`."
+        - "`{ path: 'about', component: About }`"
+      explanation: |
+        El enrutador compara la dirección con cada ruta y dibuja el componente que coincide en el `router-outlet`.
+      failure: Deben verse `About us` en `/about` y `Welcome` en la raíz.
+    not-found:
+      title: Direcciones viejas y desconocidas
+      text: |
+        Un enlace antiguo apunta a `/old-home`.
+      instructions: |
+        Redirige `old-home` a la raíz y muestra `NotFound` para cualquier otra dirección desconocida.
+      hints:
+        - "`{ path: 'old-home', redirectTo: '' }`"
+        - "El comodín es `path: '**'`."
+        - El comodín va al final de la lista.
+      explanation: |
+        Las rutas se prueban en orden: si `**` fuera la primera, se tragaría todas las demás.
+      failure: "`/old-home` debe llevar al inicio y una dirección desconocida a `Page not found`."
+    quiz:
+      title: Dónde aparece
+      text: |
+        El enrutador necesita un lugar.
+      question: ¿Dónde se dibuja el componente de la ruta activa?
+      options:
+        - Reemplaza al componente raíz.
+        - En el lugar del `<router-outlet />`.
+        - Al final del `<body>`, siempre.
+        - En una ventana nueva.
+      explanation: |
+        El resto de la plantilla (encabezado, menú) se queda; solo cambia lo que está en el `router-outlet`.
+    your-turn:
+      title: "Tu turno: la tienda"
+      text: |
+        Esta vez falta todo: el `router-outlet`, la configuración y las rutas.
+      instructions: |
+        Agrega `<router-outlet />` bajo el encabezado, configura el enrutador con `products` y `cart`, y haz que la raíz redirija a `products`.
+      hints:
+        - "Importa `RouterOutlet` en `App`."
+        - "En la raíz: `{ path: '', redirectTo: 'products', pathMatch: 'full' }`."
+        - "Registra `provideRouter(routes)` en los proveedores."
+      explanation: |
+        `pathMatch: 'full'` hace que la redirección ocurra solo con la dirección vacía exacta, y no con cualquier ruta que empiece así.
+      failure: La raíz debe llevar a `Products` y `/cart` mostrar `Cart`.
+en:
+  slug: routes
+  title: Routes and RouterOutlet
+  summary: Show a different screen based on the address, redirect, and handle what doesn't exist.
+  steps:
+    intro:
+      title: One address, one screen
+      text: |
+        The **router** shows a component based on the address. It's configured with a list of **routes** and turned on with `provideRouter` in `appConfig`. Wherever `<router-outlet />` is, the current route's component appears.
+
+        ```ts
+        import { ApplicationConfig, Component } from '@angular/core';
+        import { provideRouter, RouterOutlet } from '@angular/router';
+
+        @Component({ selector: 'app-home', template: '<p>Home page</p>' })
+        export class Home {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [RouterOutlet],
+          template: '<router-outlet />',
+        })
+        export class App {}
+
+        export const appConfig: ApplicationConfig = {
+          providers: [provideRouter([{ path: '', component: Home }])],
+        };
+        ```
+
+        ```text
+        Home page
+        ```
+
+        - `path` goes without the leading slash; `''` is the root.
+        - `redirectTo` sends to another route, and `'**'` handles any address that didn't match (it goes last).
+
+        The preview keeps the address in memory and shows it next to its title.
+    about:
+      title: Two screens
+      text: |
+        The application starts at `/about`, but no routes are configured.
+      instructions: |
+        In `app.config.ts`, add the root route for `Home` and the `about` route for `About`.
+      hints:
+        - "Each route is `{ path: '...', component: ... }`."
+        - "The root uses `path: ''`."
+        - "`{ path: 'about', component: About }`"
+      explanation: |
+        The router compares the address with each route and draws the matching component in the `router-outlet`.
+      failure: "`About us` must show at `/about` and `Welcome` at the root."
+    not-found:
+      title: Old and unknown addresses
+      text: |
+        An old link points to `/old-home`.
+      instructions: |
+        Redirect `old-home` to the root and show `NotFound` for any other unknown address.
+      hints:
+        - "`{ path: 'old-home', redirectTo: '' }`"
+        - "The wildcard is `path: '**'`."
+        - The wildcard goes at the end of the list.
+      explanation: |
+        Routes are tried in order: if `**` were first, it would swallow all the others.
+      failure: "`/old-home` must lead home and an unknown address to `Page not found`."
+    quiz:
+      title: Where it appears
+      text: |
+        The router needs a place.
+      question: Where is the active route's component drawn?
+      options:
+        - It replaces the root component.
+        - Where the `<router-outlet />` is.
+        - At the end of the `<body>`, always.
+        - In a new window.
+      explanation: |
+        The rest of the template (header, menu) stays; only what's in the `router-outlet` changes.
+    your-turn:
+      title: "Your turn: the shop"
+      text: |
+        This time everything is missing: the `router-outlet`, the configuration, and the routes.
+      instructions: |
+        Add `<router-outlet />` below the heading, configure the router with `products` and `cart`, and make the root redirect to `products`.
+      hints:
+        - "Import `RouterOutlet` in `App`."
+        - "At the root: `{ path: '', redirectTo: 'products', pathMatch: 'full' }`."
+        - "Register `provideRouter(routes)` in the providers."
+      explanation: |
+        `pathMatch: 'full'` makes the redirect happen only for the exact empty address, not for any route that starts that way.
+      failure: The root must lead to `Products` and `/cart` show `Cart`.

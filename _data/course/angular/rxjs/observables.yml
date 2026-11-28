@@ -1,0 +1,344 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: subscribe
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { of } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="total">Total: {{ total() }}</p>`,
+            })
+            export class App {
+              prices$ = of(10, 20, 30);
+              total = signal(0);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { of } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="total">Total: {{ total() }}</p>`,
+            })
+            export class App {
+              prices$ = of(10, 20, 30);
+              total = signal(0);
+
+              constructor() {
+                this.prices$.subscribe((price) => this.total.update((sum) => sum + price));
+              }
+            }
+      checks:
+        - render: { selector: ".total", text: "Total: 60" }
+      rules:
+        - { kind: uses-call, name: subscribe }
+    - id: stop
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Stats, Ticker } from './ticker';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Ticker],
+              template: `
+                @if (stats.open()) {
+                  <app-ticker />
+                }
+                <button (click)="stats.open.set(false)">Close</button>
+                <p class="late">Late ticks: {{ stats.lateTicks() }}</p>
+              `,
+            })
+            export class App {
+              stats = inject(Stats);
+            }
+        - name: ticker.ts
+          starter: |
+            import { Component, inject, Injectable, signal } from '@angular/core';
+            import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+            import { interval } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Stats {
+              open = signal(true);
+              lateTicks = signal(0);
+            }
+
+            @Component({ selector: 'app-ticker', template: `<p>Ticking...</p>` })
+            export class Ticker {
+              private stats = inject(Stats);
+
+              constructor() {
+                interval(50).subscribe(() => {
+                  if (!this.stats.open()) this.stats.lateTicks.update((n) => n + 1);
+                });
+              }
+            }
+          solution: |
+            import { Component, inject, Injectable, signal } from '@angular/core';
+            import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+            import { interval } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Stats {
+              open = signal(true);
+              lateTicks = signal(0);
+            }
+
+            @Component({ selector: 'app-ticker', template: `<p>Ticking...</p>` })
+            export class Ticker {
+              private stats = inject(Stats);
+
+              constructor() {
+                interval(50)
+                  .pipe(takeUntilDestroyed())
+                  .subscribe(() => {
+                    if (!this.stats.open()) this.stats.lateTicks.update((n) => n + 1);
+                  });
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }, { wait: 200 }]
+        - render: { selector: ".late", text: "Late ticks: 0" }
+      rules:
+        - { kind: uses-call, name: takeUntilDestroyed }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { countdown } from './countdown';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ log() }}</p>`,
+            })
+            export class App {
+              log = signal('');
+
+              constructor() {
+                countdown(3).subscribe({
+                  next: (n) => this.log.update((text) => `${text}${n} `),
+                  complete: () => this.log.update((text) => `${text}Liftoff!`),
+                });
+              }
+            }
+        - name: countdown.ts
+          starter: |
+            import { Observable } from 'rxjs';
+
+            export function countdown(from: number): Observable<number> {
+              return new Observable((subscriber) => {});
+            }
+          solution: |
+            import { Observable } from 'rxjs';
+
+            export function countdown(from: number): Observable<number> {
+              return new Observable((subscriber) => {
+                for (let n = from; n > 0; n--) {
+                  subscriber.next(n);
+                }
+                subscriber.complete();
+              });
+            }
+      checks:
+        - render: { selector: "p", text: "3 2 1 Liftoff!" }
+      rules:
+        - { kind: uses-call, name: next }
+        - { kind: uses-call, name: complete }
+es:
+  slug: observables-y-suscripciones
+  title: Observables y suscripciones
+  summary: Valores que llegan con el tiempo, cómo escucharlos y cuándo dejar de hacerlo.
+  steps:
+    intro:
+      title: Valores en el tiempo
+      text: |
+        Un **observable** es una fuente de valores que llegan con el tiempo: clics, respuestas del servidor, un reloj. Angular usa la biblioteca **RxJS** para esto.
+
+        Nada pasa hasta que alguien se **suscribe**. Quien escucha puede recibir tres avisos: cada valor (`next`), un error (`error`) o el final (`complete`).
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+        import { of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ seen() }}</p>',
+        })
+        export class App {
+          seen = signal('');
+
+          constructor() {
+            of('a', 'b', 'c').subscribe({
+              next: (letter) => this.seen.update((text) => text + letter),
+              complete: () => this.seen.update((text) => text + '.'),
+            });
+          }
+        }
+        ```
+
+        ```text
+        abc.
+        ```
+
+        - `of(...)` y `from(arreglo)` entregan sus valores y terminan; `interval(ms)` no termina nunca.
+        - Una suscripción a algo que no termina hay que **cancelarla**: `takeUntilDestroyed()` lo hace cuando el componente desaparece.
+    subscribe:
+      title: Escuchar
+      text: |
+        `prices$` es un observable (el `$` al final es la costumbre para nombrarlos), pero nadie lo escucha.
+      instructions: |
+        En el constructor, suscríbete a `prices$` y suma cada precio a `total`.
+      hints:
+        - "`this.prices$.subscribe((price) => ...)`"
+        - "Actualiza la señal con `this.total.update(...)`."
+        - "`this.total.update((sum) => sum + price)`"
+      explanation: |
+        `subscribe` pone a andar el observable: entrega 10, 20 y 30, y tu función suma cada uno.
+      failure: El total debe ser 60, sumando los precios al suscribirte.
+    stop:
+      title: Dejar de escuchar
+      text: |
+        El reloj sigue sonando aunque cierres el componente: `Late ticks` cuenta los avisos que llegan después de cerrarlo.
+      instructions: |
+        Haz que la suscripción de `Ticker` termine cuando el componente se destruya, con `takeUntilDestroyed()`.
+      hints:
+        - El operador va dentro de `pipe`, antes de `subscribe`.
+        - "`interval(50).pipe(takeUntilDestroyed()).subscribe(...)`"
+        - En el constructor, `takeUntilDestroyed()` no necesita argumentos.
+      explanation: |
+        `takeUntilDestroyed()` cancela la suscripción cuando Angular destruye el componente. Sin él, cada vez que se abre quedaría un reloj más corriendo.
+      failure: Después de cerrar el componente no debe llegar ningún aviso más.
+    quiz:
+      title: Sin suscriptores
+      text: |
+        Un observable creado y nada más.
+      question: "¿Qué pasa si creas un observable con `new Observable(...)` y nadie se suscribe?"
+      options:
+        - Su función se ejecuta de inmediato.
+        - "Nada: su función corre solo cuando alguien se suscribe."
+        - Angular lanza un error.
+        - Se ejecuta una vez al arrancar la aplicación.
+      explanation: |
+        Es como una receta: no cocina nada hasta que alguien la pide. Cada suscripción vuelve a ejecutar la función.
+    your-turn:
+      title: "Tu turno: la cuenta regresiva"
+      text: |
+        Esta vez creas tú el observable.
+      instructions: |
+        Haz que `countdown(from)` entregue los números desde `from` hasta 1 y después termine.
+      hints:
+        - "Dentro de `new Observable`, usa `subscriber.next(valor)`."
+        - Recorre con un `for` hacia abajo.
+        - "Al final llama a `subscriber.complete()`."
+      explanation: |
+        `next` entrega cada valor y `complete` avisa que no habrá más; por eso aparece `Liftoff!`.
+      failure: Debe verse `3 2 1 Liftoff!`, usando `next` y `complete`.
+en:
+  slug: observables-and-subscriptions
+  title: Observables and subscriptions
+  summary: Values that arrive over time, how to listen to them, and when to stop.
+  steps:
+    intro:
+      title: Values over time
+      text: |
+        An **observable** is a source of values that arrive over time: clicks, server responses, a clock. Angular uses the **RxJS** library for this.
+
+        Nothing happens until someone **subscribes**. The listener can receive three notices: each value (`next`), an error (`error`), or the end (`complete`).
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+        import { of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ seen() }}</p>',
+        })
+        export class App {
+          seen = signal('');
+
+          constructor() {
+            of('a', 'b', 'c').subscribe({
+              next: (letter) => this.seen.update((text) => text + letter),
+              complete: () => this.seen.update((text) => text + '.'),
+            });
+          }
+        }
+        ```
+
+        ```text
+        abc.
+        ```
+
+        - `of(...)` and `from(array)` deliver their values and finish; `interval(ms)` never finishes.
+        - A subscription to something that never ends must be **canceled**: `takeUntilDestroyed()` does it when the component goes away.
+    subscribe:
+      title: Listening
+      text: |
+        `prices$` is an observable (the trailing `$` is the naming habit), but nobody listens to it.
+      instructions: |
+        In the constructor, subscribe to `prices$` and add each price to `total`.
+      hints:
+        - "`this.prices$.subscribe((price) => ...)`"
+        - "Update the signal with `this.total.update(...)`."
+        - "`this.total.update((sum) => sum + price)`"
+      explanation: |
+        `subscribe` starts the observable: it delivers 10, 20, and 30, and your function adds each one.
+      failure: The total must be 60, adding the prices when subscribing.
+    stop:
+      title: Stop listening
+      text: |
+        The clock keeps ticking even after closing the component: `Late ticks` counts the notices that arrive after closing it.
+      instructions: |
+        Make `Ticker`'s subscription end when the component is destroyed, with `takeUntilDestroyed()`.
+      hints:
+        - The operator goes inside `pipe`, before `subscribe`.
+        - "`interval(50).pipe(takeUntilDestroyed()).subscribe(...)`"
+        - In the constructor, `takeUntilDestroyed()` needs no arguments.
+      explanation: |
+        `takeUntilDestroyed()` cancels the subscription when Angular destroys the component. Without it, each time it opened one more clock would keep running.
+      failure: After closing the component no more notices must arrive.
+    quiz:
+      title: No subscribers
+      text: |
+        An observable created and nothing else.
+      question: "What happens if you create an observable with `new Observable(...)` and nobody subscribes?"
+      options:
+        - Its function runs immediately.
+        - "Nothing: its function runs only when someone subscribes."
+        - Angular throws an error.
+        - It runs once when the application starts.
+      explanation: |
+        It's like a recipe: nothing gets cooked until someone orders it. Each subscription runs the function again.
+    your-turn:
+      title: "Your turn: the countdown"
+      text: |
+        This time you create the observable.
+      instructions: |
+        Make `countdown(from)` deliver the numbers from `from` down to 1 and then finish.
+      hints:
+        - "Inside `new Observable`, use `subscriber.next(value)`."
+        - Loop downward with a `for`.
+        - "At the end, call `subscriber.complete()`."
+      explanation: |
+        `next` delivers each value and `complete` says there will be no more; that's why `Liftoff!` appears.
+      failure: "`3 2 1 Liftoff!` must show, using `next` and `complete`."

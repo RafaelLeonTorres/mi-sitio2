@@ -1,0 +1,345 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: id
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <a routerLink="/users/7">User 7</a>
+                <a routerLink="/users/42">User 42</a>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+        - name: user.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-user',
+              template: `<h2>User profile</h2>`,
+            })
+            export class User {}
+          solution: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-user',
+              template: `<h2>User {{ id() }}</h2>`,
+            })
+            export class User {
+              id = input.required<string>();
+            }
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { User } from './user';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { User } from './user';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([{ path: 'users/:id', component: User }], withComponentInputBinding()),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a:nth-of-type(1)" }]
+        - render: { selector: "h2", text: "User 7" }
+        - interact: [{ click: "a:nth-of-type(2)" }]
+        - render: { selector: "h2", text: "User 42" }
+      rules:
+        - { kind: uses-call, name: withComponentInputBinding }
+    - id: query
+      kind: exercise
+      mode: component
+      url: /search?q=shoes
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <a routerLink="/search" [queryParams]="{ q: 'hats' }">Hats</a>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+        - name: search.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-search',
+              template: `<p>Searching: </p>`,
+            })
+            export class Search {}
+          solution: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-search',
+              template: `<p>Searching: {{ q() }}</p>`,
+            })
+            export class Search {
+              q = input('');
+            }
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Search } from './search';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([{ path: 'search', component: Search }], withComponentInputBinding()),
+              ],
+            };
+      checks:
+        - render: { selector: "p", text: "Searching: shoes" }
+        - interact: [{ click: "a" }]
+        - render: { selector: "p", text: "Searching: hats" }
+        - url: /search?q=hats
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /products/2
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: product.ts
+          starter: |
+            import { Component, computed, input } from '@angular/core';
+
+            const PRODUCTS = [
+              { id: 1, name: 'Mug' },
+              { id: 2, name: 'Poster' },
+            ];
+
+            @Component({
+              selector: 'app-product',
+              template: `<h2></h2>`,
+            })
+            export class Product {
+              id = input.required<string>();
+            }
+          solution: |
+            import { Component, computed, input } from '@angular/core';
+
+            const PRODUCTS = [
+              { id: 1, name: 'Mug' },
+              { id: 2, name: 'Poster' },
+            ];
+
+            @Component({
+              selector: 'app-product',
+              template: `<h2>{{ product()?.name ?? 'Not found' }}</h2>`,
+            })
+            export class Product {
+              id = input.required<string>();
+              product = computed(() => PRODUCTS.find((item) => item.id === Number(this.id())));
+            }
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Product } from './product';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [{ path: 'products/:id', component: Product }],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - render: { selector: "h2", text: "Poster" }
+        - interact: [{ navigate: /products/1 }]
+        - render: { selector: "h2", text: "Mug" }
+        - interact: [{ navigate: /products/9 }]
+        - render: { selector: "h2", text: "Not found" }
+      rules:
+        - { kind: uses-call, name: computed }
+es:
+  slug: parametros
+  title: Parámetros de ruta
+  summary: Rutas con partes variables, parámetros de consulta y recibirlos como entradas.
+  steps:
+    intro:
+      title: Partes que cambian
+      text: |
+        En `users/:id`, el segmento `:id` es un **parámetro**: coincide con cualquier valor. Con `withComponentInputBinding()`, el enrutador entrega cada parámetro a la entrada del componente que se llame igual; también los parámetros de consulta (`?q=...`).
+
+        ```ts
+        provideRouter(
+          [{ path: 'users/:id', component: User }],
+          withComponentInputBinding(),
+        )
+
+        // user.ts
+        id = input.required<string>();
+        ```
+
+        Los parámetros siempre llegan como **texto**. Sin esa opción, se leen con `inject(ActivatedRoute)`.
+    id:
+      title: El perfil de cada usuario
+      text: |
+        Los enlaces ya apuntan a `/users/7` y `/users/42`.
+      instructions: |
+        Configura la ruta `users/:id` con `withComponentInputBinding()` y muestra `User ` seguido del `id`.
+      hints:
+        - "`{ path: 'users/:id', component: User }`"
+        - "`id = input.required<string>();`"
+        - "El segundo argumento de `provideRouter` es `withComponentInputBinding()`."
+      explanation: |
+        Al navegar entre usuarios, Angular reutiliza el componente y le cambia la entrada `id`.
+      failure: Cada enlace debe mostrar su usuario, con el parámetro como entrada.
+    query:
+      title: La consulta
+      text: |
+        La dirección es `/search?q=shoes`.
+      instructions: |
+        Recibe `q` como entrada (vacía por omisión) y muéstrala después de `Searching: `.
+      hints:
+        - "La entrada se llama igual que el parámetro: `q`."
+        - "`q = input('');`"
+        - "`Searching: {{ q() }}`"
+      explanation: |
+        Los parámetros de consulta también llegan como entradas, así que el filtro queda en la dirección y se puede compartir.
+      failure: Debe verse lo que dice el parámetro `q`.
+    quiz:
+      title: El tipo
+      text: |
+        Piensa en lo que hay en una dirección.
+      question: "En `/orders/15`, ¿de qué tipo llega `id` al componente?"
+      options:
+        - "`string`: la dirección es texto."
+        - "`number`, porque son dígitos."
+        - "El tipo que declare la ruta."
+        - "`boolean`, si la ruta existe."
+      explanation: |
+        Todo en una dirección es texto. Si necesitas un número, conviértelo (`Number(this.id())`) o usa la transformación `numberAttribute` en la entrada.
+    your-turn:
+      title: "Tu turno: buscar el producto"
+      text: |
+        Con el `id` de la dirección puedes buscar los datos.
+      instructions: |
+        Calcula `product` a partir del `id` (convierte el texto a número) y muestra su nombre, o `Not found` si no existe.
+      hints:
+        - "`PRODUCTS.find((item) => item.id === Number(this.id()))`"
+        - Usa `computed` para que cambie con el `id`.
+        - "`{{ product()?.name ?? 'Not found' }}`"
+      explanation: |
+        La señal calculada se recalcula cada vez que cambia el parámetro, aunque el componente sea el mismo.
+      failure: Debe mostrarse el producto de la dirección, o `Not found`.
+en:
+  slug: params
+  title: Route parameters
+  summary: Routes with variable parts, query parameters, and receiving them as inputs.
+  steps:
+    intro:
+      title: Parts that change
+      text: |
+        In `users/:id`, the `:id` segment is a **parameter**: it matches any value. With `withComponentInputBinding()`, the router hands each parameter to the component input with the same name; query parameters (`?q=...`) too.
+
+        ```ts
+        provideRouter(
+          [{ path: 'users/:id', component: User }],
+          withComponentInputBinding(),
+        )
+
+        // user.ts
+        id = input.required<string>();
+        ```
+
+        Parameters always arrive as **text**. Without that option, you read them with `inject(ActivatedRoute)`.
+    id:
+      title: Each user's profile
+      text: |
+        The links already point to `/users/7` and `/users/42`.
+      instructions: |
+        Configure the `users/:id` route with `withComponentInputBinding()` and show `User ` followed by the `id`.
+      hints:
+        - "`{ path: 'users/:id', component: User }`"
+        - "`id = input.required<string>();`"
+        - "`provideRouter`'s second argument is `withComponentInputBinding()`."
+      explanation: |
+        When navigating between users, Angular reuses the component and changes its `id` input.
+      failure: Each link must show its user, with the parameter as an input.
+    query:
+      title: The query
+      text: |
+        The address is `/search?q=shoes`.
+      instructions: |
+        Receive `q` as an input (empty by default) and show it after `Searching: `.
+      hints:
+        - "The input is named like the parameter: `q`."
+        - "`q = input('');`"
+        - "`Searching: {{ q() }}`"
+      explanation: |
+        Query parameters arrive as inputs too, so the filter lives in the address and can be shared.
+      failure: What the `q` parameter says must show.
+    quiz:
+      title: The type
+      text: |
+        Think about what's in an address.
+      question: "At `/orders/15`, what type does `id` arrive as in the component?"
+      options:
+        - "`string`: the address is text."
+        - "`number`, because they're digits."
+        - "The type the route declares."
+        - "`boolean`, if the route exists."
+      explanation: |
+        Everything in an address is text. If you need a number, convert it (`Number(this.id())`) or use the `numberAttribute` transform on the input.
+    your-turn:
+      title: "Your turn: find the product"
+      text: |
+        With the address's `id` you can look up the data.
+      instructions: |
+        Compute `product` from the `id` (convert the text to a number) and show its name, or `Not found` if it doesn't exist.
+      hints:
+        - "`PRODUCTS.find((item) => item.id === Number(this.id()))`"
+        - Use `computed` so it changes with the `id`.
+        - "`{{ product()?.name ?? 'Not found' }}`"
+      explanation: |
+        The computed signal recalculates every time the parameter changes, even if the component is the same.
+      failure: The address's product must show, or `Not found`.

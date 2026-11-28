@@ -1,0 +1,338 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: user
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>{{ user().name }}</h2>
+                <p class="mail">{{ user().email }}</p>
+                <button (click)="swap()">Switch user</button>
+              `,
+            })
+            export class App {
+              user = signal({ name: 'Ada', email: 'ada@example.com' });
+
+              swap() {
+                this.user.set({ name: 'Grace', email: 'grace@example.com' });
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @let current = user();
+                <h2>{{ current.name }}</h2>
+                <p class="mail">{{ current.email }}</p>
+                <button (click)="swap()">Switch user</button>
+              `,
+            })
+            export class App {
+              user = signal({ name: 'Ada', email: 'ada@example.com' });
+
+              swap() {
+                this.user.set({ name: 'Grace', email: 'grace@example.com' });
+              }
+            }
+      checks:
+        - render: { selector: "h2", text: "Ada" }
+        - interact: [{ click: "button" }]
+        - render: { selector: "h2", text: "Grace" }
+        - render: { selector: ".mail", text: "grace@example.com" }
+      rules:
+        - { kind: template-uses, name: "@let" }
+    - id: lines
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of items; track item.name) {
+                    <li>{{ item.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = [
+                { name: 'Pen', price: 12, quantity: 3 },
+                { name: 'Pad', price: 40, quantity: 2 },
+              ];
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of items; track item.name) {
+                    @let total = item.price * item.quantity;
+                    <li>{{ item.name }}: {{ total }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = [
+                { name: 'Pen', price: 12, quantity: 3 },
+                { name: 'Pad', price: 40, quantity: 2 },
+              ];
+            }
+      checks:
+        - render: { selector: "li", texts: ["Pen: 36", "Pad: 80"] }
+      rules:
+        - { kind: template-uses, name: "@let" }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="left"></p>
+                <button (click)="finishAll()">Finish all</button>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { title: 'Read', done: true },
+                { title: 'Code', done: false },
+                { title: 'Test', done: false },
+              ]);
+
+              finishAll() {
+                this.tasks.update((list) => list.map((task) => ({ ...task, done: true })));
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @let left = pending();
+                @if (left > 0) {
+                  <p class="left">{{ left }} tasks left</p>
+                } @else {
+                  <p class="left">All done</p>
+                }
+                <button (click)="finishAll()">Finish all</button>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { title: 'Read', done: true },
+                { title: 'Code', done: false },
+                { title: 'Test', done: false },
+              ]);
+
+              pending() {
+                return this.tasks().filter((task) => !task.done).length;
+              }
+
+              finishAll() {
+                this.tasks.update((list) => list.map((task) => ({ ...task, done: true })));
+              }
+            }
+      checks:
+        - render: { selector: ".left", text: "2 tasks left" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".left", text: "All done" }
+      rules:
+        - { kind: template-uses, name: "@let" }
+        - { kind: template-uses, name: "@if" }
+es:
+  slug: let
+  title: "@let"
+  summary: Variables dentro de la plantilla para no repetir expresiones.
+  steps:
+    intro:
+      title: Un nombre para un cálculo
+      text: |
+        `@let nombre = expresión;` declara una variable de plantilla. Sirve para escribir una vez un cálculo o una ruta larga y usarlo varias veces. Termina con punto y coma.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @let total = price * quantity;
+            <p>Total: {{ total }}</p>
+            @if (total > 100) {
+              <p>Free shipping</p>
+            }
+          `,
+        })
+        export class App {
+          price = 60;
+          quantity = 2;
+        }
+        ```
+
+        ```text
+        Total: 120 Free shipping
+        ```
+
+        La variable existe desde donde se declara hasta el final de su bloque, y se vuelve a calcular cuando cambian sus datos.
+    user:
+      title: Una ruta repetida
+      text: |
+        La plantilla llama dos veces a `user()`.
+      instructions: |
+        Guarda `user()` en una variable `@let` y úsala en el encabezado y en el correo.
+      hints:
+        - "La declaración va antes de usarla."
+        - "`@let current = user();`"
+        - "Luego usa `{{ current.name }}` y `{{ current.email }}`."
+      explanation: |
+        La señal se lee una vez y las dos líneas usan el mismo valor. Al cambiar de usuario, la variable se recalcula.
+      failure: El nombre y el correo deben venir de una variable declarada con `@let`.
+    lines:
+      title: Dentro de un ciclo
+      text: |
+        Cada vuelta de un `@for` puede tener su propio cálculo.
+      instructions: |
+        Muestra cada artículo con su importe (`price * quantity`), como `Pen: 36`, calculando el importe con `@let`.
+      hints:
+        - "Declara la variable dentro de las llaves del `@for`."
+        - "`@let total = item.price * item.quantity;`"
+        - "La línea es `{{ item.name }}: {{ total }}`."
+      explanation: |
+        Cada elemento tiene su propia variable `total`, que solo existe dentro de su vuelta del ciclo.
+      failure: "Deben verse `Pen: 36` y `Pad: 80`, con `@let`."
+    quiz:
+      title: Cambiar una variable
+      text: |
+        `@let` se parece a una constante.
+      question: "¿Se puede escribir `(click)=\"total = 0\"` sobre una variable declarada con `@let total = ...;`?"
+      options:
+        - No. Las variables de `@let` son de solo lectura; Angular las calcula.
+        - Sí, y el nuevo valor se queda hasta recargar la página.
+        - Sí, pero solo dentro de un `@if`.
+        - Sí, y cambia también la propiedad de la clase.
+      explanation: |
+        El valor de una variable `@let` sale de su expresión. Para cambiar algo, cambia los datos de los que depende.
+    your-turn:
+      title: "Tu turno: pendientes"
+      text: |
+        Junta `@let` y `@if`.
+      instructions: |
+        Escribe en la clase un método `pending()` que cuente las tareas sin terminar. En la plantilla guárdalo con `@let` y muestra en `.left` `2 tasks left` (con la cuenta) o `All done` si no queda ninguna.
+      hints:
+        - "`this.tasks().filter((task) => !task.done).length`"
+        - "`@let left = pending();`"
+        - "`@if (left > 0) { ... } @else { ... }`"
+      explanation: |
+        El método calcula, la variable guarda y la plantilla decide. Cada parte hace una cosa.
+      failure: Debe decir cuántas tareas faltan o `All done`, usando `@let` y `@if`.
+en:
+  slug: let
+  title: "@let"
+  summary: Variables inside the template to avoid repeating expressions.
+  steps:
+    intro:
+      title: A name for a calculation
+      text: |
+        `@let name = expression;` declares a template variable. It's for writing a calculation or a long path once and using it several times. It ends with a semicolon.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @let total = price * quantity;
+            <p>Total: {{ total }}</p>
+            @if (total > 100) {
+              <p>Free shipping</p>
+            }
+          `,
+        })
+        export class App {
+          price = 60;
+          quantity = 2;
+        }
+        ```
+
+        ```text
+        Total: 120 Free shipping
+        ```
+
+        The variable exists from where it's declared to the end of its block, and it's recalculated when its data changes.
+    user:
+      title: A repeated path
+      text: |
+        The template calls `user()` twice.
+      instructions: |
+        Store `user()` in an `@let` variable and use it in the heading and the email.
+      hints:
+        - "The declaration goes before it's used."
+        - "`@let current = user();`"
+        - "Then use `{{ current.name }}` and `{{ current.email }}`."
+      explanation: |
+        The signal is read once and both lines use the same value. When the user changes, the variable is recalculated.
+      failure: The name and email must come from a variable declared with `@let`.
+    lines:
+      title: Inside a loop
+      text: |
+        Each pass of an `@for` can have its own calculation.
+      instructions: |
+        Show each item with its amount (`price * quantity`), like `Pen: 36`, computing the amount with `@let`.
+      hints:
+        - "Declare the variable inside the `@for` braces."
+        - "`@let total = item.price * item.quantity;`"
+        - "The line is `{{ item.name }}: {{ total }}`."
+      explanation: |
+        Each item has its own `total` variable, which only exists inside its pass of the loop.
+      failure: "The output must be `Pen: 36` and `Pad: 80`, with `@let`."
+    quiz:
+      title: Changing a variable
+      text: |
+        `@let` is like a constant.
+      question: "Can you write `(click)=\"total = 0\"` on a variable declared with `@let total = ...;`?"
+      options:
+        - No. `@let` variables are read-only; Angular computes them.
+        - Yes, and the new value stays until you reload the page.
+        - Yes, but only inside an `@if`.
+        - Yes, and it also changes the class property.
+      explanation: |
+        An `@let` variable's value comes from its expression. To change something, change the data it depends on.
+    your-turn:
+      title: "Your turn: pending tasks"
+      text: |
+        Put `@let` and `@if` together.
+      instructions: |
+        Write a `pending()` method in the class that counts unfinished tasks. In the template, store it with `@let` and show in `.left` `2 tasks left` (with the count) or `All done` if none are left.
+      hints:
+        - "`this.tasks().filter((task) => !task.done).length`"
+        - "`@let left = pending();`"
+        - "`@if (left > 0) { ... } @else { ... }`"
+      explanation: |
+        The method computes, the variable stores, and the template decides. Each part does one thing.
+      failure: It must say how many tasks are left or `All done`, using `@let` and `@if`.

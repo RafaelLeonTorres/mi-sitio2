@@ -1,0 +1,503 @@
+shared:
+  minutes: 20
+  steps:
+    - id: intro
+      kind: read
+    - id: add
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box aria-label="New task" />
+                <button (click)="add(box.value); box.value = ''">Add</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([{ id: 1, title: 'Plan the week', done: false }]);
+
+              add(title: string) {}
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box aria-label="New task" />
+                <button (click)="add(box.value); box.value = ''">Add</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>([{ id: 1, title: 'Plan the week', done: false }]);
+
+              add(title: string) {
+                const clean = title.trim();
+                if (!clean) return;
+                const id = Math.max(0, ...this.tasks().map((task) => task.id)) + 1;
+                this.tasks.update((tasks) => [...tasks, { id, title: clean, done: false }]);
+              }
+            }
+      checks:
+        - interact: [{ type: "input", text: "Water the plants" }, { click: "button" }]
+        - render: { selector: "li", texts: ["Plan the week", "Water the plants"] }
+        - render: { selector: "input", value: "" }
+        - interact: [{ type: "input", text: "   " }, { click: "button" }]
+        - render: { selector: "li", count: 2 }
+      rules:
+        - { kind: uses-call, name: update }
+    - id: counts
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ done() }} of {{ total() }} done</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Plan the week', done: true },
+                { id: 2, title: 'Water the plants', done: false },
+                { id: 3, title: 'Pay the rent', done: false },
+              ]);
+              total = computed(() => 0);
+              done = computed(() => 0);
+
+              toggle(id: number) {}
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ done() }} of {{ total() }} done</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Plan the week', done: true },
+                { id: 2, title: 'Water the plants', done: false },
+                { id: 3, title: 'Pay the rent', done: false },
+              ]);
+              total = computed(() => this.tasks().length);
+              done = computed(() => this.tasks().filter((task) => task.done).length);
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+            }
+      checks:
+        - render: { selector: "p", text: "1 of 3 done" }
+        - interact: [{ click: "li:nth-of-type(2) input" }]
+        - render: { selector: "p", text: "2 of 3 done" }
+        - interact: [{ click: "li:nth-of-type(1) input" }]
+        - render: { selector: "p", text: "1 of 3 done" }
+      rules:
+        - { kind: uses-call, name: computed, min: 2 }
+    - id: log
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="completeNext()">Complete next</button>
+                <p>{{ pending() }} pending</p>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Water the plants', done: false },
+                { id: 2, title: 'Pay the rent', done: false },
+              ]);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              completeNext() {
+                const next = this.tasks().find((task) => !task.done);
+                if (!next) return;
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task === next ? { ...task, done: true } : task)),
+                );
+              }
+            }
+          solution: |
+            import { Component, computed, effect, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="completeNext()">Complete next</button>
+                <p>{{ pending() }} pending</p>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Water the plants', done: false },
+                { id: 2, title: 'Pay the rent', done: false },
+              ]);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              constructor() {
+                effect(() => console.log(`pending: ${this.pending()}`));
+              }
+
+              completeNext() {
+                const next = this.tasks().find((task) => !task.done);
+                if (!next) return;
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task === next ? { ...task, done: true } : task)),
+                );
+              }
+            }
+      checks:
+        - console: { logs: ["pending: 2"] }
+        - interact: [{ click: "button" }]
+        - console: { logs: ["pending: 2", "pending: 1"] }
+      rules:
+        - { kind: uses-call, name: effect }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="status">{{ status() }}</p>
+                <button class="clear" (click)="clearDone()">Clear done</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Plan the week', done: true },
+                { id: 2, title: 'Pay the rent', done: false },
+              ]);
+              status = computed(() => '');
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+
+              clearDone() {}
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="status">{{ status() }}</p>
+                <button class="clear" (click)="clearDone()">Clear done</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Plan the week', done: true },
+                { id: 2, title: 'Pay the rent', done: false },
+              ]);
+              status = computed(() => {
+                const pending = this.tasks().filter((task) => !task.done).length;
+                return pending === 0 ? 'All done!' : `${pending} pending`;
+              });
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+
+              clearDone() {
+                this.tasks.update((tasks) => tasks.filter((task) => !task.done));
+              }
+            }
+      checks:
+        - render: { selector: ".status", text: "1 pending" }
+        - interact: [{ click: ".clear" }]
+        - render: { selector: "li", count: 1 }
+        - interact: [{ click: "li input" }]
+        - render: { selector: ".status", text: "All done!" }
+      rules:
+        - { kind: uses-call, name: computed }
+        - { kind: uses-call, name: filter }
+es:
+  slug: mini-proyecto-contador-de-tareas
+  title: "Mini-proyecto: contador de tareas"
+  summary: Junta lo del módulo en un contador de tareas con señales, por etapas.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Un contador de tareas hecho con señales, en cuatro etapas:
+
+        1. **Agregar** tareas a la lista.
+        2. **Contar** las terminadas con `computed`.
+        3. **Registrar** los cambios con `effect`.
+        4. **Limpiar** las terminadas y mostrar un estado.
+
+        La regla que lo ordena todo: una señal guarda los datos y todo lo demás se **calcula** a partir de ella.
+
+        ```ts
+        import { Component, computed, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ pending() }} pending</p>',
+        })
+        export class App {
+          tasks = signal([{ done: true }, { done: false }, { done: false }]);
+          pending = computed(() => this.tasks().filter((task) => !task.done).length);
+        }
+        ```
+
+        ```text
+        2 pending
+        ```
+    add:
+      title: "Etapa 1: agregar"
+      text: |
+        El botón ya llama a `add`, que todavía no hace nada.
+      instructions: |
+        Agrega la tarea al final (sin espacios sobrantes, con el siguiente `id` y sin terminar) e ignora los textos vacíos.
+      hints:
+        - "`const clean = title.trim(); if (!clean) return;`"
+        - "El siguiente id: `Math.max(0, ...this.tasks().map((task) => task.id)) + 1`."
+        - "`this.tasks.update((tasks) => [...tasks, { id, title: clean, done: false }])`"
+      explanation: |
+        `update` crea un arreglo nuevo a partir del anterior; la lista se vuelve a dibujar sola.
+      failure: Debe agregar las tareas escritas, ignorar las vacías y usar `update`.
+    counts:
+      title: "Etapa 2: contar"
+      text: |
+        Las casillas no cambian nada y las cuentas están en cero.
+      instructions: |
+        Calcula `total` y `done` a partir de las tareas, y haz que `toggle` invierta la tarea de ese `id`.
+      hints:
+        - "`total = computed(() => this.tasks().length);`"
+        - "Para `done`, filtra las terminadas y toma su `length`."
+        - "En `toggle`, usa `map` y crea un objeto nuevo para la tarea que cambia."
+      explanation: |
+        Los `computed` se actualizan cuando cambian las tareas: no hay contadores que sincronizar.
+      failure: Las cuentas deben seguir a las casillas, con dos `computed`.
+    log:
+      title: "Etapa 3: registrar"
+      text: |
+        Quieres ver en la consola cuántas tareas quedan cada vez que cambia.
+      instructions: |
+        Con un `effect`, escribe `pending: ` seguido del número cada vez que cambien las pendientes.
+      hints:
+        - El `effect` va en el constructor.
+        - "Léelo dentro: `this.pending()`."
+        - "`effect(() => console.log(`pending: ${this.pending()}`));`"
+      explanation: |
+        El `effect` se ejecuta al inicio y cada vez que cambia una señal que leyó.
+      failure: La consola debe mostrar las pendientes al inicio y después de cada cambio, con `effect`.
+    quiz:
+      title: Por qué calcular
+      text: |
+        Una decisión que evita errores.
+      question: "¿Por qué `pending` es un `computed` y no otra señal que actualizas en cada método?"
+      options:
+        - Porque un `computed` siempre es más rápido que una señal
+        - Porque se calcula a partir de las tareas y no puede quedar desactualizado
+        - Porque las señales no guardan números
+        - Porque el `computed` guarda los datos en el navegador
+      explanation: |
+        Con una señal aparte, cada método tendría que acordarse de actualizarla; con `computed` no hay forma de olvidarlo.
+    your-turn:
+      title: "Tu turno: terminar el contador"
+      text: |
+        Faltan el mensaje de estado y el botón para limpiar.
+      instructions: |
+        Haz que `status` diga cuántas quedan (`1 pending`) o `All done!` si no queda ninguna, y que `clearDone` quite las terminadas.
+      hints:
+        - Cuenta las pendientes dentro del `computed`.
+        - "`return pending === 0 ? 'All done!' : `${pending} pending`;`"
+        - "En `clearDone`: `this.tasks.update((tasks) => tasks.filter((task) => !task.done));`"
+      explanation: |
+        ¡Listo! Datos en una señal, resultados calculados y cambios con `update`: así se arma el estado en Angular.
+      failure: El estado debe seguir a las tareas y `Clear done`, quitar las terminadas.
+en:
+  slug: mini-project-task-counter
+  title: "Mini-project: task counter"
+  summary: Put the module together in a task counter built with signals, in stages.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A task counter built with signals, in four stages:
+
+        1. **Add** tasks to the list.
+        2. **Count** the finished ones with `computed`.
+        3. **Log** the changes with `effect`.
+        4. **Clear** the finished ones and show a status.
+
+        The rule that keeps it all tidy: one signal holds the data and everything else is **computed** from it.
+
+        ```ts
+        import { Component, computed, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ pending() }} pending</p>',
+        })
+        export class App {
+          tasks = signal([{ done: true }, { done: false }, { done: false }]);
+          pending = computed(() => this.tasks().filter((task) => !task.done).length);
+        }
+        ```
+
+        ```text
+        2 pending
+        ```
+    add:
+      title: "Stage 1: add"
+      text: |
+        The button already calls `add`, which doesn't do anything yet.
+      instructions: |
+        Append the task (without extra spaces, with the next `id`, and unfinished) and ignore empty texts.
+      hints:
+        - "`const clean = title.trim(); if (!clean) return;`"
+        - "The next id: `Math.max(0, ...this.tasks().map((task) => task.id)) + 1`."
+        - "`this.tasks.update((tasks) => [...tasks, { id, title: clean, done: false }])`"
+      explanation: |
+        `update` creates a new array from the previous one; the list redraws itself.
+      failure: It must add the typed tasks, ignore empty ones, and use `update`.
+    counts:
+      title: "Stage 2: count"
+      text: |
+        The checkboxes change nothing and the counts are at zero.
+      instructions: |
+        Compute `total` and `done` from the tasks, and make `toggle` flip the task with that `id`.
+      hints:
+        - "`total = computed(() => this.tasks().length);`"
+        - "For `done`, filter the finished ones and take their `length`."
+        - "In `toggle`, use `map` and create a new object for the task that changes."
+      explanation: |
+        The `computed` values update when the tasks change: no counters to keep in sync.
+      failure: The counts must follow the checkboxes, with two `computed` values.
+    log:
+      title: "Stage 3: log"
+      text: |
+        You want the console to show how many tasks remain every time it changes.
+      instructions: |
+        With an `effect`, write `pending: ` followed by the number every time the pending ones change.
+      hints:
+        - The `effect` goes in the constructor.
+        - "Read it inside: `this.pending()`."
+        - "`effect(() => console.log(`pending: ${this.pending()}`));`"
+      explanation: |
+        The `effect` runs at the start and every time a signal it read changes.
+      failure: The console must show the pending count at the start and after each change, with `effect`.
+    quiz:
+      title: Why compute
+      text: |
+        A decision that avoids bugs.
+      question: "Why is `pending` a `computed` and not another signal you update in every method?"
+      options:
+        - Because a `computed` is always faster than a signal
+        - Because it's computed from the tasks and can't fall out of date
+        - Because signals can't hold numbers
+        - Because the `computed` stores the data in the browser
+      explanation: |
+        With a separate signal, every method would have to remember to update it; with `computed` there's no way to forget.
+    your-turn:
+      title: "Your turn: finish the counter"
+      text: |
+        The status message and the clear button are missing.
+      instructions: |
+        Make `status` say how many remain (`1 pending`) or `All done!` if none do, and `clearDone` remove the finished ones.
+      hints:
+        - Count the pending ones inside the `computed`.
+        - "`return pending === 0 ? 'All done!' : `${pending} pending`;`"
+        - "In `clearDone`: `this.tasks.update((tasks) => tasks.filter((task) => !task.done));`"
+      explanation: |
+        Done! Data in one signal, computed results, and changes with `update`: that's how state is built in Angular.
+      failure: The status must follow the tasks and `Clear done` remove the finished ones.

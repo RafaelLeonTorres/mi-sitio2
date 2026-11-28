@@ -1,0 +1,10 @@
+{%- comment -%}
+  Un archivo de un paso con varios (los componentes de Angular), para leer sin JavaScript: su nombre
+  (y si no se edita) y su código resaltado según la extensión. Recibe `file`, `code`, `lang` (el del
+  curso, para los .ts) y, si es de solo lectura, `readonly_label`.
+{%- endcomment -%}
+{%- assign file_lang = include.lang -%}
+{%- if include.file.name contains ".html" -%}{%- assign file_lang = "html" -%}{%- endif -%}
+{%- if include.file.name contains ".css" -%}{%- assign file_lang = "css" -%}{%- endif -%}
+<p class="cs-file-name">{{ include.file.name }}{% if include.file.readonly and include.readonly_label %} ({{ include.readonly_label }}){% endif %}</p>
+{% include labs/code-block.html code=include.code lang=file_lang %}

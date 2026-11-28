@@ -1,0 +1,336 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: url
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { API_URL } from './tokens';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>API: {{ url }}</p>`,
+            })
+            export class App {
+              url = inject(API_URL);
+            }
+        - name: tokens.ts
+          readonly: true
+          starter: |
+            import { InjectionToken } from '@angular/core';
+
+            export const API_URL = new InjectionToken<string>('api.url');
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { API_URL } from './tokens';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [{ provide: API_URL, useValue: 'https://api.example.com' }],
+            };
+      checks:
+        - render: { selector: "p", text: "API: https://api.example.com" }
+        - console: { errors: none }
+    - id: factory
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, InjectionToken } from '@angular/core';
+
+            export const PAGE_SIZE = new InjectionToken<number>('page.size');
+
+            @Component({
+              selector: 'app-compact-list',
+              template: `<p>Compact: {{ size }} per page</p>`,
+            })
+            export class CompactList {
+              size = inject(PAGE_SIZE);
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [CompactList],
+              template: `
+                <p>Default: {{ size }} per page</p>
+                <app-compact-list />
+              `,
+            })
+            export class App {
+              size = inject(PAGE_SIZE);
+            }
+          solution: |
+            import { Component, inject, InjectionToken } from '@angular/core';
+
+            export const PAGE_SIZE = new InjectionToken<number>('page.size', {
+              factory: () => 20,
+            });
+
+            @Component({
+              selector: 'app-compact-list',
+              providers: [{ provide: PAGE_SIZE, useValue: 5 }],
+              template: `<p>Compact: {{ size }} per page</p>`,
+            })
+            export class CompactList {
+              size = inject(PAGE_SIZE);
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [CompactList],
+              template: `
+                <p>Default: {{ size }} per page</p>
+                <app-compact-list />
+              `,
+            })
+            export class App {
+              size = inject(PAGE_SIZE);
+            }
+      checks:
+        - render: { selector: "p", texts: ["Default: 20 per page", "Compact: 5 per page"] }
+      rules:
+        - { kind: uses-call, name: InjectionToken }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<h1></h1>`,
+            })
+            export class App {}
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { APP_CONFIG } from './config';
+
+            @Component({
+              selector: 'app-root',
+              template: `<h1>{{ config.title }} ({{ config.currency }})</h1>`,
+            })
+            export class App {
+              config = inject(APP_CONFIG);
+            }
+        - name: config.ts
+          starter: |
+            import { ApplicationConfig, InjectionToken } from '@angular/core';
+
+            export interface ShopConfig {
+              title: string;
+              currency: string;
+            }
+          solution: |
+            import { ApplicationConfig, InjectionToken } from '@angular/core';
+
+            export interface ShopConfig {
+              title: string;
+              currency: string;
+            }
+
+            export const APP_CONFIG = new InjectionToken<ShopConfig>('shop.config');
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { APP_CONFIG } from './config';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [{ provide: APP_CONFIG, useValue: { title: 'Book shop', currency: 'MXN' } }],
+            };
+      checks:
+        - render: { selector: "h1", text: "Book shop (MXN)" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: InjectionToken }
+es:
+  slug: injection-token
+  title: InjectionToken
+  summary: Inyectar valores que no son clases, como una dirección o una configuración, con su tipo.
+  steps:
+    intro:
+      title: Una llave para un valor
+      text: |
+        `inject()` necesita una **llave**. Las clases sirven de llave, pero un texto, un número o una interfaz no. Para ellos se crea un `InjectionToken<T>`, que además dice el tipo del valor.
+
+        ```ts
+        import { ApplicationConfig, Component, inject, InjectionToken } from '@angular/core';
+
+        export const APP_NAME = new InjectionToken<string>('app.name');
+
+        @Component({
+          selector: 'app-root',
+          template: '<h1>{{ name }}</h1>',
+        })
+        export class App {
+          name = inject(APP_NAME);
+        }
+
+        export const appConfig: ApplicationConfig = {
+          providers: [{ provide: APP_NAME, useValue: 'Library' }],
+        };
+        ```
+
+        ```text
+        Library
+        ```
+
+        La descripción (`'app.name'`) solo aparece en los mensajes de error. Con `factory`, el token trae un valor por omisión.
+    url:
+      title: La dirección de la API
+      text: |
+        El componente pide `API_URL`, pero nadie lo provee.
+      instructions: |
+        En `app.config.ts`, provee `API_URL` con el valor `https://api.example.com`.
+      hints:
+        - Es un proveedor con `useValue`.
+        - Importa el token desde `./tokens`.
+        - "`{ provide: API_URL, useValue: 'https://api.example.com' }`"
+      explanation: |
+        La dirección queda en la configuración: cambiarla en pruebas o en otro entorno no toca los componentes.
+      failure: Debe verse la dirección, provista desde `appConfig`.
+    factory:
+      title: Un valor por omisión
+      text: |
+        Un token con `factory` no necesita proveedor: usa ese valor mientras nadie diga otro.
+      instructions: |
+        Haz que `PAGE_SIZE` valga `20` por omisión, y que `CompactList` use `5`.
+      hints:
+        - "`new InjectionToken<number>('page.size', { factory: () => 20 })`"
+        - "En `CompactList`: `providers: [{ provide: PAGE_SIZE, useValue: 5 }]`."
+        - La raíz no necesita proveedor.
+      explanation: |
+        La raíz recibe el valor de la fábrica; la lista compacta, el de su propio proveedor.
+      failure: La raíz debe mostrar 20 y la lista compacta, 5.
+    quiz:
+      title: Por qué no una interfaz
+      text: |
+        Recuerda qué queda de TypeScript al ejecutar.
+      question: "¿Por qué no se puede escribir `inject(ShopConfig)` si `ShopConfig` es una interfaz?"
+      options:
+        - Porque las interfaces no pueden usarse en componentes.
+        - Porque `inject` solo acepta textos.
+        - Porque las interfaces no existen en el JavaScript que se ejecuta.
+        - Porque las interfaces son siempre opcionales.
+      explanation: |
+        TypeScript borra las interfaces al compilar. Un `InjectionToken` es un objeto real que sirve de llave y conserva el tipo para TypeScript.
+    your-turn:
+      title: "Tu turno: configuración de la tienda"
+      text: |
+        Un objeto de configuración completo, tipado y compartido.
+      instructions: |
+        En `config.ts` crea el token `APP_CONFIG` de tipo `ShopConfig`. Proveelo en `app.config.ts` con título `Book shop` y moneda `MXN`, y muestra `Book shop (MXN)` en el encabezado.
+      hints:
+        - "`new InjectionToken<ShopConfig>('shop.config')`"
+        - "`useValue: { title: 'Book shop', currency: 'MXN' }`"
+        - "En `app.ts`: `config = inject(APP_CONFIG);`"
+      explanation: |
+        El token lleva el tipo, así que `config.title` se comprueba como cualquier otra propiedad.
+      failure: El encabezado debe decir `Book shop (MXN)`, con la configuración inyectada.
+en:
+  slug: injection-token
+  title: InjectionToken
+  summary: Inject values that aren't classes, like an address or a configuration, with their type.
+  steps:
+    intro:
+      title: A key for a value
+      text: |
+        `inject()` needs a **key**. Classes work as keys, but a string, a number, or an interface don't. For them you create an `InjectionToken<T>`, which also states the value's type.
+
+        ```ts
+        import { ApplicationConfig, Component, inject, InjectionToken } from '@angular/core';
+
+        export const APP_NAME = new InjectionToken<string>('app.name');
+
+        @Component({
+          selector: 'app-root',
+          template: '<h1>{{ name }}</h1>',
+        })
+        export class App {
+          name = inject(APP_NAME);
+        }
+
+        export const appConfig: ApplicationConfig = {
+          providers: [{ provide: APP_NAME, useValue: 'Library' }],
+        };
+        ```
+
+        ```text
+        Library
+        ```
+
+        The description (`'app.name'`) only shows up in error messages. With `factory`, the token brings a default value.
+    url:
+      title: The API address
+      text: |
+        The component asks for `API_URL`, but nobody provides it.
+      instructions: |
+        In `app.config.ts`, provide `API_URL` with the value `https://api.example.com`.
+      hints:
+        - It's a provider with `useValue`.
+        - Import the token from `./tokens`.
+        - "`{ provide: API_URL, useValue: 'https://api.example.com' }`"
+      explanation: |
+        The address lives in the configuration: changing it in tests or another environment doesn't touch the components.
+      failure: The address must show, provided from `appConfig`.
+    factory:
+      title: A default value
+      text: |
+        A token with `factory` needs no provider: it uses that value while nobody says otherwise.
+      instructions: |
+        Make `PAGE_SIZE` be `20` by default, and `CompactList` use `5`.
+      hints:
+        - "`new InjectionToken<number>('page.size', { factory: () => 20 })`"
+        - "In `CompactList`: `providers: [{ provide: PAGE_SIZE, useValue: 5 }]`."
+        - The root needs no provider.
+      explanation: |
+        The root receives the factory's value; the compact list, its own provider's.
+      failure: The root must show 20 and the compact list, 5.
+    quiz:
+      title: Why not an interface
+      text: |
+        Remember what's left of TypeScript at run time.
+      question: "Why can't you write `inject(ShopConfig)` if `ShopConfig` is an interface?"
+      options:
+        - Because interfaces can't be used in components.
+        - Because `inject` only accepts strings.
+        - Because interfaces don't exist in the JavaScript that runs.
+        - Because interfaces are always optional.
+      explanation: |
+        TypeScript erases interfaces when compiling. An `InjectionToken` is a real object that serves as a key and keeps the type for TypeScript.
+    your-turn:
+      title: "Your turn: shop configuration"
+      text: |
+        A complete configuration object, typed and shared.
+      instructions: |
+        In `config.ts` create the `APP_CONFIG` token of type `ShopConfig`. Provide it in `app.config.ts` with title `Book shop` and currency `MXN`, and show `Book shop (MXN)` in the heading.
+      hints:
+        - "`new InjectionToken<ShopConfig>('shop.config')`"
+        - "`useValue: { title: 'Book shop', currency: 'MXN' }`"
+        - "In `app.ts`: `config = inject(APP_CONFIG);`"
+      explanation: |
+        The token carries the type, so `config.title` is checked like any other property.
+      failure: The heading must say `Book shop (MXN)`, with the injected configuration.

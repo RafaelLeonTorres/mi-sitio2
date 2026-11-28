@@ -18,7 +18,7 @@ import {
   syntaxHighlighting,
 } from '@codemirror/language';
 import { MSSQL, PostgreSQL, sql } from '@codemirror/lang-sql';
-import { EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
+import { EditorState, Prec, StateEffect, StateField, type Extension } from '@codemirror/state';
 import {
   Decoration,
   drawSelection,
@@ -65,10 +65,14 @@ const highlight = HighlightStyle.define([
   { tag: [tags.lineComment, tags.blockComment], color: 'var(--tok-c)', fontStyle: 'italic' },
   { tag: [tags.special(tags.name), tags.function(tags.variableName)], color: 'var(--tok-f)' },
   { tag: tags.meta, color: 'var(--tok-c)' },
+  // Las plantillas HTML y las hojas de estilo de los cursos que las editan.
+  { tag: tags.tagName, color: 'var(--tok-k)' },
+  { tag: [tags.attributeName, tags.className], color: 'var(--tok-t)' },
+  { tag: tags.attributeValue, color: 'var(--tok-s)' },
 ]);
 
 /** El lenguaje del editor: C# o SQL con las tablas del reto. */
-function language(options: EditorOptions) {
+function language(options: EditorOptions): Extension {
   if (options.language === 'csharp') return [csharp, csharpCompletion, indentUnit.of('    ')];
   return [
     indentUnit.of('  '),
@@ -99,7 +103,8 @@ const theme = EditorView.theme({
   },
   // Los números de renglón traen 3px de cada lado; con un poco más no se pegan al código.
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 0.65rem 0 0.75rem' },
-  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  // Con más de 3 % los textos y números del tema claro bajan de 4.5:1 en la línea activa.
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 3%, transparent)' },
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ink)' },
   '.cm-error-line': { backgroundColor: 'color-mix(in srgb, var(--bad) 14%, transparent)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
@@ -119,63 +124,70 @@ const theme = EditorView.theme({
   },
 });
 
-export const createEditor: CreateEditor = (host, options) => {
-  const view = new EditorView({
-    parent: host,
-    state: EditorState.create({
-      doc: options.doc,
-      extensions: [
-        lineNumbers(),
-        highlightActiveLineGutter(),
-        history(),
-        drawSelection(),
-        indentOnInput(),
-        bracketMatching(),
-        closeBrackets(),
-        autocompletion(),
-        highlightActiveLine(),
-        syntaxHighlighting(highlight),
-        language(options),
-        Prec.highest(
+/** Un editor con el lenguaje que elija `languageFor` (otros motores traen los suyos aparte, para no
+ * sumarlos al editor de todos). */
+export const createEditorWith =
+  (languageFor: (options: EditorOptions) => Extension): CreateEditor =>
+  (host, options) => {
+    const view = new EditorView({
+      parent: host,
+      state: EditorState.create({
+        doc: options.doc,
+        extensions: [
+          options.readOnly ? EditorState.readOnly.of(true) : [],
+          lineNumbers(),
+          highlightActiveLineGutter(),
+          history(),
+          drawSelection(),
+          indentOnInput(),
+          bracketMatching(),
+          closeBrackets(),
+          autocompletion(),
+          highlightActiveLine(),
+          syntaxHighlighting(highlight),
+          languageFor(options),
+          Prec.highest(
+            keymap.of([
+              {
+                key: 'Mod-Enter',
+                run: () => {
+                  options.onRun();
+                  return true;
+                },
+              },
+              {
+                key: 'Shift-Mod-Enter',
+                run: () => {
+                  (options.onSubmit ?? options.onRun)();
+                  return true;
+                },
+              },
+            ]),
+          ),
           keymap.of([
-            {
-              key: 'Mod-Enter',
-              run: () => {
-                options.onRun();
-                return true;
-              },
-            },
-            {
-              key: 'Shift-Mod-Enter',
-              run: () => {
-                (options.onSubmit ?? options.onRun)();
-                return true;
-              },
-            },
+            ...closeBracketsKeymap,
+            ...defaultKeymap,
+            ...historyKeymap,
+            ...completionKeymap,
+            indentWithTab,
           ]),
-        ),
-        keymap.of([
-          ...closeBracketsKeymap,
-          ...defaultKeymap,
-          ...historyKeymap,
-          ...completionKeymap,
-          indentWithTab,
-        ]),
-        EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'false' }),
-        EditorView.updateListener.of((update) => {
-          if (update.docChanged) options.onChange(update.state.doc.toString());
-        }),
-        errorLine,
-        theme,
-      ],
-    }),
-  });
-  return {
-    getValue: () => view.state.doc.toString(),
-    setValue: (value) =>
-      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } }),
-    focus: () => view.focus(),
-    markLine: (line) => view.dispatch({ effects: setErrorLine.of(line) }),
-    destroy: () => view.destroy(),
+          EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'false' }),
+          EditorView.updateListener.of((update) => {
+            if (update.docChanged) options.onChange(update.state.doc.toString());
+          }),
+          errorLine,
+          theme,
+        ],
+      }),
+    });
+    return {
+      getValue: () => view.state.doc.toString(),
+      setValue: (value) =>
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: value } }),
+      focus: () => view.focus(),
+      markLine: (line) => view.dispatch({ effects: setErrorLine.of(line) }),
+      destroy: () => view.destroy(),
+    };
   };
-};
+
+export const createEditor: CreateEditor = createEditorWith(language);

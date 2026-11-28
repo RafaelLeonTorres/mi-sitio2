@@ -37,6 +37,7 @@ const read = (path: string): Json => parse(readFileSync(path, 'utf8')) as Json;
 const ui = read('_data/course/ui.yml');
 const uiEngine = read('_data/course/ui-csharp.yml');
 const uiSql = read('_data/course/ui-sql.yml');
+const uiAngular = read('_data/course/ui-angular.yml');
 
 describe('temario del curso', () => {
   commonCatalogChecks(root, COURSE);
@@ -120,7 +121,7 @@ describe('cierre de los módulos', () => {
 
 describe('textos de la interfaz', () => {
   // Los comunes (ui.yml) y los de cada motor (ui-<motor>.yml, el de cada curso).
-  const engines = { 'ui-csharp.yml': uiEngine, 'ui-sql.yml': uiSql };
+  const engines = { 'ui-csharp.yml': uiEngine, 'ui-sql.yml': uiSql, 'ui-angular.yml': uiAngular };
   const files = { 'ui.yml': ui, ...engines };
 
   it.each(Object.entries(files))(

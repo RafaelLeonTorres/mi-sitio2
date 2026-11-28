@@ -1,0 +1,352 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: view-child
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, ElementRef, viewChild } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="edit()">Edit</button>
+                <input #field value="Draft" />
+              `,
+            })
+            export class App {
+              edit() {}
+            }
+          solution: |
+            import { Component, ElementRef, viewChild } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="edit()">Edit</button>
+                <input #field value="Draft" />
+              `,
+            })
+            export class App {
+              field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+
+              edit() {
+                const input = this.field().nativeElement;
+                input.focus();
+                input.value = 'Editing';
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: "input", value: "Editing", focused: true }
+      rules:
+        - { kind: uses-call, name: viewChild.required }
+    - id: content-children
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Item, Menu } from './menu';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Menu, Item],
+              template: `
+                <app-menu>
+                  <app-item>Home</app-item>
+                  <app-item>Products</app-item>
+                  <app-item>Contact</app-item>
+                </app-menu>
+              `,
+            })
+            export class App {}
+        - name: menu.ts
+          starter: |
+            import { Component, contentChildren } from '@angular/core';
+
+            @Component({
+              selector: 'app-item',
+              template: '<li><ng-content /></li>',
+            })
+            export class Item {}
+
+            @Component({
+              selector: 'app-menu',
+              template: `
+                <ul><ng-content /></ul>
+                <p class="count">0 options</p>
+              `,
+            })
+            export class Menu {}
+          solution: |
+            import { Component, contentChildren } from '@angular/core';
+
+            @Component({
+              selector: 'app-item',
+              template: '<li><ng-content /></li>',
+            })
+            export class Item {}
+
+            @Component({
+              selector: 'app-menu',
+              template: `
+                <ul><ng-content /></ul>
+                <p class="count">{{ items().length }} options</p>
+              `,
+            })
+            export class Menu {
+              items = contentChildren(Item);
+            }
+      checks:
+        - render: { selector: ".count", text: "3 options" }
+      rules:
+        - { kind: uses-call, name: contentChildren }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, viewChildren } from '@angular/core';
+            import { Panel } from './panel';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <button class="all">Expand all</button>
+                <app-panel title="Shipping" />
+                <app-panel title="Returns" />
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component, viewChildren } from '@angular/core';
+            import { Panel } from './panel';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <button class="all" (click)="expandAll()">Expand all</button>
+                <app-panel title="Shipping" />
+                <app-panel title="Returns" />
+              `,
+            })
+            export class App {
+              panels = viewChildren(Panel);
+
+              expandAll() {
+                for (const panel of this.panels()) {
+                  panel.open.set(true);
+                }
+              }
+            }
+        - name: panel.ts
+          readonly: true
+          starter: |
+            import { Component, input, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-panel',
+              template: `
+                <button class="title" (click)="open.set(!open())">{{ title() }}</button>
+                @if (open()) {
+                  <p>Details about {{ title() }}</p>
+                }
+              `,
+            })
+            export class Panel {
+              title = input.required<string>();
+              open = signal(false);
+            }
+      checks:
+        - render: { selector: "p", count: 0 }
+        - interact: [{ click: ".all" }]
+        - render: { selector: "p", texts: ["Details about Shipping", "Details about Returns"] }
+      rules:
+        - { kind: uses-call, name: viewChildren }
+es:
+  slug: consultas
+  title: Consultas (viewChild y contentChild)
+  summary: Llegar desde la clase a elementos y componentes de la plantilla o del contenido proyectado.
+  steps:
+    intro:
+      title: Buscar en la plantilla
+      text: |
+        Las **consultas** entregan a la clase elementos o componentes, como señales:
+
+        - `viewChild('nombre')` y `viewChildren(Clase)` miran la **plantilla propia**.
+        - `contentChild(Clase)` y `contentChildren(Clase)` miran el **contenido proyectado**.
+
+        Se busca por el nombre de una variable de plantilla (`'field'`) o por la clase de un componente o directiva.
+
+        ```ts
+        import { Component, ElementRef, computed, viewChild } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <h1 #heading>Queries</h1>
+            <p>The heading has {{ length() }} letters</p>
+          `,
+        })
+        export class App {
+          heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+          length = computed(() => this.heading().nativeElement.textContent!.trim().length);
+        }
+        ```
+
+        ```text
+        Queries The heading has 7 letters
+        ```
+
+        Son señales: se actualizan solas si los elementos aparecen o desaparecen.
+    view-child:
+      title: Un campo desde la clase
+      text: |
+        Cuando la lógica es más que una línea, conviene hacerla en la clase.
+      instructions: |
+        Con `viewChild.required`, pon el foco en el campo y escribe `Editing` al pulsar `Edit`.
+      hints:
+        - "`field = viewChild.required<ElementRef<HTMLInputElement>>('field');`"
+        - "El elemento real está en `this.field().nativeElement`."
+        - "Llama a `focus()` y asigna `value`."
+      explanation: |
+        `ElementRef` envuelve el elemento del DOM. Úsalo para lo que Angular no hace por enlaces, como el foco.
+      failure: El campo debe tener el foco y decir `Editing`, usando `viewChild.required`.
+    content-children:
+      title: Contar el contenido
+      text: |
+        El menú recibe sus opciones como contenido proyectado.
+      instructions: |
+        En `menu.ts`, cuenta las opciones con `contentChildren(Item)` y muestra cuántas hay.
+      hints:
+        - "`items = contentChildren(Item);`"
+        - La consulta es una señal con un arreglo.
+        - "`{{ items().length }} options`"
+      explanation: |
+        `contentChildren` encuentra los componentes que el padre puso entre las etiquetas del menú, no los de su propia plantilla.
+      failure: Debe decir `3 options`, usando `contentChildren`.
+    quiz:
+      title: Vista o contenido
+      text: |
+        Cada consulta mira un lugar.
+      question: "`app-menu` quiere encontrar los `app-item` escritos entre sus etiquetas. ¿Qué usa?"
+      options:
+        - "`viewChildren(Item)`"
+        - "`document.querySelectorAll('app-item')`"
+        - "`contentChildren(Item)`"
+        - "`inject(Item)`"
+      explanation: |
+        Esos elementos son contenido proyectado: los escribió el padre. `viewChildren` solo mira la plantilla del propio `Menu`.
+    your-turn:
+      title: "Tu turno: expandir todo"
+      text: |
+        El padre puede usar la parte pública de sus hijos.
+      instructions: |
+        Con `viewChildren(Panel)`, haz que `Expand all` abra todos los paneles.
+      hints:
+        - "`panels = viewChildren(Panel);`"
+        - "Recorre `this.panels()` y usa `panel.open.set(true)`."
+        - Conecta el botón con tu método.
+      explanation: |
+        La señal `panels()` tiene las dos instancias. Si hubiera más paneles, el mismo método los abriría todos.
+      failure: El botón debe abrir los dos paneles, usando `viewChildren`.
+en:
+  slug: queries
+  title: Queries (viewChild and contentChild)
+  summary: Reach from the class to elements and components in the template or in projected content.
+  steps:
+    intro:
+      title: Searching the template
+      text: |
+        **Queries** hand the class elements or components, as signals:
+
+        - `viewChild('name')` and `viewChildren(Class)` look at **your own template**.
+        - `contentChild(Class)` and `contentChildren(Class)` look at **projected content**.
+
+        You search by a template variable's name (`'field'`) or by a component's or directive's class.
+
+        ```ts
+        import { Component, ElementRef, computed, viewChild } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <h1 #heading>Queries</h1>
+            <p>The heading has {{ length() }} letters</p>
+          `,
+        })
+        export class App {
+          heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+          length = computed(() => this.heading().nativeElement.textContent!.trim().length);
+        }
+        ```
+
+        ```text
+        Queries The heading has 7 letters
+        ```
+
+        They're signals: they update on their own if elements appear or disappear.
+    view-child:
+      title: A field from the class
+      text: |
+        When the logic is more than one line, it's better in the class.
+      instructions: |
+        With `viewChild.required`, focus the field and write `Editing` when `Edit` is pressed.
+      hints:
+        - "`field = viewChild.required<ElementRef<HTMLInputElement>>('field');`"
+        - "The real element is in `this.field().nativeElement`."
+        - "Call `focus()` and assign `value`."
+      explanation: |
+        `ElementRef` wraps the DOM element. Use it for what Angular doesn't do with bindings, like focus.
+      failure: The field must have the focus and say `Editing`, using `viewChild.required`.
+    content-children:
+      title: Counting the content
+      text: |
+        The menu receives its options as projected content.
+      instructions: |
+        In `menu.ts`, count the options with `contentChildren(Item)` and show how many there are.
+      hints:
+        - "`items = contentChildren(Item);`"
+        - The query is a signal with an array.
+        - "`{{ items().length }} options`"
+      explanation: |
+        `contentChildren` finds the components the parent put between the menu's tags, not the ones in its own template.
+      failure: It must say `3 options`, using `contentChildren`.
+    quiz:
+      title: View or content
+      text: |
+        Each query looks in one place.
+      question: "`app-menu` wants to find the `app-item` elements written between its tags. What does it use?"
+      options:
+        - "`viewChildren(Item)`"
+        - "`document.querySelectorAll('app-item')`"
+        - "`contentChildren(Item)`"
+        - "`inject(Item)`"
+      explanation: |
+        Those elements are projected content: the parent wrote them. `viewChildren` only looks at `Menu`'s own template.
+    your-turn:
+      title: "Your turn: expand all"
+      text: |
+        The parent can use its children's public part.
+      instructions: |
+        With `viewChildren(Panel)`, make `Expand all` open every panel.
+      hints:
+        - "`panels = viewChildren(Panel);`"
+        - "Loop over `this.panels()` and use `panel.open.set(true)`."
+        - Connect the button to your method.
+      explanation: |
+        The `panels()` signal holds both instances. If there were more panels, the same method would open them all.
+      failure: The button must open both panels, using `viewChildren`.

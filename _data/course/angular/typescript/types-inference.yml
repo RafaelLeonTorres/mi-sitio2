@@ -1,0 +1,217 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: annotate
+      kind: exercise
+      mode: typescript
+      starter: |
+        const product: string = 'Coffee';
+        const price: number = '189';
+        const stock: number = 12;
+
+        console.log(`${product}: ${price * stock}`);
+      solution: |
+        const product: string = 'Coffee';
+        const price: number = 189;
+        const stock: number = 12;
+
+        console.log(`${product}: ${price * stock}`);
+      runs:
+        - stdout: "Coffee: 2268\n"
+    - id: infer
+      kind: exercise
+      mode: typescript
+      starter: |
+        let total = 0;
+        total = 'thirty';
+
+        console.log(total + 5);
+      solution: |
+        let total = 0;
+        total = 30;
+
+        console.log(total + 5);
+      runs:
+        - stdout: "35\n"
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        const title = 'TypeScript basics';
+      solution: |
+        const title: string = 'TypeScript basics';
+        const minutes: number = 12;
+        const published: boolean = true;
+
+        console.log(`${title} (${minutes} min), published: ${published}`);
+      runs:
+        - stdout: "TypeScript basics (12 min), published: true\n"
+      rules:
+        - { kind: uses-syntax, name: StringKeyword }
+        - { kind: uses-syntax, name: NumberKeyword }
+        - { kind: uses-syntax, name: BooleanKeyword }
+es:
+  slug: tipos-e-inferencia
+  title: Tipos e inferencia
+  summary: Qué agrega TypeScript a JavaScript, cómo se escriben los tipos y cuándo el compilador los deduce solo.
+  steps:
+    intro:
+      title: JavaScript con tipos
+      text: |
+        **TypeScript** es JavaScript con tipos. Antes de que el programa corra, el compilador revisa que cada valor se use como lo que es: un texto como texto, un número como número. Después genera JavaScript normal.
+
+        Angular está escrito en TypeScript y tus aplicaciones también lo estarán, así que este módulo te da lo necesario. Si ya lo usas, puedes saltarlo.
+
+        Un tipo se escribe con dos puntos después del nombre:
+
+        ```ts
+        const city: string = 'Puebla';
+        let visits: number = 3;
+        visits = visits + 1;
+
+        console.log(city, visits);
+        ```
+
+        ```text
+        Puebla 4
+        ```
+
+        Los tipos básicos son `string` (texto), `number` (cualquier número, entero o con decimales) y `boolean` (`true` o `false`).
+    annotate:
+      title: Un tipo que no cuadra
+      text: |
+        Cuando un valor no coincide con el tipo declarado, TypeScript lo marca como error. En este curso la consola lo muestra con su código (`TS2322`) y su línea, y **Enviar** no pasa mientras haya errores de tipos.
+      instructions: |
+        Corrige `price` para que sea un número. No cambies su tipo.
+      hints:
+        - El error está en la segunda línea.
+        - "Un texto va entre comillas; un número, sin ellas."
+        - "La línea correcta es `const price: number = 189;`."
+      explanation: |
+        `'189'` es texto, aunque parezca un número. JavaScript habría convertido el texto al multiplicar y no habrías visto nada raro; TypeScript lo detecta antes de correr.
+      failure: "price debe ser un número y el programa debe imprimir `Coffee: 2268`."
+    infer:
+      title: TypeScript deduce el tipo
+      text: |
+        No hace falta escribir siempre el tipo: si declaras una variable con un valor, TypeScript **infiere** su tipo. `let total = 0;` hace que `total` sea `number`, igual que si lo hubieras escrito.
+
+        El tipo se queda fijo: después no puedes guardar en esa variable un valor de otro tipo.
+      instructions: |
+        La segunda línea intenta guardar un texto en `total`. Guarda el número treinta para que el programa imprima `35`.
+      hints:
+        - "`total` se infirió como `number` por su primer valor."
+        - Cambia el texto por un número.
+        - "Escribe `total = 30;`."
+      explanation: |
+        Como `total` empezó con `0`, su tipo es `number` y solo acepta números. Sin el error, `total + 5` habría unido textos y dado `thirty5`.
+      failure: total debe seguir siendo un número y el programa debe imprimir `35`.
+    quiz:
+      title: Con const, el tipo es más preciso
+      text: |
+        `const` y `let` no se infieren igual, porque una constante nunca cambia.
+      question: ¿Qué tipo infiere TypeScript para `city` en `const city = 'Puebla';`?
+      options:
+        - "`string`, como cualquier texto."
+        - "`any`, porque no se escribió un tipo."
+        - "El tipo literal `'Puebla'`: solo ese texto."
+        - Ninguno, hasta que la variable se use.
+      explanation: |
+        Una constante no puede cambiar, así que TypeScript le da el tipo más preciso posible: el **tipo literal** `'Puebla'`. Con `let city = 'Puebla';` el tipo sería `string`, porque la variable podría guardar otro texto.
+    your-turn:
+      title: "Tu turno: una lección"
+      text: |
+        Escribir el tipo ayuda a quien lee el código y deja claro qué esperas guardar.
+      instructions: |
+        Declara tres constantes **con su tipo escrito**: `title` (texto, `TypeScript basics`), `minutes` (número, `12`) y `published` (booleano, `true`). Imprime `TypeScript basics (12 min), published: true` usando las tres.
+      hints:
+        - "Cada tipo va después del nombre: `const minutes: number = 12;`."
+        - "Usa un texto con `${...}` entre comillas invertidas para unir los valores."
+        - "La última línea es ``console.log(`${title} (${minutes} min), published: ${published}`);``."
+      explanation: |
+        Una plantilla de texto (entre comillas invertidas) inserta cada valor donde pongas `${...}`. Los tipos explícitos no cambian lo que imprime el programa, pero documentan cada dato.
+      failure: Declara las tres constantes con su tipo y arma el mensaje con ellas.
+en:
+  slug: types-and-inference
+  title: Types and inference
+  summary: What TypeScript adds to JavaScript, how types are written, and when the compiler figures them out on its own.
+  steps:
+    intro:
+      title: JavaScript with types
+      text: |
+        **TypeScript** is JavaScript with types. Before the program runs, the compiler checks that every value is used as what it is: text as text, a number as a number. Then it produces plain JavaScript.
+
+        Angular is written in TypeScript and so will your applications, so this module gives you what you need. If you already use it, you can skip it.
+
+        A type is written with a colon after the name:
+
+        ```ts
+        const city: string = 'Puebla';
+        let visits: number = 3;
+        visits = visits + 1;
+
+        console.log(city, visits);
+        ```
+
+        ```text
+        Puebla 4
+        ```
+
+        The basic types are `string` (text), `number` (any number, whole or decimal), and `boolean` (`true` or `false`).
+    annotate:
+      title: A type that doesn't fit
+      text: |
+        When a value doesn't match the declared type, TypeScript reports an error. In this course the console shows it with its code (`TS2322`) and line, and **Submit** doesn't pass while there are type errors.
+      instructions: |
+        Fix `price` so that it's a number. Don't change its type.
+      hints:
+        - The error is on the second line.
+        - "Text goes between quotes; a number doesn't."
+        - "The correct line is `const price: number = 189;`."
+      explanation: |
+        `'189'` is text, even if it looks like a number. JavaScript would have converted it while multiplying and you wouldn't have noticed anything; TypeScript catches it before running.
+      failure: "price must be a number and the program must print `Coffee: 2268`."
+    infer:
+      title: TypeScript figures out the type
+      text: |
+        You don't always have to write the type: if you declare a variable with a value, TypeScript **infers** its type. `let total = 0;` makes `total` a `number`, just as if you had written it.
+
+        The type stays fixed: later you can't store a value of another type in that variable.
+      instructions: |
+        The second line tries to store text in `total`. Store the number thirty so the program prints `35`.
+      hints:
+        - "`total` was inferred as `number` from its first value."
+        - Replace the text with a number.
+        - "Write `total = 30;`."
+      explanation: |
+        Because `total` started with `0`, its type is `number` and it only accepts numbers. Without the error, `total + 5` would have joined text and produced `thirty5`.
+      failure: total must remain a number and the program must print `35`.
+    quiz:
+      title: With const, the type is more precise
+      text: |
+        `const` and `let` aren't inferred the same way, because a constant never changes.
+      question: What type does TypeScript infer for `city` in `const city = 'Puebla';`?
+      options:
+        - "`string`, like any text."
+        - "`any`, because no type was written."
+        - "The literal type `'Puebla'`: only that text."
+        - None, until the variable is used.
+      explanation: |
+        A constant can't change, so TypeScript gives it the most precise type: the **literal type** `'Puebla'`. With `let city = 'Puebla';` the type would be `string`, because the variable could store other text.
+    your-turn:
+      title: "Your turn: a lesson"
+      text: |
+        Writing the type helps whoever reads the code and makes clear what you expect to store.
+      instructions: |
+        Declare three constants **with their types written**: `title` (text, `TypeScript basics`), `minutes` (number, `12`), and `published` (boolean, `true`). Print `TypeScript basics (12 min), published: true` using all three.
+      hints:
+        - "Each type goes after the name: `const minutes: number = 12;`."
+        - "Use a backtick string with `${...}` to join the values."
+        - "The last line is ``console.log(`${title} (${minutes} min), published: ${published}`);``."
+      explanation: |
+        A template string (between backticks) inserts each value where you put `${...}`. Explicit types don't change what the program prints, but they document each piece of data.
+      failure: Declare the three constants with their types and build the message with them.

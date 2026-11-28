@@ -1,0 +1,308 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: reset
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="line">{{ quantity() }} x {{ product() }}</p>
+                <button class="more" (click)="quantity.set(quantity() + 1)">More</button>
+                <button class="swap" (click)="product.set('Notebook')">Notebook</button>
+              `,
+            })
+            export class App {
+              product = signal('Pen');
+              quantity = signal(1);
+            }
+          solution: |
+            import { Component, linkedSignal, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="line">{{ quantity() }} x {{ product() }}</p>
+                <button class="more" (click)="quantity.set(quantity() + 1)">More</button>
+                <button class="swap" (click)="product.set('Notebook')">Notebook</button>
+              `,
+            })
+            export class App {
+              product = signal('Pen');
+              quantity = linkedSignal({ source: this.product, computation: () => 1 });
+            }
+      checks:
+        - interact: [{ click: ".more" }, { click: ".more" }]
+        - render: { selector: ".line", text: "3 x Pen" }
+        - interact: [{ click: ".swap" }]
+        - render: { selector: ".line", text: "1 x Notebook" }
+      rules:
+        - { kind: uses-call, name: linkedSignal }
+    - id: previous
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, linkedSignal, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="chosen">{{ chosen() }}</p>
+                <button class="pick" (click)="chosen.set('Medium')">Medium</button>
+                <button class="reload" (click)="sizes.set(['Small', 'Medium', 'Large'])">Reload</button>
+                <button class="short" (click)="sizes.set(['Large'])">Only large</button>
+              `,
+            })
+            export class App {
+              sizes = signal(['Small', 'Medium']);
+              chosen = linkedSignal(() => this.sizes()[0]);
+            }
+          solution: |
+            import { Component, linkedSignal, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="chosen">{{ chosen() }}</p>
+                <button class="pick" (click)="chosen.set('Medium')">Medium</button>
+                <button class="reload" (click)="sizes.set(['Small', 'Medium', 'Large'])">Reload</button>
+                <button class="short" (click)="sizes.set(['Large'])">Only large</button>
+              `,
+            })
+            export class App {
+              sizes = signal(['Small', 'Medium']);
+              chosen = linkedSignal<string[], string | undefined>({
+                source: this.sizes,
+                computation: (sizes, previous) =>
+                  sizes.find((size) => size === previous?.value) ?? sizes[0],
+              });
+            }
+      checks:
+        - render: { selector: ".chosen", text: "Small" }
+        - interact: [{ click: ".pick" }, { click: ".reload" }]
+        - render: { selector: ".chosen", text: "Medium" }
+        - interact: [{ click: ".short" }]
+        - render: { selector: ".chosen", text: "Large" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            const USERS = ['Ada', 'Grace'];
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="draft" #box [value]="draft()" (input)="draft.set(box.value)" />
+                <button (click)="next()">Next user</button>
+              `,
+            })
+            export class App {
+              index = signal(0);
+              draft = signal(USERS[0]!);
+
+              next() {
+                this.index.update((i) => (i + 1) % USERS.length);
+              }
+            }
+          solution: |
+            import { Component, linkedSignal, signal } from '@angular/core';
+
+            const USERS = ['Ada', 'Grace'];
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="draft" #box [value]="draft()" (input)="draft.set(box.value)" />
+                <button (click)="next()">Next user</button>
+              `,
+            })
+            export class App {
+              index = signal(0);
+              draft = linkedSignal(() => USERS[this.index()]!);
+
+              next() {
+                this.index.update((i) => (i + 1) % USERS.length);
+              }
+            }
+      checks:
+        - render: { selector: "#draft", value: "Ada" }
+        - interact: [{ type: "#draft", text: "Ada Lovelace" }]
+        - render: { selector: "#draft", value: "Ada Lovelace" }
+        - interact: [{ click: "button" }]
+        - render: { selector: "#draft", value: "Grace" }
+      rules:
+        - { kind: uses-call, name: linkedSignal }
+es:
+  slug: linked-signal
+  title: linkedSignal
+  summary: Una señal que se puede escribir y que se vuelve a calcular cuando cambia aquello de lo que depende.
+  steps:
+    intro:
+      title: Entre signal y computed
+      text: |
+        A veces un valor **depende** de otro, pero el visitante también puede cambiarlo: la talla elegida depende de las tallas disponibles; un borrador, del usuario que editas. `linkedSignal` es eso: se calcula como un `computed`, se escribe como un `signal`, y cuando cambia su fuente vuelve a calcularse.
+
+        ```ts
+        import { Component, linkedSignal, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ selected() }}</p>`,
+        })
+        export class App {
+          options = signal(['Small', 'Medium']);
+          selected = linkedSignal(() => this.options()[0]);
+        }
+        ```
+
+        ```text
+        Small
+        ```
+
+        También tiene una forma larga, `linkedSignal({ source, computation })`, donde `computation` recibe el nuevo valor de la fuente y lo anterior.
+    reset:
+      title: Volver a empezar
+      text: |
+        La cantidad debe volver a 1 cuando cambie el producto, pero el visitante puede aumentarla.
+      instructions: |
+        Haz que `quantity` sea un `linkedSignal` con `source` en `product` y que su cálculo devuelva `1`.
+      hints:
+        - "Usa la forma con `source` y `computation`."
+        - "`source: this.product` (sin paréntesis)."
+        - "`quantity = linkedSignal({ source: this.product, computation: () => 1 });`"
+      explanation: |
+        El botón `More` escribe la señal. Al cambiar el producto, `computation` corre de nuevo y la cantidad vuelve a 1.
+      failure: Al cambiar de producto, la cantidad debe volver a 1.
+    previous:
+      title: Recordar la elección
+      text: |
+        Ahora la talla elegida debe conservarse si sigue en la lista nueva. `computation` recibe `previous`, con el valor anterior en `previous.value`.
+      instructions: |
+        Si la talla elegida sigue disponible, consérvala; si no, elige la primera.
+      hints:
+        - "`computation: (sizes, previous) => ...`"
+        - "Busca `previous?.value` en `sizes` con `find`."
+        - "`sizes.find((size) => size === previous?.value) ?? sizes[0]`"
+      explanation: |
+        La primera vez no hay `previous`, así que sale la primera talla. Los dos tipos del genérico son el de la fuente y el del resultado.
+      failure: "`Medium` debe conservarse al recargar y, sin ella, elegirse la primera."
+    quiz:
+      title: La diferencia
+      text: |
+        Compara las dos señales derivadas.
+      question: ¿Qué puede hacer un `linkedSignal` que un `computed` no?
+      options:
+        - Leer varias señales.
+        - Recibir un valor nuevo con `set` o `update`.
+        - Recalcularse solo.
+        - Usarse en la plantilla.
+      explanation: |
+        Ambos se recalculan a partir de sus dependencias. Solo el `linkedSignal` permite escribirlo a mano entre un cambio y otro.
+    your-turn:
+      title: "Tu turno: un borrador"
+      text: |
+        Un campo que se puede editar, pero que se reinicia al cambiar de usuario.
+      instructions: |
+        Haz que `draft` tome el nombre del usuario actual cada vez que cambie `index`.
+      hints:
+        - "Cambia `signal` por `linkedSignal`."
+        - La fórmula lee `this.index()`.
+        - "`draft = linkedSignal(() => USERS[this.index()]!);`"
+      explanation: |
+        Mientras el usuario sea el mismo, el campo guarda lo que escribas; al pasar al siguiente, vuelve a su nombre.
+      failure: Al pulsar `Next user`, el campo debe mostrar el nombre del nuevo usuario.
+en:
+  slug: linked-signal
+  title: linkedSignal
+  summary: A signal you can write that recalculates when what it depends on changes.
+  steps:
+    intro:
+      title: Between signal and computed
+      text: |
+        Sometimes a value **depends** on another, but the visitor can also change it: the chosen size depends on the available sizes; a draft, on the user you're editing. `linkedSignal` is that: it's computed like a `computed`, written like a `signal`, and when its source changes it's computed again.
+
+        ```ts
+        import { Component, linkedSignal, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ selected() }}</p>`,
+        })
+        export class App {
+          options = signal(['Small', 'Medium']);
+          selected = linkedSignal(() => this.options()[0]);
+        }
+        ```
+
+        ```text
+        Small
+        ```
+
+        It also has a long form, `linkedSignal({ source, computation })`, where `computation` receives the source's new value and what came before.
+    reset:
+      title: Starting over
+      text: |
+        The quantity must go back to 1 when the product changes, but the visitor can increase it.
+      instructions: |
+        Make `quantity` a `linkedSignal` with `product` as `source` and a computation that returns `1`.
+      hints:
+        - "Use the form with `source` and `computation`."
+        - "`source: this.product` (without parentheses)."
+        - "`quantity = linkedSignal({ source: this.product, computation: () => 1 });`"
+      explanation: |
+        The `More` button writes the signal. When the product changes, `computation` runs again and the quantity goes back to 1.
+      failure: When the product changes, the quantity must go back to 1.
+    previous:
+      title: Remembering the choice
+      text: |
+        Now the chosen size must be kept if it's still in the new list. `computation` receives `previous`, with the previous value in `previous.value`.
+      instructions: |
+        If the chosen size is still available, keep it; if not, choose the first one.
+      hints:
+        - "`computation: (sizes, previous) => ...`"
+        - "Look for `previous?.value` in `sizes` with `find`."
+        - "`sizes.find((size) => size === previous?.value) ?? sizes[0]`"
+      explanation: |
+        The first time there's no `previous`, so the first size comes out. The generic's two types are the source's and the result's.
+      failure: "`Medium` must be kept after reloading and, without it, the first one chosen."
+    quiz:
+      title: The difference
+      text: |
+        Compare the two derived signals.
+      question: What can a `linkedSignal` do that a `computed` can't?
+      options:
+        - Read several signals.
+        - Receive a new value with `set` or `update`.
+        - Recalculate on its own.
+        - Be used in the template.
+      explanation: |
+        Both recalculate from their dependencies. Only the `linkedSignal` lets you write it by hand between one change and the next.
+    your-turn:
+      title: "Your turn: a draft"
+      text: |
+        A field you can edit, which resets when you switch users.
+      instructions: |
+        Make `draft` take the current user's name every time `index` changes.
+      hints:
+        - "Change `signal` to `linkedSignal`."
+        - The formula reads `this.index()`.
+        - "`draft = linkedSignal(() => USERS[this.index()]!);`"
+      explanation: |
+        While the user stays the same, the field keeps what you type; when moving to the next one, it goes back to their name.
+      failure: Pressing `Next user`, the field must show the new user's name.

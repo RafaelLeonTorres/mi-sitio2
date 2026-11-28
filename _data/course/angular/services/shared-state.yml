@@ -1,0 +1,425 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: cart
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Header } from './header';
+            import { Shop } from './shop';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Header, Shop],
+              template: `<app-header /> <app-shop />`,
+            })
+            export class App {}
+        - name: shop.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Cart } from './header';
+
+            @Component({
+              selector: 'app-shop',
+              template: `
+                <button (click)="cart.add('Mug')">Mug</button>
+                <button (click)="cart.add('Pen')">Pen</button>
+              `,
+            })
+            export class Shop {
+              cart = inject(Cart);
+            }
+        - name: header.ts
+          starter: |
+            import { Component, computed, inject, Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Cart {
+              items = signal<string[]>([]);
+
+              add(name: string) {}
+            }
+
+            @Component({
+              selector: 'app-header',
+              template: `<p class="count">Items: 0</p>`,
+            })
+            export class Header {}
+          solution: |
+            import { Component, computed, inject, Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Cart {
+              items = signal<string[]>([]);
+              count = computed(() => this.items().length);
+
+              add(name: string) {
+                this.items.update((list) => [...list, name]);
+              }
+            }
+
+            @Component({
+              selector: 'app-header',
+              template: `<p class="count">Items: {{ cart.count() }}</p>`,
+            })
+            export class Header {
+              cart = inject(Cart);
+            }
+      checks:
+        - interact: [{ click: "app-shop button:nth-of-type(1)" }, { click: "app-shop button:nth-of-type(2)" }]
+        - render: { selector: ".count", text: "Items: 2" }
+      rules:
+        - { kind: uses-call, name: computed }
+    - id: readonly
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Likes } from './likes';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ likes.total() }} likes</p>
+                <button (click)="likes.total.update(inc)">Like</button>
+              `,
+            })
+            export class App {
+              likes = inject(Likes);
+              inc = (n: number) => n + 1;
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { Likes } from './likes';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>{{ likes.total() }} likes</p>
+                <button (click)="likes.like()">Like</button>
+              `,
+            })
+            export class App {
+              likes = inject(Likes);
+            }
+        - name: likes.ts
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Likes {
+              total = signal(0);
+            }
+          solution: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Likes {
+              private readonly count = signal(0);
+              readonly total = this.count.asReadonly();
+
+              like() {
+                this.count.update((n) => n + 1);
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "p", text: "2 likes" }
+      rules:
+        - { kind: uses-call, name: asReadonly }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Summary } from './summary';
+            import { TodoStore } from './todo.store';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Summary],
+              template: `
+                <app-summary />
+                <ul>
+                  @for (todo of store.todos(); track todo.id) {
+                    <li [class.done]="todo.done" (click)="store.toggle(todo.id)">{{ todo.title }}</li>
+                  }
+                </ul>
+              `,
+              styles: `
+                .done {
+                  text-decoration: line-through;
+                }
+              `,
+            })
+            export class App {
+              store = inject(TodoStore);
+            }
+        - name: summary.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { TodoStore } from './todo.store';
+
+            @Component({
+              selector: 'app-summary',
+              template: `<p class="pending">{{ store.pending() }} pending</p>`,
+            })
+            export class Summary {
+              store = inject(TodoStore);
+            }
+        - name: todo.store.ts
+          starter: |
+            import { computed, Injectable, signal } from '@angular/core';
+
+            export interface Todo {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TodoStore {
+              private readonly items = signal<Todo[]>([
+                { id: 1, title: 'Design', done: false },
+                { id: 2, title: 'Build', done: false },
+              ]);
+              readonly todos = this.items.asReadonly();
+              readonly pending = signal(0);
+
+              toggle(id: number) {}
+            }
+          solution: |
+            import { computed, Injectable, signal } from '@angular/core';
+
+            export interface Todo {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TodoStore {
+              private readonly items = signal<Todo[]>([
+                { id: 1, title: 'Design', done: false },
+                { id: 2, title: 'Build', done: false },
+              ]);
+              readonly todos = this.items.asReadonly();
+              readonly pending = computed(() => this.items().filter((todo) => !todo.done).length);
+
+              toggle(id: number) {
+                this.items.update((list) =>
+                  list.map((todo) => (todo.id === id ? { ...todo, done: !todo.done } : todo)),
+                );
+              }
+            }
+      checks:
+        - render: { selector: ".pending", text: "2 pending" }
+        - interact: [{ click: "li:nth-of-type(1)" }]
+        - render: { selector: "li:nth-of-type(1)", class: "done" }
+        - render: { selector: ".pending", text: "1 pending" }
+      rules:
+        - { kind: uses-call, name: computed }
+es:
+  slug: estado-compartido
+  title: Estado compartido con señales
+  summary: Un servicio como almacén de estado, con señales de solo lectura y métodos para cambiarlas.
+  steps:
+    intro:
+      title: Un almacén
+      text: |
+        Cuando varios componentes necesitan los mismos datos, un servicio los guarda en señales. El patrón habitual:
+
+        - Una señal **privada** que el servicio cambia.
+        - Una vista de **solo lectura** (`asReadonly()`) y valores `computed` para quien consulta.
+        - **Métodos** que nombran cada cambio posible.
+
+        ```ts
+        import { Component, computed, inject, Injectable, signal } from '@angular/core';
+
+        @Injectable({ providedIn: 'root' })
+        export class Basket {
+          private readonly items = signal<string[]>([]);
+          readonly count = computed(() => this.items().length);
+
+          add(item: string) {
+            this.items.update((list) => [...list, item]);
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>Items: {{ basket.count() }}</p>',
+        })
+        export class App {
+          basket = inject(Basket);
+
+          constructor() {
+            this.basket.add('Pen');
+          }
+        }
+        ```
+
+        ```text
+        Items: 1
+        ```
+    cart:
+      title: El carrito de la tienda
+      text: |
+        La tienda ya llama a `cart.add`, pero el encabezado no cambia.
+      instructions: |
+        En `header.ts`, completa `add`, agrega la señal calculada `count` y muestra la cuenta en el encabezado.
+      hints:
+        - "`this.items.update((list) => [...list, name]);`"
+        - "`count = computed(() => this.items().length);`"
+        - "En `Header`: `cart = inject(Cart);` y `{{ cart.count() }}`."
+      explanation: |
+        La tienda y el encabezado no se conocen: se comunican a través del almacén.
+      failure: El encabezado debe contar lo que se agrega, con una señal calculada.
+    readonly:
+      title: Nadie más escribe
+      text: |
+        El componente cambia la señal del servicio directamente. Si mañana cada "me gusta" debe guardarse en el servidor, habría que buscar cada lugar que la escribe.
+      instructions: |
+        Esconde la señal escribible, expón `total` de solo lectura y agrega el método `like()`. Úsalo desde el botón.
+      hints:
+        - "`private readonly count = signal(0);`"
+        - "`readonly total = this.count.asReadonly();`"
+        - "El botón llama a `likes.like()`."
+      explanation: |
+        Todos pueden leer `total`, pero solo el servicio decide cómo cambia. La regla queda en un solo lugar.
+      failure: El botón debe usar `like()` y el total exponerse con `asReadonly()`.
+    quiz:
+      title: Para qué asReadonly
+      text: |
+        La señal de solo lectura es la misma, con menos permisos.
+      question: ¿Qué permite `asReadonly()`?
+      options:
+        - Que la señal no cambie nunca.
+        - Que otros la lean y reaccionen a ella, pero no puedan escribirla.
+        - Copiar el valor en una señal nueva e independiente.
+        - Guardar la señal en el navegador.
+      explanation: |
+        La vista de solo lectura cambia cuando cambia la original; solo quita `set` y `update`.
+    your-turn:
+      title: "Tu turno: tareas compartidas"
+      text: |
+        La lista y el resumen usan el mismo almacén.
+      instructions: |
+        En `todo.store.ts`, calcula `pending` a partir de las tareas y completa `toggle(id)` sin modificar los objetos en su lugar.
+      hints:
+        - "`pending` debe ser un `computed`."
+        - "Cuenta las que no están hechas con `filter`."
+        - "`toggle` usa `map` y `{ ...todo, done: !todo.done }`."
+      explanation: |
+        El resumen se actualiza aunque no sabe quién cambió la tarea.
+      failure: Marcar una tarea debe cambiar su estilo y la cuenta del resumen.
+en:
+  slug: shared-state
+  title: Shared state with signals
+  summary: A service as a state store, with read-only signals and methods to change them.
+  steps:
+    intro:
+      title: A store
+      text: |
+        When several components need the same data, a service keeps it in signals. The usual pattern:
+
+        - A **private** signal the service changes.
+        - A **read-only** view (`asReadonly()`) and `computed` values for readers.
+        - **Methods** that name each possible change.
+
+        ```ts
+        import { Component, computed, inject, Injectable, signal } from '@angular/core';
+
+        @Injectable({ providedIn: 'root' })
+        export class Basket {
+          private readonly items = signal<string[]>([]);
+          readonly count = computed(() => this.items().length);
+
+          add(item: string) {
+            this.items.update((list) => [...list, item]);
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>Items: {{ basket.count() }}</p>',
+        })
+        export class App {
+          basket = inject(Basket);
+
+          constructor() {
+            this.basket.add('Pen');
+          }
+        }
+        ```
+
+        ```text
+        Items: 1
+        ```
+    cart:
+      title: The shop's cart
+      text: |
+        The shop already calls `cart.add`, but the header doesn't change.
+      instructions: |
+        In `header.ts`, complete `add`, add the computed `count` signal, and show the count in the header.
+      hints:
+        - "`this.items.update((list) => [...list, name]);`"
+        - "`count = computed(() => this.items().length);`"
+        - "In `Header`: `cart = inject(Cart);` and `{{ cart.count() }}`."
+      explanation: |
+        The shop and the header don't know each other: they communicate through the store.
+      failure: The header must count what's added, with a computed signal.
+    readonly:
+      title: Nobody else writes
+      text: |
+        The component changes the service's signal directly. If tomorrow each like must be saved to the server, you'd have to find every place that writes it.
+      instructions: |
+        Hide the writable signal, expose a read-only `total`, and add a `like()` method. Use it from the button.
+      hints:
+        - "`private readonly count = signal(0);`"
+        - "`readonly total = this.count.asReadonly();`"
+        - "The button calls `likes.like()`."
+      explanation: |
+        Everyone can read `total`, but only the service decides how it changes. The rule lives in one place.
+      failure: The button must use `like()` and the total be exposed with `asReadonly()`.
+    quiz:
+      title: What asReadonly is for
+      text: |
+        The read-only signal is the same one, with fewer permissions.
+      question: What does `asReadonly()` allow?
+      options:
+        - That the signal never changes.
+        - That others read it and react to it, but can't write it.
+        - Copying the value into a new, independent signal.
+        - Saving the signal in the browser.
+      explanation: |
+        The read-only view changes when the original changes; it only removes `set` and `update`.
+    your-turn:
+      title: "Your turn: shared tasks"
+      text: |
+        The list and the summary use the same store.
+      instructions: |
+        In `todo.store.ts`, compute `pending` from the tasks and complete `toggle(id)` without modifying objects in place.
+      hints:
+        - "`pending` must be a `computed`."
+        - "Count the unfinished ones with `filter`."
+        - "`toggle` uses `map` and `{ ...todo, done: !todo.done }`."
+      explanation: |
+        The summary updates even though it doesn't know who changed the task.
+      failure: Checking a task must change its style and the summary's count.

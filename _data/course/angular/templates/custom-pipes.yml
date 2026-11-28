@@ -1,0 +1,334 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: initials
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="initials">{{ name }}</p>`,
+            })
+            export class App {
+              name = 'Ada Lovelace';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { InitialsPipe } from './initials.pipe';
+
+            @Component({
+              selector: 'app-root',
+              imports: [InitialsPipe],
+              template: `<p class="initials">{{ name | initials }}</p>`,
+            })
+            export class App {
+              name = 'Ada Lovelace';
+            }
+        - name: initials.pipe.ts
+          starter: |
+            import { Pipe, PipeTransform } from '@angular/core';
+
+            export class InitialsPipe {}
+          solution: |
+            import { Pipe, PipeTransform } from '@angular/core';
+
+            @Pipe({ name: 'initials' })
+            export class InitialsPipe implements PipeTransform {
+              transform(value: string): string {
+                return value
+                  .split(' ')
+                  .map((word) => word.charAt(0).toUpperCase())
+                  .join('');
+              }
+            }
+      checks:
+        - render: { selector: ".initials", text: "AL" }
+      rules:
+        - { kind: uses-decorator, name: Pipe }
+        - { kind: template-uses, name: "initials" }
+    - id: argument
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { TruncatePipe } from './truncate.pipe';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TruncatePipe],
+              template: `
+                <p class="short">{{ summary | truncate }}</p>
+                <p class="shorter">{{ summary | truncate }}</p>
+              `,
+            })
+            export class App {
+              summary = 'Angular templates can transform values with pipes.';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { TruncatePipe } from './truncate.pipe';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TruncatePipe],
+              template: `
+                <p class="short">{{ summary | truncate }}</p>
+                <p class="shorter">{{ summary | truncate: 7 }}</p>
+              `,
+            })
+            export class App {
+              summary = 'Angular templates can transform values with pipes.';
+            }
+        - name: truncate.pipe.ts
+          starter: |
+            import { Pipe, PipeTransform } from '@angular/core';
+
+            @Pipe({ name: 'truncate' })
+            export class TruncatePipe implements PipeTransform {
+              transform(value: string): string {
+                return value.length > 20 ? value.slice(0, 20) + '…' : value;
+              }
+            }
+          solution: |
+            import { Pipe, PipeTransform } from '@angular/core';
+
+            @Pipe({ name: 'truncate' })
+            export class TruncatePipe implements PipeTransform {
+              transform(value: string, length = 20): string {
+                return value.length > length ? value.slice(0, length) + '…' : value;
+              }
+            }
+      checks:
+        - render: { selector: ".short", text: "Angular templates ca…" }
+        - render: { selector: ".shorter", text: "Angular…" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="tasks">{{ tasks }} task</p>
+                <p class="notes">{{ notes }} note</p>
+              `,
+            })
+            export class App {
+              tasks = 3;
+              notes = 1;
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { PluralPipe } from './plural.pipe';
+
+            @Component({
+              selector: 'app-root',
+              imports: [PluralPipe],
+              template: `
+                <p class="tasks">{{ tasks | plural: 'task' }}</p>
+                <p class="notes">{{ notes | plural: 'note' }}</p>
+              `,
+            })
+            export class App {
+              tasks = 3;
+              notes = 1;
+            }
+        - name: plural.pipe.ts
+          starter: |
+            import { Pipe, PipeTransform } from '@angular/core';
+          solution: |
+            import { Pipe, PipeTransform } from '@angular/core';
+
+            @Pipe({ name: 'plural' })
+            export class PluralPipe implements PipeTransform {
+              transform(count: number, word: string): string {
+                return `${count} ${count === 1 ? word : word + 's'}`;
+              }
+            }
+      checks:
+        - render: { selector: ".tasks", text: "3 tasks" }
+        - render: { selector: ".notes", text: "1 note" }
+      rules:
+        - { kind: uses-decorator, name: Pipe }
+es:
+  slug: pipes-propios
+  title: Pipes propios
+  summary: Escribir tus transformaciones, con parámetros, y por qué los pipes puros son eficientes.
+  steps:
+    intro:
+      title: Una clase que transforma
+      text: |
+        Un pipe propio es una clase con `@Pipe({ name })` y un método `transform`, que recibe el valor (y los parámetros) y devuelve lo que se muestra.
+
+        ```ts
+        import { Component, Pipe, PipeTransform } from '@angular/core';
+
+        @Pipe({ name: 'shout' })
+        export class ShoutPipe implements PipeTransform {
+          transform(value: string): string {
+            return value.toUpperCase() + '!';
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [ShoutPipe],
+          template: `<p>{{ 'hello' | shout }}</p>`,
+        })
+        export class App {}
+        ```
+
+        ```text
+        HELLO!
+        ```
+
+        `implements PipeTransform` hace que TypeScript compruebe que exista `transform`. En un proyecto, el CLI lo crea con `ng generate pipe shout`.
+    initials:
+      title: Las iniciales
+      text: |
+        El archivo `initials.pipe.ts` tiene una clase vacía. Conviértela en un pipe y úsalo.
+      instructions: |
+        Haz el pipe `initials`, que devuelva la primera letra de cada palabra en mayúscula, y muéstralo con el nombre.
+      hints:
+        - "La clase lleva `@Pipe({ name: 'initials' })`."
+        - "`value.split(' ').map((word) => word.charAt(0).toUpperCase()).join('')`"
+        - En `app.ts`, importa el pipe, agrégalo a `imports` y úsalo en la plantilla.
+      explanation: |
+        El componente no sabe cómo se calculan las iniciales: la transformación vive en el pipe, y cualquier plantilla puede reutilizarla.
+      failure: Debe verse `AL`, transformado con un pipe propio.
+    argument:
+      title: Un parámetro
+      text: |
+        Los parámetros de `transform` después del valor llegan de la plantilla, separados por dos puntos. Con un valor por omisión, son opcionales.
+      instructions: |
+        Haz que `truncate` reciba la longitud (por omisión `20`) y úsalo con `7` en el segundo párrafo.
+      hints:
+        - "Agrega un segundo parámetro a `transform`: `length = 20`."
+        - Usa `length` en lugar del `20` fijo.
+        - "En la plantilla: `{{ summary | truncate: 7 }}`."
+      explanation: |
+        El mismo pipe sirve para distintos largos. Sin parámetro, usa el valor por omisión.
+      failure: El primer párrafo recorta a 20 caracteres y el segundo, a 7.
+    quiz:
+      title: Cuándo recalcula
+      text: |
+        Un pipe es **puro** por omisión.
+      question: ¿Cuándo vuelve Angular a llamar a `transform` en un pipe puro?
+      options:
+        - En cada revisión de la plantilla.
+        - Cada segundo.
+        - Cuando cambia el valor o algún parámetro que recibe.
+        - Solo la primera vez, aunque cambien los datos.
+      explanation: |
+        Un pipe puro recalcula solo cuando cambian sus entradas (para objetos y arreglos, cuando cambia la referencia). Por eso conviene no modificar un arreglo en su lugar, sino crear uno nuevo.
+    your-turn:
+      title: "Tu turno: plurales"
+      text: |
+        Un pipe puede recibir un número y una palabra.
+      instructions: |
+        Crea el pipe `plural` en `plural.pipe.ts`: `3 | plural: 'task'` debe dar `3 tasks`, y `1 | plural: 'note'`, `1 note`. Úsalo en las dos líneas.
+      hints:
+        - "`transform(count: number, word: string)`"
+        - "Agrega una `s` solo cuando `count` no sea `1`."
+        - "Exporta la clase `PluralPipe` e impórtala en `app.ts`."
+      explanation: |
+        La regla del plural queda en un solo lugar. Si cambia, se corrige en el pipe y todas las pantallas lo notan.
+      failure: Deben verse `3 tasks` y `1 note`, con el pipe `plural`.
+en:
+  slug: custom-pipes
+  title: Custom pipes
+  summary: Write your own transformations, with parameters, and why pure pipes are efficient.
+  steps:
+    intro:
+      title: A class that transforms
+      text: |
+        A custom pipe is a class with `@Pipe({ name })` and a `transform` method, which receives the value (and the parameters) and returns what's shown.
+
+        ```ts
+        import { Component, Pipe, PipeTransform } from '@angular/core';
+
+        @Pipe({ name: 'shout' })
+        export class ShoutPipe implements PipeTransform {
+          transform(value: string): string {
+            return value.toUpperCase() + '!';
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [ShoutPipe],
+          template: `<p>{{ 'hello' | shout }}</p>`,
+        })
+        export class App {}
+        ```
+
+        ```text
+        HELLO!
+        ```
+
+        `implements PipeTransform` makes TypeScript check that `transform` exists. In a project, the CLI creates it with `ng generate pipe shout`.
+    initials:
+      title: The initials
+      text: |
+        The `initials.pipe.ts` file has an empty class. Turn it into a pipe and use it.
+      instructions: |
+        Make the `initials` pipe, which returns the first letter of each word in uppercase, and show it with the name.
+      hints:
+        - "The class takes `@Pipe({ name: 'initials' })`."
+        - "`value.split(' ').map((word) => word.charAt(0).toUpperCase()).join('')`"
+        - In `app.ts`, import the pipe, add it to `imports`, and use it in the template.
+      explanation: |
+        The component doesn't know how initials are computed: the transformation lives in the pipe, and any template can reuse it.
+      failure: It must show `AL`, transformed with a custom pipe.
+    argument:
+      title: A parameter
+      text: |
+        `transform`'s parameters after the value come from the template, separated by colons. With a default value, they're optional.
+      instructions: |
+        Make `truncate` receive the length (`20` by default) and use it with `7` in the second paragraph.
+      hints:
+        - "Add a second parameter to `transform`: `length = 20`."
+        - Use `length` instead of the fixed `20`.
+        - "In the template: `{{ summary | truncate: 7 }}`."
+      explanation: |
+        The same pipe works for different lengths. Without a parameter, it uses the default.
+      failure: The first paragraph truncates to 20 characters and the second to 7.
+    quiz:
+      title: When it recalculates
+      text: |
+        A pipe is **pure** by default.
+      question: When does Angular call `transform` again on a pure pipe?
+      options:
+        - On every template check.
+        - Every second.
+        - When the value or any parameter it receives changes.
+        - Only the first time, even if the data changes.
+      explanation: |
+        A pure pipe recalculates only when its inputs change (for objects and arrays, when the reference changes). That's why it's best not to modify an array in place, but to create a new one.
+    your-turn:
+      title: "Your turn: plurals"
+      text: |
+        A pipe can receive a number and a word.
+      instructions: |
+        Create the `plural` pipe in `plural.pipe.ts`: `3 | plural: 'task'` must give `3 tasks`, and `1 | plural: 'note'`, `1 note`. Use it on both lines.
+      hints:
+        - "`transform(count: number, word: string)`"
+        - "Add an `s` only when `count` isn't `1`."
+        - "Export the `PluralPipe` class and import it in `app.ts`."
+      explanation: |
+        The plural rule lives in one place. If it changes, you fix it in the pipe and every screen notices.
+      failure: The output must be `3 tasks` and `1 note`, with the `plural` pipe.

@@ -1,0 +1,341 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: list
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `<ul></ul>`,
+            })
+            export class App {
+              books = signal<Book[]>([
+                { id: 1, title: 'Emma' },
+                { id: 2, title: 'Dune' },
+                { id: 3, title: 'Beloved' },
+              ]);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              books = signal<Book[]>([
+                { id: 1, title: 'Emma' },
+                { id: 2, title: 'Dune' },
+                { id: 3, title: 'Beloved' },
+              ]);
+            }
+      checks:
+        - render: { selector: "li", texts: ["Emma", "Dune", "Beloved"] }
+      rules:
+        - { kind: template-uses, name: "@for" }
+        - { kind: template-uses, name: "track book.id" }
+    - id: empty
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="tags.set([])">Clear</button>
+                <ul>
+                  @for (tag of tags(); track tag) {
+                    <li>{{ tag }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tags = signal(['angular', 'signals']);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="tags.set([])">Clear</button>
+                <ul>
+                  @for (tag of tags(); track tag) {
+                    <li>{{ tag }}</li>
+                  } @empty {
+                    <li class="none">No tags yet</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tags = signal(['angular', 'signals']);
+            }
+      checks:
+        - render: { selector: "li", count: 2 }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", texts: ["No tags yet"] }
+        - render: { selector: ".none", count: 1 }
+      rules:
+        - { kind: template-uses, name: "@empty" }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ol>
+                  @for (player of players(); track player) {
+                    <li>{{ player }}</li>
+                  }
+                </ol>
+              `,
+              styles: `
+                .even {
+                  background-color: lavender;
+                }
+              `,
+            })
+            export class App {
+              players = signal(['Ana', 'Luis', 'Sofia']);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ol>
+                  @for (player of players(); track player; let i = $index, even = $even) {
+                    <li [class.even]="even">{{ i + 1 }}. {{ player }}</li>
+                  }
+                </ol>
+              `,
+              styles: `
+                .even {
+                  background-color: lavender;
+                }
+              `,
+            })
+            export class App {
+              players = signal(['Ana', 'Luis', 'Sofia']);
+            }
+      checks:
+        - render: { selector: "li", texts: ["1. Ana", "2. Luis", "3. Sofia"] }
+        - render: { selector: "li.even", texts: ["1. Ana", "3. Sofia"] }
+      rules:
+        - { kind: template-uses, name: "$index" }
+        - { kind: template-uses, name: "$even" }
+es:
+  slug: for-track-empty
+  title: "@for, track y @empty"
+  summary: Repetir una plantilla por cada elemento de una lista, identificar cada uno y avisar cuando no hay.
+  steps:
+    intro:
+      title: Un bloque por elemento
+      text: |
+        `@for` repite su contenido por cada elemento de una lista. `track` es obligatorio: dice qué identifica a cada elemento, para que Angular sepa cuáles cambiaron, cuáles son nuevos y cuáles se fueron. `@empty` es lo que se muestra si la lista está vacía.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <ul>
+              @for (task of tasks; track task.id; let i = $index) {
+                <li>{{ i + 1 }}. {{ task.title }}</li>
+              } @empty {
+                <li>No tasks</li>
+              }
+            </ul>
+          `,
+        })
+        export class App {
+          tasks = [
+            { id: 1, title: 'Read' },
+            { id: 2, title: 'Code' },
+          ];
+        }
+        ```
+
+        ```text
+        1. Read 2. Code
+        ```
+
+        Dentro del bloque tienes variables como `$index`, `$first`, `$last`, `$even`, `$odd` y `$count`.
+    list:
+      title: La lista de libros
+      text: |
+        La señal `books` tiene tres libros, y la lista está vacía.
+      instructions: |
+        Muestra un `<li>` por libro con su título, identificando cada uno por su `id`.
+      hints:
+        - "El bloque es `@for (book of books(); track ...) { }`."
+        - Cada libro tiene un `id` único.
+        - "`track book.id`"
+      explanation: |
+        Con `track book.id`, si la lista se reordena o llega un libro nuevo, Angular reutiliza los elementos que ya existen en lugar de volver a crearlos todos.
+      failure: Deben verse los tres títulos, usando `@for` con `track book.id`.
+    empty:
+      title: Cuando no hay nada
+      text: |
+        Para textos únicos como estos, el propio valor sirve de identificador: `track tag`.
+      instructions: |
+        Muestra un `<li class="none">` con `No tags yet` cuando la lista quede vacía.
+      hints:
+        - El bloque `@empty` va justo después del `@for`.
+        - Lleva sus propias llaves.
+        - "`} @empty { <li class=\"none\">No tags yet</li> }`"
+      explanation: |
+        `@empty` aparece solo cuando la colección no tiene elementos, sin necesidad de un `@if` aparte.
+      failure: Al borrar debe aparecer `No tags yet` con `@empty`.
+    quiz:
+      title: Para qué sirve track
+      text: |
+        `track` no es un detalle opcional.
+      question: ¿Para qué usa Angular el valor de `track`?
+      options:
+        - Para ordenar la lista.
+        - Para filtrar los elementos repetidos.
+        - Para decidir qué color usar en cada fila.
+        - Para reconocer cada elemento y actualizar solo lo que cambió.
+      explanation: |
+        Con un buen identificador, Angular mueve, agrega o quita solo los elementos necesarios. `track $index` es el último recurso: si la lista se reordena, puede rehacer más de lo necesario.
+    your-turn:
+      title: "Tu turno: posiciones"
+      text: |
+        Las variables del bloque se nombran con `let`.
+      instructions: |
+        Numera los jugadores desde 1 (`1. Ana`) y pon la clase `even` en las filas pares (la primera, la tercera...).
+      hints:
+        - "`let i = $index, even = $even` dentro de los paréntesis."
+        - "El número es `i + 1`."
+        - "`<li [class.even]=\"even\">{{ i + 1 }}. {{ player }}</li>`"
+      explanation: |
+        `$index` empieza en 0 y `$even` es verdadero en las posiciones 0, 2, 4...; por eso la primera fila es par.
+      failure: Las filas deben ir numeradas y la primera y la tercera, con la clase `even`.
+en:
+  slug: for-track-and-empty
+  title: "@for, track, and @empty"
+  summary: Repeat a template for each item of a list, identify each one, and say when there are none.
+  steps:
+    intro:
+      title: A block per item
+      text: |
+        `@for` repeats its content for each item of a list. `track` is required: it says what identifies each item, so Angular knows which ones changed, which are new, and which are gone. `@empty` is what shows if the list is empty.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <ul>
+              @for (task of tasks; track task.id; let i = $index) {
+                <li>{{ i + 1 }}. {{ task.title }}</li>
+              } @empty {
+                <li>No tasks</li>
+              }
+            </ul>
+          `,
+        })
+        export class App {
+          tasks = [
+            { id: 1, title: 'Read' },
+            { id: 2, title: 'Code' },
+          ];
+        }
+        ```
+
+        ```text
+        1. Read 2. Code
+        ```
+
+        Inside the block you have variables like `$index`, `$first`, `$last`, `$even`, `$odd`, and `$count`.
+    list:
+      title: The list of books
+      text: |
+        The `books` signal has three books, and the list is empty.
+      instructions: |
+        Show an `<li>` per book with its title, identifying each one by its `id`.
+      hints:
+        - "The block is `@for (book of books(); track ...) { }`."
+        - Each book has a unique `id`.
+        - "`track book.id`"
+      explanation: |
+        With `track book.id`, if the list is reordered or a new book arrives, Angular reuses the existing elements instead of creating them all again.
+      failure: The three titles must show, using `@for` with `track book.id`.
+    empty:
+      title: When there's nothing
+      text: |
+        For unique texts like these, the value itself serves as the identifier: `track tag`.
+      instructions: |
+        Show an `<li class="none">` with `No tags yet` when the list becomes empty.
+      hints:
+        - The `@empty` block goes right after the `@for`.
+        - It has its own braces.
+        - "`} @empty { <li class=\"none\">No tags yet</li> }`"
+      explanation: |
+        `@empty` appears only when the collection has no items, without a separate `@if`.
+      failure: After clearing, `No tags yet` must appear with `@empty`.
+    quiz:
+      title: What track is for
+      text: |
+        `track` isn't an optional detail.
+      question: What does Angular use the `track` value for?
+      options:
+        - To sort the list.
+        - To filter out duplicate items.
+        - To decide which color each row gets.
+        - To recognize each item and update only what changed.
+      explanation: |
+        With a good identifier, Angular moves, adds, or removes only the necessary elements. `track $index` is a last resort: if the list is reordered, it may redo more than needed.
+    your-turn:
+      title: "Your turn: positions"
+      text: |
+        The block's variables are named with `let`.
+      instructions: |
+        Number the players from 1 (`1. Ana`) and add the `even` class to the even rows (the first, the third...).
+      hints:
+        - "`let i = $index, even = $even` inside the parentheses."
+        - "The number is `i + 1`."
+        - "`<li [class.even]=\"even\">{{ i + 1 }}. {{ player }}</li>`"
+      explanation: |
+        `$index` starts at 0 and `$even` is true at positions 0, 2, 4...; that's why the first row is even.
+      failure: Rows must be numbered, and the first and third must have the `even` class.

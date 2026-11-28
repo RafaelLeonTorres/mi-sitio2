@@ -1,0 +1,429 @@
+shared:
+  minutes: 22
+  steps:
+    - id: intro
+      kind: read
+    - id: store
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, computed, inject } from '@angular/core';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box aria-label="New task" />
+                <button class="add" (click)="store.add(box.value); box.value = ''">Add</button>
+                <p class="done">Done: {{ done() }}</p>
+                <ul>
+                  @for (task of store.all(); track task.id) {
+                    <li>
+                      <label>
+                        <input type="checkbox" [checked]="task.done" (change)="store.toggle(task.id)" />
+                        {{ task.title }}
+                      </label>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              readonly store = inject(TaskStore);
+              readonly done = computed(() => this.store.all().filter((task) => task.done).length);
+            }
+        - name: task-store.ts
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal<Task[]>([
+                { id: 1, title: 'Sketch the screens', done: false },
+              ]);
+              readonly all = this.tasks.asReadonly();
+
+              add(title: string) {}
+
+              toggle(id: number) {}
+            }
+          solution: |
+            import { Injectable, signal } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal<Task[]>([
+                { id: 1, title: 'Sketch the screens', done: false },
+              ]);
+              readonly all = this.tasks.asReadonly();
+
+              add(title: string) {
+                const clean = title.trim();
+                if (!clean) return;
+                const id = Math.max(0, ...this.tasks().map((task) => task.id)) + 1;
+                this.tasks.update((tasks) => [...tasks, { id, title: clean, done: false }]);
+              }
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+            }
+      checks:
+        - interact: [{ type: "[aria-label='New task']", text: "Write tests" }, { click: ".add" }]
+        - render: { selector: "li", count: 2 }
+        - render: { selector: "li:nth-of-type(2)", text: "Write tests" }
+        - interact: [{ type: "[aria-label='New task']", text: "   " }, { click: ".add" }]
+        - render: { selector: "li", count: 2 }
+        - interact: [{ click: "li:nth-of-type(2) input" }]
+        - render: { selector: ".done", text: "Done: 1" }
+      rules:
+        - { kind: uses-call, name: update, min: 2 }
+    - id: filters
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Filter, TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p>Pending: {{ store.pending() }}</p>
+                @for (option of options; track option) {
+                  <button
+                    [class]="option"
+                    [attr.aria-pressed]="store.filter() === option"
+                    (click)="store.filter.set(option)"
+                  >
+                    {{ option }}
+                  </button>
+                }
+                <ul>
+                  @for (task of store.visible(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              readonly store = inject(TaskStore);
+              readonly options: Filter[] = ['all', 'pending', 'done'];
+            }
+        - name: task-store.ts
+          starter: |
+            import { computed, Injectable, signal } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            export type Filter = 'all' | 'pending' | 'done';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal<Task[]>([
+                { id: 1, title: 'Sketch the screens', done: true },
+                { id: 2, title: 'Write the components', done: false },
+                { id: 3, title: 'Add the filters', done: false },
+              ]);
+
+              readonly filter = signal<Filter>('all');
+              readonly visible = this.tasks.asReadonly();
+              readonly pending = computed(() => 0);
+            }
+          solution: |
+            import { computed, Injectable, signal } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            export type Filter = 'all' | 'pending' | 'done';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal<Task[]>([
+                { id: 1, title: 'Sketch the screens', done: true },
+                { id: 2, title: 'Write the components', done: false },
+                { id: 3, title: 'Add the filters', done: false },
+              ]);
+
+              readonly filter = signal<Filter>('all');
+              readonly visible = computed(() => {
+                const filter = this.filter();
+                return this.tasks().filter(
+                  (task) => filter === 'all' || task.done === (filter === 'done'),
+                );
+              });
+              readonly pending = computed(() => this.tasks().filter((task) => !task.done).length);
+            }
+      checks:
+        - render: { selector: "p", text: "Pending: 2" }
+        - interact: [{ click: "button.done" }]
+        - render: { selector: "li", texts: ["Sketch the screens"] }
+        - interact: [{ click: "button.pending" }]
+        - render: { selector: "li", count: 2 }
+        - interact: [{ click: "button.all" }]
+        - render: { selector: "li", count: 3 }
+      rules:
+        - { kind: uses-call, name: computed, min: 2 }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="store.add('Write tests')">Add</button>
+                <ul>
+                  @for (task of store.all(); track $index) {
+                    <li>{{ task }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              readonly store = inject(TaskStore);
+            }
+        - name: task-store.ts
+          starter: |
+            import { effect, inject, Injectable, signal } from '@angular/core';
+            import { TaskStorage } from './storage';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly storage = inject(TaskStorage);
+              private readonly tasks = signal<string[]>([]);
+              readonly all = this.tasks.asReadonly();
+
+              add(title: string) {
+                this.tasks.update((tasks) => [...tasks, title]);
+              }
+            }
+          solution: |
+            import { effect, inject, Injectable, signal } from '@angular/core';
+            import { TaskStorage } from './storage';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly storage = inject(TaskStorage);
+              private readonly tasks = signal<string[]>(this.storage.load());
+              readonly all = this.tasks.asReadonly();
+
+              constructor() {
+                effect(() => this.storage.save(this.tasks()));
+              }
+
+              add(title: string) {
+                this.tasks.update((tasks) => [...tasks, title]);
+              }
+            }
+        - name: storage.ts
+          readonly: true
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            // In a real project, this would use localStorage.
+            @Injectable({ providedIn: 'root' })
+            export class TaskStorage {
+              load(): string[] {
+                return ['Sketch the screens'];
+              }
+
+              save(tasks: string[]) {
+                console.log(`saved ${tasks.length}: ${tasks.join(', ')}`);
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Sketch the screens"] }
+        - console: { logs: ["saved 1: Sketch the screens"] }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", count: 2 }
+        - console: { logs: ["saved 1: Sketch the screens", "saved 2: Sketch the screens, Write tests"] }
+      rules:
+        - { kind: uses-call, name: effect }
+es:
+  slug: el-estado-y-los-servicios
+  title: El estado y los servicios
+  summary: Mover las tareas a un servicio con señales, filtrarlas y guardarlas.
+  steps:
+    intro:
+      title: Un lugar para los datos
+      text: |
+        Cuando varias pantallas usan las mismas tareas, conviene guardarlas en un **servicio**, un *store*:
+
+        - la señal con los datos es **privada**;
+        - se expone una versión de **solo lectura** (`asReadonly()`) y valores **calculados** (`computed`);
+        - los cambios se hacen con **métodos** del servicio.
+
+        ```ts
+        @Injectable({ providedIn: 'root' })
+        export class CounterStore {
+          private readonly value = signal(0);
+          readonly count = this.value.asReadonly();
+
+          increment() {
+            this.value.update((n) => n + 1);
+          }
+        }
+        ```
+    store:
+      title: Agregar y marcar
+      text: |
+        El componente ya usa el *store*, pero `add` y `toggle` no hacen nada.
+      instructions: |
+        `add` agrega una tarea pendiente (con el texto sin espacios y el siguiente `id`) e ignora textos vacíos; `toggle` invierte `done` de la tarea con ese `id`.
+      hints:
+        - "`const clean = title.trim(); if (!clean) return;`"
+        - "El siguiente id: `Math.max(0, ...this.tasks().map((task) => task.id)) + 1`."
+        - "En `toggle`: `tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task))`."
+      explanation: |
+        Cada cambio crea un arreglo nuevo: la señal avisa y la pantalla se actualiza sola.
+      failure: Debe poder agregar tareas (no vacías) y marcarlas, actualizando la señal.
+    filters:
+      title: Filtros
+      text: |
+        Los botones cambian `filter`, pero la lista no lo respeta.
+      instructions: |
+        Calcula `visible` según el filtro (`all`, `pending` o `done`) y `pending` como la cantidad de tareas sin terminar.
+      hints:
+        - "`visible` y `pending` son `computed`."
+        - "Con `all` pasan todas; si no, `task.done === (filter === 'done')`."
+        - "`pending = computed(() => this.tasks().filter((task) => !task.done).length)`"
+      explanation: |
+        La lista visible se deriva de las tareas y del filtro: no hay copias que sincronizar.
+      failure: Los filtros y la cuenta de pendientes deben funcionar con `computed`.
+    quiz:
+      title: Solo lectura
+      text: |
+        Una decisión pequeña con mucho efecto.
+      question: "¿Para qué se expone `this.tasks.asReadonly()` en vez de la señal?"
+      options:
+        - Para que sea más rápido
+        - Para que solo el servicio pueda cambiar las tareas
+        - Para guardarlas en el navegador
+        - Para convertirlas en un observable
+      explanation: |
+        Quien usa el servicio puede leer, pero para cambiar tiene que usar sus métodos.
+    your-turn:
+      title: "Tu turno: guardar los cambios"
+      text: |
+        Las tareas se pierden al recargar. `TaskStorage` sabe leerlas y guardarlas.
+      instructions: |
+        Empieza con las tareas de `storage.load()` y guarda cada cambio con un `effect`.
+      hints:
+        - "`signal<string[]>(this.storage.load())`"
+        - "En el constructor: `effect(() => ...)`."
+        - "`effect(() => this.storage.save(this.tasks()));`"
+      explanation: |
+        El `effect` corre al inicio y cada vez que cambian las tareas, sin que los métodos se acuerden de guardar.
+      failure: Debe cargar las tareas guardadas y guardar cada cambio con `effect`.
+en:
+  slug: state-and-services
+  title: State and services
+  summary: Move the tasks into a service with signals, filter them, and save them.
+  steps:
+    intro:
+      title: A place for the data
+      text: |
+        When several screens use the same tasks, it's best to keep them in a **service**, a *store*:
+
+        - the signal with the data is **private**;
+        - a **read-only** version (`asReadonly()`) and **computed** values are exposed;
+        - changes are made through the service's **methods**.
+
+        ```ts
+        @Injectable({ providedIn: 'root' })
+        export class CounterStore {
+          private readonly value = signal(0);
+          readonly count = this.value.asReadonly();
+
+          increment() {
+            this.value.update((n) => n + 1);
+          }
+        }
+        ```
+    store:
+      title: Add and mark
+      text: |
+        The component already uses the store, but `add` and `toggle` do nothing.
+      instructions: |
+        `add` appends a pending task (with trimmed text and the next `id`) and ignores empty texts; `toggle` flips `done` on the task with that `id`.
+      hints:
+        - "`const clean = title.trim(); if (!clean) return;`"
+        - "The next id: `Math.max(0, ...this.tasks().map((task) => task.id)) + 1`."
+        - "In `toggle`: `tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task))`."
+      explanation: |
+        Each change creates a new array: the signal notifies and the screen updates itself.
+      failure: It must add (non-empty) tasks and mark them, updating the signal.
+    filters:
+      title: Filters
+      text: |
+        The buttons change `filter`, but the list ignores it.
+      instructions: |
+        Compute `visible` according to the filter (`all`, `pending`, or `done`) and `pending` as the number of unfinished tasks.
+      hints:
+        - "`visible` and `pending` are `computed`."
+        - "With `all` everything passes; otherwise, `task.done === (filter === 'done')`."
+        - "`pending = computed(() => this.tasks().filter((task) => !task.done).length)`"
+      explanation: |
+        The visible list is derived from the tasks and the filter: no copies to keep in sync.
+      failure: The filters and the pending count must work with `computed`.
+    quiz:
+      title: Read-only
+      text: |
+        A small decision with a big effect.
+      question: "Why expose `this.tasks.asReadonly()` instead of the signal?"
+      options:
+        - To make it faster
+        - So that only the service can change the tasks
+        - To save them in the browser
+        - To turn them into an observable
+      explanation: |
+        Whoever uses the service can read, but to change things they must use its methods.
+    your-turn:
+      title: "Your turn: save the changes"
+      text: |
+        The tasks are lost on reload. `TaskStorage` knows how to read and save them.
+      instructions: |
+        Start with the tasks from `storage.load()` and save every change with an `effect`.
+      hints:
+        - "`signal<string[]>(this.storage.load())`"
+        - "In the constructor: `effect(() => ...)`."
+        - "`effect(() => this.storage.save(this.tasks()));`"
+      explanation: |
+        The `effect` runs at the start and every time the tasks change, without the methods having to remember to save.
+      failure: It must load the saved tasks and save every change with `effect`.

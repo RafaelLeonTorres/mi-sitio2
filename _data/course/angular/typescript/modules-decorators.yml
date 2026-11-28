@@ -1,0 +1,260 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: export
+      kind: exercise
+      mode: typescript
+      entry: main.ts
+      files:
+        - name: main.ts
+          readonly: true
+          starter: |
+            import { double } from './math';
+
+            console.log(double(21));
+        - name: math.ts
+          starter: |
+            function double(value: number): number {
+              return value * 2;
+            }
+          solution: |
+            export function double(value: number): number {
+              return value * 2;
+            }
+      runs:
+        - stdout: "42\n"
+    - id: import
+      kind: exercise
+      mode: typescript
+      entry: main.ts
+      files:
+        - name: main.ts
+          starter: |
+            console.log(formatName('Ada'));
+            console.log(PREFIX.length);
+          solution: |
+            import { formatName, PREFIX } from './format';
+
+            console.log(formatName('Ada'));
+            console.log(PREFIX.length);
+        - name: format.ts
+          readonly: true
+          starter: |
+            export const PREFIX = 'Dr. ';
+
+            export function formatName(name: string): string {
+              return PREFIX + name;
+            }
+      runs:
+        - stdout: "Dr. Ada\n4\n"
+      rules:
+        - { kind: uses-syntax, name: ImportDeclaration }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        function tag(label: string) {
+          return (target: Function) => console.log(`${label}: ${target.name}`);
+        }
+
+        class Header {}
+        class Footer {}
+      solution: |
+        function tag(label: string) {
+          return (target: Function) => console.log(`${label}: ${target.name}`);
+        }
+
+        @tag('Component')
+        class Header {}
+
+        @tag('Component')
+        class Footer {}
+      runs:
+        - stdout: "Component: Header\nComponent: Footer\n"
+      rules:
+        - { kind: uses-syntax, name: Decorator, min: 2 }
+es:
+  slug: modulos-y-decoradores
+  title: Módulos y decoradores
+  summary: Repartir el código en archivos con export e import, y qué es un decorador como el de Angular.
+  steps:
+    intro:
+      title: Archivos que se importan
+      text: |
+        Cada archivo de TypeScript es un **módulo**: lo que declara es privado hasta que lo marca con `export`. Otro archivo lo trae con `import`, indicando la ruta sin la extensión.
+
+        ```ts
+        // user.ts
+        export interface User {
+          name: string;
+        }
+
+        // main.ts
+        import { User } from './user';
+        ```
+
+        Un **decorador** es una función que se aplica a una clase (o a sus miembros) escribiendo `@` delante. Recibe la clase y puede registrarla o agregarle algo:
+
+        ```ts
+        function logged(target: Function) {
+          console.log(`Class ${target.name} created`);
+        }
+
+        @logged
+        class Service {}
+
+        console.log('Ready');
+        ```
+
+        ```text
+        Class Service created
+        Ready
+        ```
+
+        Se ejecuta cuando se define la clase, antes de crear ningún objeto. Angular usa decoradores como `@Component` para saber qué es cada clase.
+    export:
+      title: Exportar una función
+      text: |
+        `main.ts` (de solo lectura) importa `double` desde `./math`, pero `math.ts` no la exporta. Las pestañas de arriba cambian de archivo.
+      instructions: |
+        En `math.ts`, exporta la función `double`.
+      hints:
+        - El archivo que hay que cambiar es `math.ts`.
+        - La palabra va antes de `function`.
+        - "Escribe `export function double(...)`."
+      explanation: |
+        Sin `export`, la función solo existe dentro de `math.ts`. Al exportarla, cualquier otro archivo puede importarla por su nombre.
+      failure: "`math.ts` debe exportar `double` y el programa debe imprimir `42`."
+    import:
+      title: Importar lo que usas
+      text: |
+        Ahora al revés: `format.ts` ya exporta una función y una constante, pero `main.ts` no las importa. Varios nombres se importan juntos, entre llaves.
+      instructions: |
+        Importa en `main.ts` las dos cosas que usa.
+      hints:
+        - "El import va al principio de `main.ts`."
+        - "La ruta es `'./format'`, sin `.ts`."
+        - "`import { formatName, PREFIX } from './format';`"
+      explanation: |
+        Las llaves nombran exactamente lo que traes de ese módulo. En Angular importarás así componentes, servicios y funciones como `signal`.
+      failure: Importa `formatName` y `PREFIX` desde `./format`.
+    quiz:
+      title: Qué hace un decorador
+      text: |
+        Piensa en `@Component` de la lección de tu primer componente.
+      question: "¿Qué hace `@Component({ selector: 'app-root', ... })` sobre la clase que decora?"
+      options:
+        - Le entrega a Angular la configuración del componente, ligada a esa clase.
+        - Crea un objeto de la clase de inmediato.
+        - Convierte la clase en una función.
+        - Solo es un comentario especial para el editor.
+      explanation: |
+        `Component(...)` es una función que recibe la configuración y devuelve el decorador que la registra en la clase. La instancia la crea Angular después, cuando dibuja el componente.
+    your-turn:
+      title: "Tu turno: un decorador con datos"
+      text: |
+        `tag(label)` es una **fábrica de decoradores**: recibe datos y devuelve el decorador, igual que `Component(...)`.
+      instructions: |
+        Aplica `@tag('Component')` a las clases `Header` y `Footer`.
+      hints:
+        - El decorador va en la línea de arriba de cada clase.
+        - Se llama con los paréntesis y el texto.
+        - "Escribe `@tag('Component')` antes de cada `class`."
+      explanation: |
+        Cada decorador se ejecuta al definirse la clase, en orden: primero `Header`, luego `Footer`. Así se registra información sin tocar el interior de la clase.
+      failure: Cada clase debe llevar su decorador y el programa debe imprimir las dos líneas.
+en:
+  slug: modules-and-decorators
+  title: Modules and decorators
+  summary: Split code into files with export and import, and what a decorator like Angular's is.
+  steps:
+    intro:
+      title: Files that import each other
+      text: |
+        Each TypeScript file is a **module**: what it declares is private until it marks it with `export`. Another file brings it in with `import`, giving the path without the extension.
+
+        ```ts
+        // user.ts
+        export interface User {
+          name: string;
+        }
+
+        // main.ts
+        import { User } from './user';
+        ```
+
+        A **decorator** is a function applied to a class (or its members) by writing `@` in front. It receives the class and can register it or add something to it:
+
+        ```ts
+        function logged(target: Function) {
+          console.log(`Class ${target.name} created`);
+        }
+
+        @logged
+        class Service {}
+
+        console.log('Ready');
+        ```
+
+        ```text
+        Class Service created
+        Ready
+        ```
+
+        It runs when the class is defined, before any object is created. Angular uses decorators like `@Component` to know what each class is.
+    export:
+      title: Exporting a function
+      text: |
+        `main.ts` (read only) imports `double` from `./math`, but `math.ts` doesn't export it. The tabs above switch between files.
+      instructions: |
+        In `math.ts`, export the `double` function.
+      hints:
+        - The file to change is `math.ts`.
+        - The keyword goes before `function`.
+        - "Write `export function double(...)`."
+      explanation: |
+        Without `export`, the function only exists inside `math.ts`. Once exported, any other file can import it by name.
+      failure: "`math.ts` must export `double` and the program must print `42`."
+    import:
+      title: Importing what you use
+      text: |
+        Now the other way around: `format.ts` already exports a function and a constant, but `main.ts` doesn't import them. Several names are imported together, between braces.
+      instructions: |
+        Import in `main.ts` the two things it uses.
+      hints:
+        - "The import goes at the top of `main.ts`."
+        - "The path is `'./format'`, without `.ts`."
+        - "`import { formatName, PREFIX } from './format';`"
+      explanation: |
+        The braces name exactly what you bring from that module. In Angular you'll import components, services, and functions like `signal` this way.
+      failure: Import `formatName` and `PREFIX` from `./format`.
+    quiz:
+      title: What a decorator does
+      text: |
+        Think about `@Component` from your first component's lesson.
+      question: "What does `@Component({ selector: 'app-root', ... })` do to the class it decorates?"
+      options:
+        - It hands Angular the component's configuration, tied to that class.
+        - It creates an object of the class right away.
+        - It turns the class into a function.
+        - It's just a special comment for the editor.
+      explanation: |
+        `Component(...)` is a function that receives the configuration and returns the decorator that registers it on the class. Angular creates the instance later, when it draws the component.
+    your-turn:
+      title: "Your turn: a decorator with data"
+      text: |
+        `tag(label)` is a **decorator factory**: it receives data and returns the decorator, just like `Component(...)`.
+      instructions: |
+        Apply `@tag('Component')` to the `Header` and `Footer` classes.
+      hints:
+        - The decorator goes on the line above each class.
+        - It's called with parentheses and the text.
+        - "Write `@tag('Component')` before each `class`."
+      explanation: |
+        Each decorator runs when its class is defined, in order: first `Header`, then `Footer`. That's how information is registered without touching the inside of the class.
+      failure: Each class must have its decorator and the program must print both lines.

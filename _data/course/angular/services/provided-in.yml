@@ -1,0 +1,373 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: shared
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Badge } from './badge';
+            import { CartStore } from './cart.store';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Badge],
+              template: `
+                <button (click)="cart.add()">Add to cart</button>
+                <app-badge />
+              `,
+            })
+            export class App {
+              cart = new CartStore();
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { Badge } from './badge';
+            import { CartStore } from './cart.store';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Badge],
+              template: `
+                <button (click)="cart.add()">Add to cart</button>
+                <app-badge />
+              `,
+            })
+            export class App {
+              cart = inject(CartStore);
+            }
+        - name: badge.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { CartStore } from './cart.store';
+
+            @Component({
+              selector: 'app-badge',
+              template: `<span class="badge">{{ cart.count() }}</span>`,
+            })
+            export class Badge {
+              cart = new CartStore();
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { CartStore } from './cart.store';
+
+            @Component({
+              selector: 'app-badge',
+              template: `<span class="badge">{{ cart.count() }}</span>`,
+            })
+            export class Badge {
+              cart = inject(CartStore);
+            }
+        - name: cart.store.ts
+          readonly: true
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class CartStore {
+              count = signal(0);
+
+              add() {
+                this.count.update((n) => n + 1);
+              }
+            }
+      checks:
+        - render: { selector: ".badge", text: "0" }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: ".badge", text: "2" }
+      rules:
+        - { kind: uses-call, name: inject, min: 2 }
+    - id: missing
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Clock } from './clock';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>It is {{ clock.hour }} o'clock</p>`,
+            })
+            export class App {
+              clock = inject(Clock);
+            }
+        - name: clock.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable()
+            export class Clock {
+              hour = 10;
+            }
+          solution: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Clock {
+              hour = 10;
+            }
+      checks:
+        - render: { selector: "p", text: "It is 10 o'clock" }
+        - console: { errors: none }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { VisitButton } from './visit-button';
+            import { Visits } from './visits';
+
+            @Component({
+              selector: 'app-root',
+              imports: [VisitButton],
+              template: `
+                <app-visit-button label="Home" />
+                <app-visit-button label="Shop" />
+                <p class="total">Visits: {{ visits.total() }}</p>
+              `,
+            })
+            export class App {
+              visits = inject(Visits);
+            }
+        - name: visit-button.ts
+          readonly: true
+          starter: |
+            import { Component, inject, input } from '@angular/core';
+            import { Visits } from './visits';
+
+            @Component({
+              selector: 'app-visit-button',
+              template: `<button (click)="visits.record()">{{ label() }}</button>`,
+            })
+            export class VisitButton {
+              label = input.required<string>();
+              visits = inject(Visits);
+            }
+        - name: visits.ts
+          starter: |
+            import { signal } from '@angular/core';
+
+            export class Visits {
+              total = signal(0);
+
+              record() {}
+            }
+          solution: |
+            import { Service, signal } from '@angular/core';
+
+            @Service()
+            export class Visits {
+              total = signal(0);
+
+              record() {
+                this.total.update((n) => n + 1);
+              }
+            }
+      checks:
+        - interact: [{ click: "app-visit-button:nth-of-type(1) button" }, { click: "app-visit-button:nth-of-type(2) button" }]
+        - render: { selector: ".total", text: "Visits: 2" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-decorator, name: Service }
+es:
+  slug: provided-in
+  title: providedIn
+  summary: Una sola instancia para toda la aplicación, el error NG0201 y el decorador @Service.
+  steps:
+    intro:
+      title: Quién crea el servicio
+      text: |
+        Con `providedIn: 'root'`, Angular crea **una instancia** la primera vez que alguien la pide y la reparte a toda la aplicación. Además, si nadie la usa, el compilador la deja fuera.
+
+        Desde Angular 22 existe `@Service()`, una forma más corta de lo mismo:
+
+        ```ts
+        import { Component, inject, Service, signal } from '@angular/core';
+
+        @Service()
+        export class Counter {
+          value = signal(0);
+        }
+
+        @Component({
+          selector: 'app-badge',
+          template: '<span>{{ counter.value() }}</span>',
+        })
+        export class Badge {
+          counter = inject(Counter);
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Badge],
+          template: '<button (click)="counter.value.set(5)">Set</button> <app-badge />',
+        })
+        export class App {
+          counter = inject(Counter);
+        }
+        ```
+
+        ```text
+        Set 0
+        ```
+
+        El botón y la etiqueta ven el mismo contador: al pulsar, la etiqueta muestra 5.
+    shared:
+      title: Dos carritos
+      text: |
+        El botón suma, pero la etiqueta sigue en cero: cada componente creó su propio carrito con `new`.
+      instructions: |
+        Haz que `App` y `Badge` compartan la misma instancia de `CartStore`, pidiéndola con `inject()`.
+      hints:
+        - Cambia `new CartStore()` en los dos componentes.
+        - "`cart = inject(CartStore);`"
+        - "`inject` se importa de `@angular/core`."
+      explanation: |
+        `inject` entrega la instancia de la raíz; con `new`, cada llamada crea un objeto distinto que Angular no conoce.
+      failure: La etiqueta debe mostrar lo que suma el botón, con `inject()` en los dos.
+    missing:
+      title: Nadie lo provee
+      text: |
+        Ejecuta y mira la consola: `NG0201`, no hay proveedor de `Clock`. `@Injectable()` marca la clase, pero no dice quién debe crearla.
+      instructions: |
+        Haz que `Clock` esté disponible en toda la aplicación.
+      hints:
+        - El cambio es en el decorador de `clock.ts`.
+        - Falta la opción `providedIn`.
+        - "`@Injectable({ providedIn: 'root' })`"
+      explanation: |
+        Para que `inject` encuentre una clase, algo debe proveerla: `providedIn: 'root'` (o `@Service()`), o una lista de `providers`.
+      failure: La hora debe verse sin errores en la consola.
+    quiz:
+      title: El atajo
+      text: |
+        Dos formas de lo mismo.
+      question: "¿Qué hace `@Service()` sobre una clase?"
+      options:
+        - "Lo mismo que `@Injectable({ providedIn: 'root' })`."
+        - Crea una instancia nueva cada vez que se pide.
+        - Convierte la clase en un componente sin plantilla.
+        - Solo documenta la clase; no cambia nada.
+      explanation: |
+        `@Service()` registra la clase como servicio disponible en la raíz. `@Injectable` sigue siendo válido y admite más opciones.
+    your-turn:
+      title: "Tu turno: contar visitas"
+      text: |
+        Dos botones y un total que salen del mismo servicio.
+      instructions: |
+        Marca `Visits` con `@Service()` y completa `record()` para sumar una visita.
+      hints:
+        - "`import { Service, signal } from '@angular/core';`"
+        - El decorador va antes de la clase.
+        - "`this.total.update((n) => n + 1);`"
+      explanation: |
+        Los dos botones y la raíz comparten el servicio, así que el total cuenta las visitas de ambos.
+      failure: El total debe sumar las visitas de los dos botones, con `@Service()`.
+en:
+  slug: provided-in
+  title: providedIn
+  summary: A single instance for the whole application, the NG0201 error, and the @Service decorator.
+  steps:
+    intro:
+      title: Who creates the service
+      text: |
+        With `providedIn: 'root'`, Angular creates **one instance** the first time someone asks and hands it to the whole application. Also, if nobody uses it, the compiler leaves it out.
+
+        Since Angular 22 there's `@Service()`, a shorter way to say the same:
+
+        ```ts
+        import { Component, inject, Service, signal } from '@angular/core';
+
+        @Service()
+        export class Counter {
+          value = signal(0);
+        }
+
+        @Component({
+          selector: 'app-badge',
+          template: '<span>{{ counter.value() }}</span>',
+        })
+        export class Badge {
+          counter = inject(Counter);
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Badge],
+          template: '<button (click)="counter.value.set(5)">Set</button> <app-badge />',
+        })
+        export class App {
+          counter = inject(Counter);
+        }
+        ```
+
+        ```text
+        Set 0
+        ```
+
+        The button and the badge see the same counter: after pressing, the badge shows 5.
+    shared:
+      title: Two carts
+      text: |
+        The button adds, but the badge stays at zero: each component created its own cart with `new`.
+      instructions: |
+        Make `App` and `Badge` share the same `CartStore` instance by asking for it with `inject()`.
+      hints:
+        - Change `new CartStore()` in both components.
+        - "`cart = inject(CartStore);`"
+        - "`inject` is imported from `@angular/core`."
+      explanation: |
+        `inject` hands out the root instance; with `new`, each call creates a different object Angular doesn't know about.
+      failure: The badge must show what the button adds, with `inject()` in both.
+    missing:
+      title: Nobody provides it
+      text: |
+        Run it and look at the console: `NG0201`, there's no provider for `Clock`. `@Injectable()` marks the class, but doesn't say who should create it.
+      instructions: |
+        Make `Clock` available throughout the application.
+      hints:
+        - The change is in the decorator in `clock.ts`.
+        - The `providedIn` option is missing.
+        - "`@Injectable({ providedIn: 'root' })`"
+      explanation: |
+        For `inject` to find a class, something must provide it: `providedIn: 'root'` (or `@Service()`), or a `providers` list.
+      failure: The hour must show without errors in the console.
+    quiz:
+      title: The shortcut
+      text: |
+        Two ways to say the same.
+      question: "What does `@Service()` do to a class?"
+      options:
+        - "The same as `@Injectable({ providedIn: 'root' })`."
+        - It creates a new instance every time it's requested.
+        - It turns the class into a component without a template.
+        - It only documents the class; it changes nothing.
+      explanation: |
+        `@Service()` registers the class as a service available at the root. `@Injectable` is still valid and accepts more options.
+    your-turn:
+      title: "Your turn: counting visits"
+      text: |
+        Two buttons and a total coming from the same service.
+      instructions: |
+        Mark `Visits` with `@Service()` and complete `record()` to add a visit.
+      hints:
+        - "`import { Service, signal } from '@angular/core';`"
+        - The decorator goes before the class.
+        - "`this.total.update((n) => n + 1);`"
+      explanation: |
+        Both buttons and the root share the service, so the total counts both buttons' visits.
+      failure: The total must add up visits from both buttons, with `@Service()`.

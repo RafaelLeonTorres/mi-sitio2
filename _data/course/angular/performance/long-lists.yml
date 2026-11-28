@@ -1,0 +1,314 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: track
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="reverse()">Reverse</button>
+                <ul>
+                  @for (task of tasks(); track $index) {
+                    <li>{{ task.title }} <input aria-label="Note" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Design' },
+                { id: 2, title: 'Build' },
+                { id: 3, title: 'Test' },
+              ]);
+
+              reverse() {
+                this.tasks.update((tasks) => [...tasks].reverse());
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="reverse()">Reverse</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }} <input aria-label="Note" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal([
+                { id: 1, title: 'Design' },
+                { id: 2, title: 'Build' },
+                { id: 3, title: 'Test' },
+              ]);
+
+              reverse() {
+                this.tasks.update((tasks) => [...tasks].reverse());
+              }
+            }
+      checks:
+        - interact: [{ type: "li:first-of-type input", text: "mine" }, { click: "button" }]
+        - render: { selector: "li:last-of-type", contains: "Design" }
+        - render: { selector: "li:last-of-type input", value: "mine" }
+      rules:
+        - { kind: template-uses, name: "track task.id" }
+    - id: pages
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            const PAGE_SIZE = 20;
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="page.update((p) => p + 1)">Next page</button>
+                <ul>
+                  @for (item of items; track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = Array.from({ length: 500 }, (_, i) => `Item ${i + 1}`);
+              page = signal(0);
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            const PAGE_SIZE = 20;
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="page.update((p) => p + 1)">Next page</button>
+                <ul>
+                  @for (item of visible(); track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = Array.from({ length: 500 }, (_, i) => `Item ${i + 1}`);
+              page = signal(0);
+              visible = computed(() => {
+                const start = this.page() * PAGE_SIZE;
+                return this.items.slice(start, start + PAGE_SIZE);
+              });
+            }
+      checks:
+        - render: { selector: "li", count: 20 }
+        - render: { selector: "li", text: "Item 1" }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", text: "Item 21" }
+      rules:
+        - { kind: uses-call, name: computed }
+        - { kind: uses-call, name: slice }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of items; track item.id) {
+                    <li>{{ item.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = Array.from({ length: 35 }, (_, i) => ({ id: i + 1, name: `Book ${i + 1}` }));
+              limit = signal(10);
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of visible(); track item.id) {
+                    <li>{{ item.name }}</li>
+                  }
+                </ul>
+                @if (limit() < items.length) {
+                  <button (click)="limit.update((n) => n + 10)">Show more</button>
+                }
+              `,
+            })
+            export class App {
+              items = Array.from({ length: 35 }, (_, i) => ({ id: i + 1, name: `Book ${i + 1}` }));
+              limit = signal(10);
+              visible = computed(() => this.items.slice(0, this.limit()));
+            }
+      checks:
+        - render: { selector: "li", count: 10 }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", count: 20 }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "li", count: 35 }
+        - render: { selector: "button", count: 0 }
+      rules:
+        - { kind: uses-call, name: computed }
+es:
+  slug: track-y-listas-largas
+  title: track y listas largas
+  summary: Identificar cada elemento y dibujar solo los que hacen falta.
+  steps:
+    intro:
+      title: Listas que crecen
+      text: |
+        En `@for`, **`track`** dice cómo reconocer cada elemento. Con una clave estable (como un `id`), Angular mueve y reutiliza el HTML de cada uno cuando la lista cambia. Con `$index`, reutiliza por posición: sirve solo si la lista no cambia de orden.
+
+        ```ts
+        @for (task of tasks(); track task.id) {
+          <app-task [task]="task" />
+        }
+        ```
+
+        Cientos de elementos en pantalla cuestan memoria y tiempo. Opciones: **paginar**, mostrar **más** a pedido o, para listas enormes, *virtual scroll* (del CDK de Angular), que dibuja solo lo que se ve.
+    track:
+      title: La nota que se queda
+      text: |
+        Escribe una nota en `Design` y pulsa `Reverse`: la nota se queda arriba, junto a otra tarea.
+      instructions: |
+        Identifica cada tarea por su `id`.
+      hints:
+        - El problema está en `track`.
+        - "`$index` identifica por posición."
+        - "`@for (task of tasks(); track task.id)`"
+      explanation: |
+        Con `track task.id`, el elemento de cada tarea se mueve con ella, incluido lo que escribiste.
+      failure: La nota debe seguir con `Design` al invertir la lista, usando `track task.id`.
+    pages:
+      title: De veinte en veinte
+      text: |
+        Se dibujan 500 elementos de una vez.
+      instructions: |
+        Calcula `visible`, la página actual de `PAGE_SIZE` elementos, y muéstrala en vez de toda la lista.
+      hints:
+        - La página empieza en `this.page() * PAGE_SIZE`.
+        - "Usa `this.items.slice(inicio, inicio + PAGE_SIZE)`."
+        - "`@for (item of visible(); track item)`"
+      explanation: |
+        El `computed` cambia solo cuando cambia la página, y la pantalla tiene 20 elementos, no 500.
+      failure: Deben verse 20 elementos y avanzar de página, con `computed` y `slice`.
+    quiz:
+      title: Para qué track
+      text: |
+        Una pregunta frecuente en entrevistas.
+      question: ¿Para qué sirve `track` en `@for`?
+      options:
+        - Para ordenar la lista.
+        - Para reconocer cada elemento y reutilizar su HTML cuando la lista cambia.
+        - Para registrar los cambios en la consola.
+        - Para limitar cuántos elementos se muestran.
+      explanation: |
+        Una buena clave evita destruir y volver a crear elementos que no cambiaron.
+    your-turn:
+      title: "Tu turno: ver más"
+      text: |
+        Una lista de 35 libros que se muestra completa.
+      instructions: |
+        Muestra solo `limit()` libros y un botón `Show more` que agregue 10, hasta que no quede nada por mostrar.
+      hints:
+        - "`visible = computed(() => this.items.slice(0, this.limit()));`"
+        - "El botón: `limit.update((n) => n + 10)`."
+        - "Envuélvelo en `@if (limit() < items.length)`."
+      explanation: |
+        La pantalla empieza ligera y crece solo cuando el visitante lo pide.
+      failure: Deben verse 10 libros, más con el botón, y el botón desaparecer al final.
+en:
+  slug: track-and-long-lists
+  title: track and long lists
+  summary: Identify each item and draw only the ones needed.
+  steps:
+    intro:
+      title: Growing lists
+      text: |
+        In `@for`, **`track`** says how to recognize each item. With a stable key (like an `id`), Angular moves and reuses each one's HTML when the list changes. With `$index`, it reuses by position: only good if the list doesn't reorder.
+
+        ```ts
+        @for (task of tasks(); track task.id) {
+          <app-task [task]="task" />
+        }
+        ```
+
+        Hundreds of items on screen cost memory and time. Options: **paginate**, show **more** on demand, or, for huge lists, *virtual scroll* (from Angular's CDK), which draws only what's visible.
+    track:
+      title: The note that stays behind
+      text: |
+        Type a note on `Design` and press `Reverse`: the note stays on top, next to another task.
+      instructions: |
+        Identify each task by its `id`.
+      hints:
+        - The problem is in `track`.
+        - "`$index` identifies by position."
+        - "`@for (task of tasks(); track task.id)`"
+      explanation: |
+        With `track task.id`, each task's element moves with it, including what you typed.
+      failure: The note must stay with `Design` when reversing, using `track task.id`.
+    pages:
+      title: Twenty at a time
+      text: |
+        500 items are drawn at once.
+      instructions: |
+        Compute `visible`, the current page of `PAGE_SIZE` items, and show it instead of the whole list.
+      hints:
+        - The page starts at `this.page() * PAGE_SIZE`.
+        - "Use `this.items.slice(start, start + PAGE_SIZE)`."
+        - "`@for (item of visible(); track item)`"
+      explanation: |
+        The `computed` changes only when the page changes, and the screen has 20 items, not 500.
+      failure: 20 items must show and pages advance, with `computed` and `slice`.
+    quiz:
+      title: Why track
+      text: |
+        A common interview question.
+      question: What is `track` in `@for` for?
+      options:
+        - To sort the list.
+        - To recognize each item and reuse its HTML when the list changes.
+        - To log the changes to the console.
+        - To limit how many items show.
+      explanation: |
+        A good key avoids destroying and recreating items that didn't change.
+    your-turn:
+      title: "Your turn: show more"
+      text: |
+        A list of 35 books shown in full.
+      instructions: |
+        Show only `limit()` books and a `Show more` button that adds 10, until there's nothing left to show.
+      hints:
+        - "`visible = computed(() => this.items.slice(0, this.limit()));`"
+        - "The button: `limit.update((n) => n + 10)`."
+        - "Wrap it in `@if (limit() < items.length)`."
+      explanation: |
+        The screen starts light and grows only when the visitor asks.
+      failure: 10 books must show, more with the button, and the button disappear at the end.

@@ -1,0 +1,328 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: auth
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/profile, body: { name: Ana } }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ name() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              name = signal('');
+
+              constructor() {
+                this.http
+                  .get<{ name: string }>('/api/profile')
+                  .subscribe((profile) => this.name.set(profile.name));
+              }
+            }
+        - name: auth.interceptor.ts
+          starter: |
+            import { HttpInterceptorFn } from '@angular/common/http';
+
+            export const authInterceptor: HttpInterceptorFn = (request, next) => {
+              return next(request);
+            };
+          solution: |
+            import { HttpInterceptorFn } from '@angular/common/http';
+
+            export const authInterceptor: HttpInterceptorFn = (request, next) => {
+              const signed = request.clone({
+                setHeaders: { Authorization: 'Bearer abc123' },
+              });
+              return next(signed);
+            };
+        - name: app.config.ts
+          starter: |
+            import { provideHttpClient, withInterceptors } from '@angular/common/http';
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideHttpClient()],
+            };
+          solution: |
+            import { provideHttpClient, withInterceptors } from '@angular/common/http';
+            import { ApplicationConfig } from '@angular/core';
+            import { authInterceptor } from './auth.interceptor';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideHttpClient(withInterceptors([authInterceptor]))],
+            };
+      checks:
+        - render: { selector: "p", text: "Ana" }
+        - requests: { url: /api/profile, headers: { Authorization: Bearer abc123 } }
+      rules:
+        - { kind: uses-call, name: clone }
+        - { kind: uses-call, name: withInterceptors }
+    - id: log
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          products:
+            - { id: 1, name: Mug }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { ApplicationConfig } from '@angular/core';
+            import { provideHttpClient, withInterceptors } from '@angular/common/http';
+            import { logInterceptor } from './log.interceptor';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>Catalog</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+
+              constructor() {
+                this.http.get('/api/products').subscribe();
+                this.http.get('/api/products/1').subscribe();
+              }
+            }
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideHttpClient(withInterceptors([logInterceptor]))],
+            };
+        - name: log.interceptor.ts
+          starter: |
+            import { HttpInterceptorFn } from '@angular/common/http';
+
+            export const logInterceptor: HttpInterceptorFn = (request, next) => next(request);
+          solution: |
+            import { HttpInterceptorFn } from '@angular/common/http';
+
+            export const logInterceptor: HttpInterceptorFn = (request, next) => {
+              console.log(`${request.method} ${request.url}`);
+              return next(request);
+            };
+      checks:
+        - console: { logs: ["GET /api/products", "GET /api/products/1"] }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/report, status: 500, body: { message: Boom } }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+            import { ApplicationConfig, Component, inject, signal } from '@angular/core';
+            import { errorInterceptor } from './error.interceptor';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ message() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              message = signal('Loading');
+
+              constructor() {
+                this.http.get('/api/report').subscribe({
+                  error: () => this.message.set('Something went wrong'),
+                });
+              }
+            }
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideHttpClient(withInterceptors([errorInterceptor]))],
+            };
+        - name: error.interceptor.ts
+          starter: |
+            import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+            import { catchError, throwError } from 'rxjs';
+
+            export const errorInterceptor: HttpInterceptorFn = (request, next) => next(request);
+          solution: |
+            import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+            import { catchError, throwError } from 'rxjs';
+
+            export const errorInterceptor: HttpInterceptorFn = (request, next) =>
+              next(request).pipe(
+                catchError((error: HttpErrorResponse) => {
+                  console.log(`HTTP ${error.status} on ${request.url}`);
+                  return throwError(() => error);
+                }),
+              );
+      checks:
+        - render: { selector: "p", text: "Something went wrong" }
+        - console: { logs: ["HTTP 500 on /api/report"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: catchError }
+        - { kind: uses-call, name: throwError }
+es:
+  slug: interceptores
+  title: Interceptores
+  summary: Modificar o vigilar todas las peticiones en un solo lugar, como la autenticación y los errores.
+  steps:
+    intro:
+      title: En el camino de cada petición
+      text: |
+        Un **interceptor** es una función por la que pasa cada petición antes de salir, y cada respuesta al volver. Recibe la petición y `next`, que la envía.
+
+        ```ts
+        export const timingInterceptor: HttpInterceptorFn = (request, next) => {
+          const start = Date.now();
+          return next(request).pipe(
+            finalize(() => console.log(request.url, Date.now() - start, 'ms')),
+          );
+        };
+
+        export const appConfig: ApplicationConfig = {
+          providers: [provideHttpClient(withInterceptors([timingInterceptor]))],
+        };
+        ```
+
+        Las peticiones no se pueden modificar: se crea una copia con `request.clone({...})`.
+    auth:
+      title: La credencial en todas
+      text: |
+        La petición del perfil debe llevar la credencial, sin que cada componente la escriba. Hay tres archivos: la raíz ya pide el perfil.
+      instructions: |
+        En el interceptor, envía una copia con la cabecera `Authorization: Bearer abc123`. Regístralo en `appConfig` con `withInterceptors`.
+      hints:
+        - "`request.clone({ setHeaders: { Authorization: 'Bearer abc123' } })`"
+        - Pasa la copia a `next`.
+        - "`provideHttpClient(withInterceptors([authInterceptor]))`"
+      explanation: |
+        Cualquier petición de la aplicación pasa ahora por el interceptor y lleva la cabecera.
+      failure: La petición debe llevar la cabecera agregada por el interceptor registrado.
+    log:
+      title: Un registro de peticiones
+      text: |
+        El interceptor ya está registrado en `appConfig`, pero no hace nada.
+      instructions: |
+        Escribe en la consola el método y la dirección de cada petición, como `GET /api/products`.
+      hints:
+        - "La petición tiene `method` y `url`."
+        - "``console.log(`${request.method} ${request.url}`);``"
+        - Escribe antes de llamar a `next`.
+      explanation: |
+        Las dos peticiones pasan por el mismo interceptor, en el orden en que se envían.
+      failure: La consola debe mostrar las dos peticiones.
+    quiz:
+      title: El orden
+      text: |
+        Puedes registrar varios interceptores.
+      question: Con `withInterceptors([auth, log])`, ¿en qué orden pasa una petición al salir?
+      options:
+        - "Primero `auth` y luego `log`."
+        - "Primero `log` y luego `auth`."
+        - Al mismo tiempo.
+        - En un orden distinto cada vez.
+      explanation: |
+        Pasan en el orden de la lista al salir, y las respuestas vuelven en el orden inverso. Por eso un registro al final ve las cabeceras que agregaron los anteriores.
+    your-turn:
+      title: "Tu turno: errores en un lugar"
+      text: |
+        Un interceptor puede anotar cada error y dejar que la pantalla decida qué mostrar.
+      instructions: |
+        Con `catchError`, escribe `HTTP 500 on /api/report` (con el estado y la dirección de la petición) y vuelve a lanzar el error con `throwError`.
+      hints:
+        - "`next(request).pipe(catchError(...))`"
+        - "``console.log(`HTTP ${error.status} on ${request.url}`);``"
+        - "`return throwError(() => error);`"
+      explanation: |
+        El interceptor registra y el componente muestra su mensaje. Si el interceptor no volviera a lanzar el error, el componente creería que todo salió bien.
+      failure: La consola debe registrar el error y la pantalla mostrar el mensaje.
+en:
+  slug: interceptors
+  title: Interceptors
+  summary: Change or watch every request in one place, like authentication and errors.
+  steps:
+    intro:
+      title: In every request's path
+      text: |
+        An **interceptor** is a function every request goes through before leaving, and every response when it comes back. It receives the request and `next`, which sends it.
+
+        ```ts
+        export const timingInterceptor: HttpInterceptorFn = (request, next) => {
+          const start = Date.now();
+          return next(request).pipe(
+            finalize(() => console.log(request.url, Date.now() - start, 'ms')),
+          );
+        };
+
+        export const appConfig: ApplicationConfig = {
+          providers: [provideHttpClient(withInterceptors([timingInterceptor]))],
+        };
+        ```
+
+        Requests can't be modified: you create a copy with `request.clone({...})`.
+    auth:
+      title: The credential in all of them
+      text: |
+        The profile request must carry the credential, without every component writing it. There are three files: the root already requests the profile.
+      instructions: |
+        In the interceptor, send a copy with the `Authorization: Bearer abc123` header. Register it in `appConfig` with `withInterceptors`.
+      hints:
+        - "`request.clone({ setHeaders: { Authorization: 'Bearer abc123' } })`"
+        - Pass the copy to `next`.
+        - "`provideHttpClient(withInterceptors([authInterceptor]))`"
+      explanation: |
+        Every request in the application now goes through the interceptor and carries the header.
+      failure: The request must carry the header added by the registered interceptor.
+    log:
+      title: A request log
+      text: |
+        The interceptor is already registered in `appConfig`, but it does nothing.
+      instructions: |
+        Write to the console each request's method and address, like `GET /api/products`.
+      hints:
+        - "The request has `method` and `url`."
+        - "``console.log(`${request.method} ${request.url}`);``"
+        - Write before calling `next`.
+      explanation: |
+        Both requests go through the same interceptor, in the order they're sent.
+      failure: The console must show both requests.
+    quiz:
+      title: The order
+      text: |
+        You can register several interceptors.
+      question: With `withInterceptors([auth, log])`, in which order does a request go out?
+      options:
+        - "`auth` first and then `log`."
+        - "`log` first and then `auth`."
+        - At the same time.
+        - In a different order every time.
+      explanation: |
+        They run in the list's order on the way out, and responses come back in reverse order. That's why a logger at the end sees the headers the earlier ones added.
+    your-turn:
+      title: "Your turn: errors in one place"
+      text: |
+        An interceptor can record every error and let the screen decide what to show.
+      instructions: |
+        With `catchError`, write `HTTP 500 on /api/report` (with the status and the request's address) and rethrow the error with `throwError`.
+      hints:
+        - "`next(request).pipe(catchError(...))`"
+        - "``console.log(`HTTP ${error.status} on ${request.url}`);``"
+        - "`return throwError(() => error);`"
+      explanation: |
+        The interceptor records and the component shows its message. If the interceptor didn't rethrow, the component would think everything went well.
+      failure: The console must record the error and the screen show the message.

@@ -1,0 +1,361 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: add
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                @for (phone of phones.controls; track phone) {
+                  <input [formControl]="phone" />
+                }
+                <button type="button">Add phone</button>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              phones = this.fb.nonNullable.array(['555-0100']);
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                @for (phone of phones.controls; track phone) {
+                  <input [formControl]="phone" />
+                }
+                <button type="button" (click)="add()">Add phone</button>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              phones = this.fb.nonNullable.array(['555-0100']);
+
+              add() {
+                this.phones.push(this.fb.nonNullable.control(''));
+              }
+            }
+      checks:
+        - render: { selector: "input", count: 1 }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "input", count: 3 }
+      rules:
+        - { kind: uses-call, name: push }
+    - id: remove
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                @for (item of items.controls; track item; let i = $index) {
+                  <div class="row">
+                    <input [formControl]="item" />
+                    <button type="button">Remove</button>
+                  </div>
+                }
+                <p class="total">Items: {{ items.length }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              items = this.fb.nonNullable.array(['Bread', 'Milk', 'Eggs']);
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                @for (item of items.controls; track item; let i = $index) {
+                  <div class="row">
+                    <input [formControl]="item" />
+                    <button type="button" (click)="items.removeAt(i)">Remove</button>
+                  </div>
+                }
+                <p class="total">Items: {{ items.length }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              items = this.fb.nonNullable.array(['Bread', 'Milk', 'Eggs']);
+            }
+      checks:
+        - interact: [{ click: ".row:nth-of-type(2) button" }]
+        - render: { selector: ".row", count: 2 }
+        - render: { selector: ".total", text: "Items: 2" }
+        - render: { selector: ".row:nth-of-type(2) input", value: "Eggs" }
+      rules:
+        - { kind: template-uses, name: "removeAt" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="name" formControlName="name" />
+                  <button type="button" class="add">Add email</button>
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: '',
+              });
+              saved = signal('');
+
+              save() {}
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input id="name" formControlName="name" />
+                  <div formArrayName="emails">
+                    @for (email of form.controls.emails.controls; track email; let i = $index) {
+                      <input class="email" [formControlName]="i" />
+                    }
+                  </div>
+                  <button type="button" class="add" (click)="addEmail()">Add email</button>
+                  <button>Save</button>
+                </form>
+                <p class="saved">{{ saved() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: '',
+                emails: this.fb.nonNullable.array<string>([]),
+              });
+              saved = signal('');
+
+              addEmail() {
+                this.form.controls.emails.push(this.fb.nonNullable.control(''));
+              }
+
+              save() {
+                const { name, emails } = this.form.getRawValue();
+                this.saved.set(`${name}: ${emails.join(', ')}`);
+              }
+            }
+      checks:
+        - interact: [{ type: "#name", text: "Ana" }, { click: ".add" }, { click: ".add" }]
+        - render: { selector: ".email", count: 2 }
+        - interact: [{ type: ".email", text: "a@x.com" }, { type: ".email", text: "b@x.com", nth: 1 }]
+        - interact: [{ click: "button:not(.add)" }]
+        - render: { selector: ".saved", text: "Ana: a@x.com, b@x.com" }
+      rules:
+        - { kind: template-uses, name: "formArrayName" }
+es:
+  slug: form-array
+  title: FormArray
+  summary: Listas de controles que crecen y se acortan, solas o dentro de un grupo.
+  steps:
+    intro:
+      title: Un número variable de campos
+      text: |
+        `FormArray` es una lista de controles cuyo tamaño cambia: teléfonos, correos, líneas de un pedido. Se crea con `fb.nonNullable.array([...])`, y se modifica con `push` y `removeAt`.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `
+            @for (color of colors.controls; track color) {
+              <input [formControl]="color" />
+            }
+            <p>{{ colors.length }} colors</p>
+          `,
+        })
+        export class App {
+          private fb = inject(FormBuilder);
+          colors = this.fb.nonNullable.array(['red', 'blue']);
+        }
+        ```
+
+        ```text
+        2 colors
+        ```
+
+        Sus valores se leen como un arreglo: `colors.getRawValue()`.
+    add:
+      title: Agregar un campo
+      text: |
+        La lista ya muestra un teléfono. Falta el botón para agregar otro.
+      instructions: |
+        Haz que `Add phone` agregue un control vacío a la lista.
+      hints:
+        - "Escribe un método `add()` y conéctalo al botón."
+        - "El control se crea con `this.fb.nonNullable.control('')`."
+        - "`this.phones.push(...)`"
+      explanation: |
+        Cada control nuevo aparece en la plantilla porque el `@for` recorre `phones.controls`.
+      failure: Cada clic debe agregar un campo, usando `push` en el `FormArray`.
+    remove:
+      title: Quitar un campo
+      text: |
+        Cada fila tiene su botón `Remove`. `removeAt` recibe la posición.
+      instructions: |
+        Haz que cada botón quite su fila.
+      hints:
+        - "La posición es `i`, la variable `$index`."
+        - "El método es `removeAt`."
+        - "`(click)=\"items.removeAt(i)\"`"
+      explanation: |
+        Con `track item` (el control), Angular quita exactamente la fila borrada y las demás conservan su valor.
+      failure: El botón debe quitar su fila, usando `removeAt`.
+    quiz:
+      title: Qué es un FormArray
+      text: |
+        Compara con un grupo.
+      question: ¿En qué se diferencia un `FormArray` de un `FormGroup`?
+      options:
+        - El `FormArray` no se puede validar.
+        - El `FormArray` solo admite textos.
+        - El `FormArray` tiene controles por posición y cambia de tamaño; el grupo, por nombre.
+        - No hay diferencia.
+      explanation: |
+        Un grupo tiene claves fijas; un arreglo, una lista que crece o se acorta. Ambos se validan y pueden anidarse.
+    your-turn:
+      title: "Tu turno: correos de contacto"
+      text: |
+        Dentro de un grupo, el arreglo se conecta con `formArrayName`, y cada campo con su posición.
+      instructions: |
+        Agrega al grupo un arreglo `emails` (vacío), un botón que agregue correos y muéstralos. Al guardar, escribe `Ana: a@x.com, b@x.com` (el nombre y los correos separados por coma).
+      hints:
+        - "`emails: this.fb.nonNullable.array<string>([])`"
+        - "En la plantilla: `<div formArrayName=\"emails\">` y `[formControlName]=\"i\"` en cada campo (con la clase `email`)."
+        - "``this.saved.set(`${name}: ${emails.join(', ')}`);``"
+      explanation: |
+        El valor del formulario queda como `{ name, emails: string[] }`, listo para enviarlo.
+      failure: Deben poder agregarse correos y guardarse junto con el nombre.
+en:
+  slug: form-array
+  title: FormArray
+  summary: Lists of controls that grow and shrink, on their own or inside a group.
+  steps:
+    intro:
+      title: A variable number of fields
+      text: |
+        `FormArray` is a list of controls whose size changes: phones, emails, order lines. It's created with `fb.nonNullable.array([...])`, and changed with `push` and `removeAt`.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `
+            @for (color of colors.controls; track color) {
+              <input [formControl]="color" />
+            }
+            <p>{{ colors.length }} colors</p>
+          `,
+        })
+        export class App {
+          private fb = inject(FormBuilder);
+          colors = this.fb.nonNullable.array(['red', 'blue']);
+        }
+        ```
+
+        ```text
+        2 colors
+        ```
+
+        Its values read as an array: `colors.getRawValue()`.
+    add:
+      title: Adding a field
+      text: |
+        The list already shows one phone. The button to add another is missing.
+      instructions: |
+        Make `Add phone` add an empty control to the list.
+      hints:
+        - "Write an `add()` method and connect it to the button."
+        - "The control is created with `this.fb.nonNullable.control('')`."
+        - "`this.phones.push(...)`"
+      explanation: |
+        Each new control shows up in the template because the `@for` loops over `phones.controls`.
+      failure: Each click must add a field, using `push` on the `FormArray`.
+    remove:
+      title: Removing a field
+      text: |
+        Each row has its `Remove` button. `removeAt` receives the position.
+      instructions: |
+        Make each button remove its row.
+      hints:
+        - "The position is `i`, the `$index` variable."
+        - "The method is `removeAt`."
+        - "`(click)=\"items.removeAt(i)\"`"
+      explanation: |
+        With `track item` (the control), Angular removes exactly the deleted row and the others keep their values.
+      failure: The button must remove its row, using `removeAt`.
+    quiz:
+      title: What a FormArray is
+      text: |
+        Compare it with a group.
+      question: How does a `FormArray` differ from a `FormGroup`?
+      options:
+        - The `FormArray` can't be validated.
+        - The `FormArray` only accepts text.
+        - The `FormArray` has controls by position and changes size; the group, by name.
+        - There's no difference.
+      explanation: |
+        A group has fixed keys; an array, a list that grows or shrinks. Both can be validated and nested.
+    your-turn:
+      title: "Your turn: contact emails"
+      text: |
+        Inside a group, the array is connected with `formArrayName`, and each field with its position.
+      instructions: |
+        Add an (empty) `emails` array to the group, a button that adds emails, and show them. On save, write `Ana: a@x.com, b@x.com` (the name and the emails separated by a comma).
+      hints:
+        - "`emails: this.fb.nonNullable.array<string>([])`"
+        - "In the template: `<div formArrayName=\"emails\">` and `[formControlName]=\"i\"` on each field (with the `email` class)."
+        - "``this.saved.set(`${name}: ${emails.join(', ')}`);``"
+      explanation: |
+        The form's value becomes `{ name, emails: string[] }`, ready to send.
+      failure: You must be able to add emails and save them together with the name.

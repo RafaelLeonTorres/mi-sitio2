@@ -1,0 +1,304 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: ref
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="tag" />
+                <button>Add</button>
+                <p class="added">Added: {{ added() }}</p>
+              `,
+            })
+            export class App {
+              added = signal('');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="tag" #box />
+                <button (click)="added.set(box.value)">Add</button>
+                <p class="added">Added: {{ added() }}</p>
+              `,
+            })
+            export class App {
+              added = signal('');
+            }
+      checks:
+        - interact: [{ type: "#tag", text: "angular" }, { click: "button" }]
+        - render: { selector: ".added", text: "Added: angular" }
+      rules:
+        - { kind: template-uses, name: "#" }
+    - id: component
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Panel } from './panel';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <button>Details</button>
+                <app-panel />
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { Panel } from './panel';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <button (click)="panel.toggle()">Details</button>
+                <app-panel #panel />
+              `,
+            })
+            export class App {}
+        - name: panel.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-panel',
+              template: `<p class="details" [hidden]="!open()">Free shipping over $500.</p>`,
+            })
+            export class Panel {
+              open = signal(false);
+
+              toggle() {
+                this.open.update((value) => !value);
+              }
+            }
+      checks:
+        - render: { selector: ".details", visible: false }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".details", visible: true, text: "Free shipping over $500." }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="edit">Edit name</button>
+                <input id="name" value="Ana" />
+                <p class="length">0 characters</p>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="edit" (click)="field.focus()">Edit name</button>
+                <input id="name" value="Ana" #field (input)="(0)" />
+                <p class="length">{{ field.value.length }} characters</p>
+              `,
+            })
+            export class App {}
+      checks:
+        - render: { selector: ".length", text: "3 characters" }
+        - interact: [{ click: ".edit" }]
+        - render: { selector: "#name", focused: true }
+        - interact: [{ type: "#name", text: "Antonia" }]
+        - render: { selector: ".length", text: "7 characters" }
+es:
+  slug: variables-de-plantilla
+  title: Variables de plantilla
+  summary: "Nombrar un elemento o un componente con # para usarlo en otra parte de la plantilla."
+  steps:
+    intro:
+      title: Un nombre en la plantilla
+      text: |
+        `#nombre` en un elemento crea una **variable de plantilla**: apunta a ese elemento, y puedes usarla en el resto de la plantilla, sin consultar el DOM desde la clase.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <input #name value="Ana" />
+            <button (click)="greet(name.value)">Greet</button>
+            <p>{{ message() }}</p>
+          `,
+        })
+        export class App {
+          message = signal('');
+
+          greet(who: string) {
+            this.message.set('Hi, ' + who);
+          }
+        }
+        ```
+
+        ```text
+        Greet
+        ```
+
+        En un componente, la variable apunta a la instancia: puedes leer sus propiedades y llamar a sus métodos.
+    ref:
+      title: Leer un campo
+      text: |
+        Con una variable de plantilla no hace falta `$event` para leer el campo cuando se pulsa un botón.
+      instructions: |
+        Al pulsar `Add`, guarda en `added` lo que dice el campo.
+      hints:
+        - "Dale un nombre al campo con `#box`."
+        - El botón puede usar ese nombre en su evento.
+        - "`(click)=\"added.set(box.value)\"`"
+      explanation: |
+        `box` es el `input` mismo, con todas sus propiedades. El código queda en la plantilla porque es muy corto.
+      failure: Al pulsar el botón debe aparecer lo escrito, usando una variable de plantilla.
+    component:
+      title: Llamar a un hijo
+      text: |
+        `Panel` (de solo lectura) tiene el método `toggle()`. Con una variable en su etiqueta, el padre puede llamarlo.
+      instructions: |
+        Haz que el botón `Details` abra y cierre el panel.
+      hints:
+        - "Pon `#panel` en la etiqueta `<app-panel />`."
+        - "En el botón, llama a `panel.toggle()`."
+        - "`<button (click)=\"panel.toggle()\">` y `<app-panel #panel />`"
+      explanation: |
+        La variable de un componente da acceso a su parte pública. Para pasar datos de un padre a un hijo, lo habitual son las entradas, que verás más adelante.
+      failure: El botón debe mostrar el panel.
+    quiz:
+      title: Hasta dónde llega
+      text: |
+        Una variable de plantilla tiene un alcance.
+      question: Declaras `#box` en la plantilla de `App`. ¿Dónde puedes usar `box`?
+      options:
+        - En cualquier componente de la aplicación.
+        - En la plantilla de `App`, que es donde se declaró.
+        - En la clase `App`, como `this.box`.
+        - Solo en el mismo elemento.
+      explanation: |
+        La variable vive en la plantilla que la declara. Para usarla desde la clase existen las consultas (`viewChild`).
+    your-turn:
+      title: "Tu turno: foco y longitud"
+      text: |
+        Una misma variable sirve para actuar sobre el elemento y para leerlo. Un evento vacío (`(input)=\"(0)\"`) basta para que Angular vuelva a dibujar mientras se escribe.
+      instructions: |
+        El botón `Edit name` debe poner el foco en el campo, y `.length` mostrar cuántos caracteres tiene el campo, seguido de ` characters`.
+      hints:
+        - "Nombra el campo `#field`."
+        - "El foco se pone con `field.focus()`."
+        - "`{{ field.value.length }} characters`, y un `(input)=\"(0)\"` en el campo para que se redibuje."
+      explanation: |
+        La variable permite usar la API del elemento. El manejador vacío de `input` le dice a Angular que algo pasó, y la plantilla se vuelve a revisar.
+      failure: El botón debe enfocar el campo y el contador seguir lo que se escribe.
+en:
+  slug: template-variables
+  title: Template variables
+  summary: "Name an element or a component with # to use it elsewhere in the template."
+  steps:
+    intro:
+      title: A name in the template
+      text: |
+        `#name` on an element creates a **template variable**: it points to that element, and you can use it in the rest of the template, without querying the DOM from the class.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <input #name value="Ana" />
+            <button (click)="greet(name.value)">Greet</button>
+            <p>{{ message() }}</p>
+          `,
+        })
+        export class App {
+          message = signal('');
+
+          greet(who: string) {
+            this.message.set('Hi, ' + who);
+          }
+        }
+        ```
+
+        ```text
+        Greet
+        ```
+
+        On a component, the variable points to the instance: you can read its properties and call its methods.
+    ref:
+      title: Reading a field
+      text: |
+        With a template variable you don't need `$event` to read the field when a button is pressed.
+      instructions: |
+        When `Add` is pressed, store in `added` what the field says.
+      hints:
+        - "Give the field a name with `#box`."
+        - The button can use that name in its event.
+        - "`(click)=\"added.set(box.value)\"`"
+      explanation: |
+        `box` is the `input` itself, with all its properties. The code stays in the template because it's very short.
+      failure: Pressing the button must show what was typed, using a template variable.
+    component:
+      title: Calling a child
+      text: |
+        `Panel` (read only) has the `toggle()` method. With a variable on its tag, the parent can call it.
+      instructions: |
+        Make the `Details` button open and close the panel.
+      hints:
+        - "Put `#panel` on the `<app-panel />` tag."
+        - "On the button, call `panel.toggle()`."
+        - "`<button (click)=\"panel.toggle()\">` and `<app-panel #panel />`"
+      explanation: |
+        A component's variable gives access to its public part. To pass data from a parent to a child, the usual way is inputs, which you'll see later.
+      failure: The button must show the panel.
+    quiz:
+      title: How far it reaches
+      text: |
+        A template variable has a scope.
+      question: You declare `#box` in `App`'s template. Where can you use `box`?
+      options:
+        - In any component of the application.
+        - In `App`'s template, which is where it was declared.
+        - In the `App` class, as `this.box`.
+        - Only on the same element.
+      explanation: |
+        The variable lives in the template that declares it. To use it from the class there are queries (`viewChild`).
+    your-turn:
+      title: "Your turn: focus and length"
+      text: |
+        The same variable works to act on the element and to read it. An empty event (`(input)=\"(0)\"`) is enough for Angular to redraw while typing.
+      instructions: |
+        The `Edit name` button must focus the field, and `.length` must show how many characters the field has, followed by ` characters`.
+      hints:
+        - "Name the field `#field`."
+        - "Focus is set with `field.focus()`."
+        - "`{{ field.value.length }} characters`, and an `(input)=\"(0)\"` on the field so it redraws."
+      explanation: |
+        The variable lets you use the element's API. The empty `input` handler tells Angular something happened, and the template is checked again.
+      failure: The button must focus the field and the counter must follow what's typed.

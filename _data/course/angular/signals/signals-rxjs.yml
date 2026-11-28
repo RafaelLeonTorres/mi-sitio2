@@ -1,0 +1,299 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: to-signal
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { interval, take } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="ticks">Ticks: {{ ticks() }}</p>`,
+            })
+            export class App {
+              ticks = signal(0);
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { interval, take } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="ticks">Ticks: {{ ticks() }}</p>`,
+            })
+            export class App {
+              ticks = toSignal(interval(100).pipe(take(3)), { initialValue: 0 });
+            }
+      checks:
+        - { render: { selector: ".ticks", text: "Ticks: 2" }, within: 1500 }
+      rules:
+        - { kind: uses-call, name: toSignal }
+    - id: to-observable
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { debounceTime, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="query" #box (input)="query.set(box.value)" />
+                <p class="shout">{{ shout() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+              shout = signal('');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { debounceTime, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="query" #box (input)="query.set(box.value)" />
+                <p class="shout">{{ shout() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+              shout = toSignal(
+                toObservable(this.query).pipe(
+                  debounceTime(100),
+                  map((text) => text.toUpperCase()),
+                ),
+                { initialValue: '' },
+              );
+            }
+      checks:
+        - interact: [{ type: "#query", text: "angular" }]
+        - { render: { selector: ".shout", text: "ANGULAR" }, within: 1500 }
+      rules:
+        - { kind: uses-call, name: toObservable }
+        - { kind: uses-call, name: debounceTime }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { map, take, timer } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <progress max="100"></progress>
+                <p class="progress">Progress: 0%</p>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { map, take, timer } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <progress max="100" [value]="progress()"></progress>
+                <p class="progress">Progress: {{ progress() }}%</p>
+              `,
+            })
+            export class App {
+              progress = toSignal(
+                timer(0, 60).pipe(
+                  take(5),
+                  map((step) => step * 25),
+                ),
+                { initialValue: 0 },
+              );
+            }
+      checks:
+        - { render: { selector: ".progress", text: "Progress: 100%" }, within: 1500 }
+        - render: { selector: "progress", value: "100" }
+      rules:
+        - { kind: uses-call, name: toSignal }
+es:
+  slug: senales-y-rxjs
+  title: Señales y RxJS
+  summary: Convertir observables en señales y señales en observables, y cuándo usar cada cosa.
+  steps:
+    intro:
+      title: Dos mundos que se conectan
+      text: |
+        **RxJS** representa valores que llegan a lo largo del tiempo (**observables**): peticiones, temporizadores, eventos. Las señales representan el estado que se muestra. `@angular/core/rxjs-interop` los conecta:
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ name() }}</p>`,
+        })
+        export class App {
+          name = toSignal(of('Ana'));
+        }
+        ```
+
+        ```text
+        Ana
+        ```
+
+        - `toSignal(observable$)` se suscribe y guarda el último valor. Con `initialValue` no empieza en `undefined`.
+        - `toObservable(señal)` emite cada vez que la señal cambia, para usar operadores como `debounceTime`.
+
+        El módulo de RxJS entra a fondo en los operadores.
+    to-signal:
+      title: Un contador que llega solo
+      text: |
+        `interval(100)` emite `0, 1, 2...` cada 100 ms, y `take(3)` se queda con los tres primeros.
+      instructions: |
+        Haz que `ticks` sea una señal con los valores de ese observable, empezando en `0`.
+      hints:
+        - "Importa `toSignal` desde `@angular/core/rxjs-interop`."
+        - "La fuente es `interval(100).pipe(take(3))`."
+        - "`ticks = toSignal(..., { initialValue: 0 });`"
+      explanation: |
+        La señal se actualiza con cada emisión, y Angular cancela la suscripción cuando el componente se destruye.
+      failure: "Debe llegar a `Ticks: 2` con `toSignal`."
+    to-observable:
+      title: Esperar a que deje de escribir
+      text: |
+        Para esperar una pausa antes de actuar, RxJS tiene `debounceTime`. Convierte la señal en observable, transforma y vuelve a señal.
+      instructions: |
+        Haz que `shout` muestre en mayúsculas lo escrito, 100 ms después de la última tecla.
+      hints:
+        - "`toObservable(this.query)` crea el observable."
+        - "En `pipe` van `debounceTime(100)` y `map((text) => text.toUpperCase())`."
+        - "Envuelve todo en `toSignal(..., { initialValue: '' })`."
+      explanation: |
+        La señal alimenta el flujo y el flujo alimenta otra señal. El código de la plantilla sigue leyendo una señal normal.
+      failure: Debe mostrar el texto en mayúsculas usando `toObservable` y `debounceTime`.
+    quiz:
+      title: Cancelar la suscripción
+      text: |
+        Una suscripción que no se cancela sigue gastando recursos.
+      question: ¿Cuándo cancela `toSignal` su suscripción?
+      options:
+        - Cuando se destruye el componente (o el contexto donde se creó).
+        - Después del primer valor.
+        - Nunca; hay que llamar a `unsubscribe()` a mano.
+        - Cada vez que cambia la plantilla.
+      explanation: |
+        `toSignal` usa el contexto de inyección donde se crea: al destruirse, se desuscribe solo. Para suscripciones propias existe `takeUntilDestroyed`.
+    your-turn:
+      title: "Tu turno: una barra de progreso"
+      text: |
+        `timer(0, 60)` emite de inmediato y luego cada 60 ms.
+      instructions: |
+        Crea `progress`, una señal con los cinco primeros valores del temporizador multiplicados por 25 (de 0 a 100). Muéstrala en la barra y en `.progress`.
+      hints:
+        - "`timer(0, 60).pipe(take(5), map((step) => step * 25))`"
+        - "Usa `toSignal` con `initialValue: 0`."
+        - "En la barra: `[value]=\"progress()\"`."
+      explanation: |
+        Un flujo de tiempo se convirtió en estado de la pantalla en una sola declaración.
+      failure: La barra y el texto deben llegar a 100 %.
+en:
+  slug: signals-and-rxjs
+  title: Signals and RxJS
+  summary: Turn observables into signals and signals into observables, and when to use each.
+  steps:
+    intro:
+      title: Two worlds that connect
+      text: |
+        **RxJS** represents values that arrive over time (**observables**): requests, timers, events. Signals represent the state being shown. `@angular/core/rxjs-interop` connects them:
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ name() }}</p>`,
+        })
+        export class App {
+          name = toSignal(of('Ana'));
+        }
+        ```
+
+        ```text
+        Ana
+        ```
+
+        - `toSignal(observable$)` subscribes and keeps the latest value. With `initialValue` it doesn't start as `undefined`.
+        - `toObservable(signal)` emits every time the signal changes, so you can use operators like `debounceTime`.
+
+        The RxJS module goes deep into the operators.
+    to-signal:
+      title: A counter that arrives on its own
+      text: |
+        `interval(100)` emits `0, 1, 2...` every 100 ms, and `take(3)` keeps the first three.
+      instructions: |
+        Make `ticks` a signal with that observable's values, starting at `0`.
+      hints:
+        - "Import `toSignal` from `@angular/core/rxjs-interop`."
+        - "The source is `interval(100).pipe(take(3))`."
+        - "`ticks = toSignal(..., { initialValue: 0 });`"
+      explanation: |
+        The signal updates with each emission, and Angular cancels the subscription when the component is destroyed.
+      failure: "It must reach `Ticks: 2` with `toSignal`."
+    to-observable:
+      title: Waiting until typing stops
+      text: |
+        To wait for a pause before acting, RxJS has `debounceTime`. Turn the signal into an observable, transform it, and turn it back into a signal.
+      instructions: |
+        Make `shout` show what was typed in uppercase, 100 ms after the last key.
+      hints:
+        - "`toObservable(this.query)` creates the observable."
+        - "In `pipe` go `debounceTime(100)` and `map((text) => text.toUpperCase())`."
+        - "Wrap it all in `toSignal(..., { initialValue: '' })`."
+      explanation: |
+        The signal feeds the stream and the stream feeds another signal. The template code still reads an ordinary signal.
+      failure: It must show the text in uppercase using `toObservable` and `debounceTime`.
+    quiz:
+      title: Cancelling the subscription
+      text: |
+        A subscription that isn't cancelled keeps using resources.
+      question: When does `toSignal` cancel its subscription?
+      options:
+        - When the component (or the context where it was created) is destroyed.
+        - After the first value.
+        - Never; you have to call `unsubscribe()` by hand.
+        - Every time the template changes.
+      explanation: |
+        `toSignal` uses the injection context where it's created: when that's destroyed, it unsubscribes by itself. For your own subscriptions there's `takeUntilDestroyed`.
+    your-turn:
+      title: "Your turn: a progress bar"
+      text: |
+        `timer(0, 60)` emits right away and then every 60 ms.
+      instructions: |
+        Create `progress`, a signal with the timer's first five values multiplied by 25 (from 0 to 100). Show it in the bar and in `.progress`.
+      hints:
+        - "`timer(0, 60).pipe(take(5), map((step) => step * 25))`"
+        - "Use `toSignal` with `initialValue: 0`."
+        - "On the bar: `[value]=\"progress()\"`."
+      explanation: |
+        A stream of time became screen state in a single declaration.
+      failure: The bar and the text must reach 100%.

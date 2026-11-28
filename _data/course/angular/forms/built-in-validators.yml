@@ -1,0 +1,323 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: signup
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="email" type="email" formControlName="email" />
+                  <input id="password" type="password" formControlName="password" />
+                  <button>Sign up</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                email: [''],
+                password: [''],
+              });
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="email" type="email" formControlName="email" />
+                  <input id="password" type="password" formControlName="password" />
+                  <button [disabled]="form.invalid">Sign up</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                email: ['', [Validators.required, Validators.email]],
+                password: ['', [Validators.required, Validators.minLength(8)]],
+              });
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "#email", text: "ana" }, { type: "#password", text: "longpassword" }]
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "#email", text: "ana@example.com" }]
+        - render: { selector: "button", disabled: false }
+        - interact: [{ type: "#password", text: "short" }]
+        - render: { selector: "button", disabled: true }
+      rules:
+        - { kind: uses-call, name: Validators.minLength }
+    - id: range
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input type="number" [formControl]="quantity" />
+                <p class="error"></p>
+              `,
+            })
+            export class App {
+              quantity = new FormControl(1, { nonNullable: true });
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input type="number" [formControl]="quantity" />
+                @if (quantity.invalid) {
+                  <p class="error">Choose between 1 and 10</p>
+                }
+              `,
+            })
+            export class App {
+              quantity = new FormControl(1, {
+                nonNullable: true,
+                validators: [Validators.min(1), Validators.max(10)],
+              });
+            }
+      checks:
+        - render: { selector: ".error", count: 0 }
+        - interact: [{ type: "input", text: "20" }]
+        - render: { selector: ".error", text: "Choose between 1 and 10" }
+        - interact: [{ type: "input", text: "5" }]
+        - render: { selector: ".error", count: 0 }
+      rules:
+        - { kind: uses-call, name: Validators.max }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input id="user" [formControl]="username" />
+                <p class="status"></p>
+              `,
+            })
+            export class App {
+              username = new FormControl('', { nonNullable: true });
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input id="user" [formControl]="username" />
+                <p class="status">{{ username.valid ? 'Looks good' : 'Only lowercase letters, 3 or more' }}</p>
+              `,
+            })
+            export class App {
+              username = new FormControl('', {
+                nonNullable: true,
+                validators: [Validators.required, Validators.minLength(3), Validators.pattern('[a-z]+')],
+              });
+            }
+      checks:
+        - render: { selector: ".status", text: "Only lowercase letters, 3 or more" }
+        - interact: [{ type: "#user", text: "ana" }]
+        - render: { selector: ".status", text: "Looks good" }
+        - interact: [{ type: "#user", text: "Ana1" }]
+        - render: { selector: ".status", text: "Only lowercase letters, 3 or more" }
+        - interact: [{ type: "#user", text: "an" }]
+        - render: { selector: ".status", text: "Only lowercase letters, 3 or more" }
+      rules:
+        - { kind: uses-call, name: Validators.pattern }
+es:
+  slug: validadores-integrados
+  title: Validadores integrados
+  summary: Reglas listas para usar (obligatorio, correo, longitudes, rangos y patrones) y sus errores.
+  steps:
+    intro:
+      title: Reglas listas
+      text: |
+        `Validators` trae las reglas comunes: `required`, `email`, `minLength(n)`, `maxLength(n)`, `min(n)`, `max(n)` y `pattern(expresión)`. Un control inválido guarda en `errors` por qué falló.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `<p>Valid: {{ code.valid }}. Errors: {{ code.errors?.['minlength']?.requiredLength }}</p>`,
+        })
+        export class App {
+          code = new FormControl('ab', { validators: [Validators.minLength(4)] });
+        }
+        ```
+
+        ```text
+        Valid: false. Errors: 4
+        ```
+
+        Un grupo es válido solo si todos sus controles lo son.
+    signup:
+      title: Registro
+      text: |
+        Con `FormBuilder`, cada control se escribe `[valor, [validadores]]`.
+      instructions: |
+        El correo debe ser obligatorio y tener forma de correo; la contraseña, obligatoria y de 8 caracteres o más. El botón solo se habilita con el formulario válido.
+      hints:
+        - "`email: ['', [Validators.required, Validators.email]]`"
+        - "`Validators.minLength(8)` para la contraseña."
+        - "`[disabled]=\"form.invalid\"`"
+      explanation: |
+        El formulario revisa cada regla en cada cambio; el botón sigue el estado de todo el grupo.
+      failure: El botón solo debe habilitarse con un correo válido y una contraseña de 8 o más.
+    range:
+      title: Un rango
+      text: |
+        Para números existen `min` y `max`.
+      instructions: |
+        Limita la cantidad entre 1 y 10, y cuando no sea válida muestra `Choose between 1 and 10` en `.error`.
+      hints:
+        - "Las opciones del control aceptan `validators: [...]`."
+        - "`Validators.min(1)` y `Validators.max(10)`."
+        - "Muestra el párrafo dentro de `@if (quantity.invalid)`."
+      explanation: |
+        El mensaje aparece y desaparece con el estado del control.
+      failure: El mensaje debe verse solo fuera del rango de 1 a 10.
+    quiz:
+      title: Qué dice errors
+      text: |
+        Cada validador deja su propia clave.
+      question: "Un control con `Validators.minLength(8)` tiene `abc`. ¿Qué hay en `errors`?"
+      options:
+        - "`true`"
+        - "`{ required: true }`"
+        - "`\"Too short\"`"
+        - "`{ minlength: { requiredLength: 8, actualLength: 3 } }`"
+      explanation: |
+        La clave es `minlength` (en minúsculas) y trae los números para armar un mensaje útil. Si no hay errores, `errors` es `null`.
+    your-turn:
+      title: "Tu turno: nombre de usuario"
+      text: |
+        `pattern` exige que todo el valor cumpla una expresión regular.
+      instructions: |
+        El usuario debe ser obligatorio, de 3 caracteres o más y solo con letras minúsculas. Muestra `Looks good` si es válido, o `Only lowercase letters, 3 or more` si no.
+      hints:
+        - "El patrón es `Validators.pattern('[a-z]+')`."
+        - Combina tres validadores en la lista.
+        - "Usa `username.valid ? ... : ...` en la plantilla."
+      explanation: |
+        Con una cadena, `pattern` compara el valor completo. Las reglas se suman: todas deben cumplirse.
+      failure: El mensaje debe cambiar según si el usuario cumple las tres reglas.
+en:
+  slug: built-in-validators
+  title: Built-in validators
+  summary: Ready-to-use rules (required, email, lengths, ranges, and patterns) and their errors.
+  steps:
+    intro:
+      title: Ready-made rules
+      text: |
+        `Validators` brings the common rules: `required`, `email`, `minLength(n)`, `maxLength(n)`, `min(n)`, `max(n)`, and `pattern(expression)`. An invalid control stores in `errors` why it failed.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [ReactiveFormsModule],
+          template: `<p>Valid: {{ code.valid }}. Errors: {{ code.errors?.['minlength']?.requiredLength }}</p>`,
+        })
+        export class App {
+          code = new FormControl('ab', { validators: [Validators.minLength(4)] });
+        }
+        ```
+
+        ```text
+        Valid: false. Errors: 4
+        ```
+
+        A group is valid only if all its controls are.
+    signup:
+      title: Sign up
+      text: |
+        With `FormBuilder`, each control is written `[value, [validators]]`.
+      instructions: |
+        The email must be required and look like an email; the password, required and 8 characters or more. The button only enables with a valid form.
+      hints:
+        - "`email: ['', [Validators.required, Validators.email]]`"
+        - "`Validators.minLength(8)` for the password."
+        - "`[disabled]=\"form.invalid\"`"
+      explanation: |
+        The form checks every rule on every change; the button follows the whole group's state.
+      failure: The button must only enable with a valid email and a password of 8 or more.
+    range:
+      title: A range
+      text: |
+        For numbers there are `min` and `max`.
+      instructions: |
+        Limit the quantity to 1 through 10, and when it's invalid show `Choose between 1 and 10` in `.error`.
+      hints:
+        - "The control's options accept `validators: [...]`."
+        - "`Validators.min(1)` and `Validators.max(10)`."
+        - "Show the paragraph inside `@if (quantity.invalid)`."
+      explanation: |
+        The message appears and disappears with the control's state.
+      failure: The message must show only outside the 1 to 10 range.
+    quiz:
+      title: What errors says
+      text: |
+        Each validator leaves its own key.
+      question: "A control with `Validators.minLength(8)` holds `abc`. What's in `errors`?"
+      options:
+        - "`true`"
+        - "`{ required: true }`"
+        - "`\"Too short\"`"
+        - "`{ minlength: { requiredLength: 8, actualLength: 3 } }`"
+      explanation: |
+        The key is `minlength` (lowercase) and carries the numbers to build a useful message. With no errors, `errors` is `null`.
+    your-turn:
+      title: "Your turn: username"
+      text: |
+        `pattern` requires the whole value to match a regular expression.
+      instructions: |
+        The username must be required, 3 characters or more, and only lowercase letters. Show `Looks good` if valid, or `Only lowercase letters, 3 or more` if not.
+      hints:
+        - "The pattern is `Validators.pattern('[a-z]+')`."
+        - Combine three validators in the list.
+        - "Use `username.valid ? ... : ...` in the template."
+      explanation: |
+        With a string, `pattern` matches the whole value. Rules add up: all must hold.
+      failure: The message must change depending on whether the username meets the three rules.

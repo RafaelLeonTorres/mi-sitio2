@@ -1,0 +1,329 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: forbidden
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule } from '@angular/forms';
+            import { notAdmin } from './validators';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <input [formControl]="name" />
+                @if (name.hasError('reserved')) {
+                  <p class="error">That name is reserved</p>
+                }
+              `,
+            })
+            export class App {
+              name = new FormControl('', { nonNullable: true, validators: [notAdmin] });
+            }
+        - name: validators.ts
+          starter: |
+            import { ValidatorFn } from '@angular/forms';
+
+            export const notAdmin: ValidatorFn = (control) => {
+              return null;
+            };
+          solution: |
+            import { ValidatorFn } from '@angular/forms';
+
+            export const notAdmin: ValidatorFn = (control) => {
+              const value = String(control.value).toLowerCase();
+              return value === 'admin' ? { reserved: true } : null;
+            };
+      checks:
+        - render: { selector: ".error", count: 0 }
+        - interact: [{ type: "input", text: "Admin" }]
+        - render: { selector: ".error", text: "That name is reserved" }
+        - interact: [{ type: "input", text: "ana" }]
+        - render: { selector: ".error", count: 0 }
+    - id: factory
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormControl, ReactiveFormsModule } from '@angular/forms';
+            import { minWords } from './validators';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <textarea [formControl]="review"></textarea>
+                @if (review.getError('minWords'); as error) {
+                  <p class="error">Write {{ error.required }} words (you wrote {{ error.actual }})</p>
+                }
+              `,
+            })
+            export class App {
+              review = new FormControl('Great', { nonNullable: true, validators: [minWords(3)] });
+            }
+        - name: validators.ts
+          starter: |
+            import { ValidatorFn } from '@angular/forms';
+
+            export function minWords(required: number): ValidatorFn {
+              return () => null;
+            }
+          solution: |
+            import { ValidatorFn } from '@angular/forms';
+
+            export function minWords(required: number): ValidatorFn {
+              return (control) => {
+                const actual = String(control.value).split(/\s+/).filter(Boolean).length;
+                return actual < required ? { minWords: { required, actual } } : null;
+              };
+            }
+      checks:
+        - render: { selector: ".error", text: "Write 3 words (you wrote 1)" }
+        - interact: [{ type: "textarea", text: "Great book overall" }]
+        - render: { selector: ".error", count: 0 }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+
+            const samePasswords: ValidatorFn = (group) => {
+              return null;
+            };
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="password" type="password" formControlName="password" />
+                  <input id="repeat" type="password" formControlName="repeat" />
+                  <button [disabled]="form.invalid">Save</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                password: ['', Validators.required],
+                repeat: ['', Validators.required],
+              });
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, ValidatorFn, Validators } from '@angular/forms';
+
+            const samePasswords: ValidatorFn = (group) => {
+              const password = group.get('password')?.value;
+              const repeat = group.get('repeat')?.value;
+              return password === repeat ? null : { mismatch: true };
+            };
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="password" type="password" formControlName="password" />
+                  <input id="repeat" type="password" formControlName="repeat" />
+                  @if (form.hasError('mismatch')) {
+                    <p class="error">Passwords don't match</p>
+                  }
+                  <button [disabled]="form.invalid">Save</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group(
+                {
+                  password: ['', Validators.required],
+                  repeat: ['', Validators.required],
+                },
+                { validators: samePasswords },
+              );
+            }
+      checks:
+        - interact: [{ type: "#password", text: "secret" }, { type: "#repeat", text: "secrex" }]
+        - render: { selector: ".error", text: "Passwords don't match" }
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "#repeat", text: "secret" }]
+        - render: { selector: ".error", count: 0 }
+        - render: { selector: "button", disabled: false }
+es:
+  slug: validadores-propios
+  title: Validadores propios
+  summary: Escribir tus reglas como funciones, con parámetros, y validar varios campos juntos.
+  steps:
+    intro:
+      title: Una función que revisa
+      text: |
+        Un validador es una función que recibe el control y devuelve `null` si todo está bien, o un objeto con el error.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, ValidatorFn } from '@angular/forms';
+
+        const even: ValidatorFn = (control) => (control.value % 2 === 0 ? null : { odd: true });
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Errors: {{ number.errors?.['odd'] }}</p>`,
+        })
+        export class App {
+          number = new FormControl(3, { validators: [even] });
+        }
+        ```
+
+        ```text
+        Errors: true
+        ```
+
+        Para que reciba parámetros, escribe una función que **devuelva** el validador. En un grupo, el validador recibe el grupo completo y puede comparar campos.
+    forbidden:
+      title: Un nombre reservado
+      text: |
+        La plantilla ya muestra el mensaje cuando el control tiene el error `reserved`; el validador todavía no lo produce.
+      instructions: |
+        Completa `notAdmin`: si el valor es `admin` (sin importar mayúsculas), devuelve `{ reserved: true }`.
+      hints:
+        - "El valor está en `control.value`."
+        - Compara en minúsculas.
+        - "`return value === 'admin' ? { reserved: true } : null;`"
+      explanation: |
+        El validador vive en su propio archivo y sirve para cualquier formulario.
+      failure: Debe avisar con `admin` en cualquier combinación de mayúsculas.
+    factory:
+      title: Un validador con parámetro
+      text: |
+        `minWords(3)` debe crear un validador que exija tres palabras.
+      instructions: |
+        Cuenta las palabras del valor y, si son menos de `required`, devuelve `{ minWords: { required, actual } }`.
+      hints:
+        - La función devuelve otra función que recibe el control.
+        - "`split(/\\s+/).filter(Boolean)` separa las palabras."
+        - Devuelve `null` si alcanzan.
+      explanation: |
+        El objeto del error lleva los datos para que el mensaje sea concreto.
+      failure: Con una palabra debe pedir tres; con tres, no mostrar error.
+    quiz:
+      title: Cuando todo está bien
+      text: |
+        La convención de los validadores.
+      question: ¿Qué devuelve un validador cuando el valor es correcto?
+      options:
+        - "`null`"
+        - "`true`"
+        - "`{}`"
+        - "`false`"
+      explanation: |
+        `null` significa "sin errores". Cualquier objeto, incluso vacío, marca el control como inválido.
+    your-turn:
+      title: "Tu turno: contraseñas iguales"
+      text: |
+        Una regla que mira dos campos se pone en el grupo.
+      instructions: |
+        Completa `samePasswords` para devolver `{ mismatch: true }` cuando no coincidan, agrégalo al grupo y muestra `Passwords don't match` cuando falle.
+      hints:
+        - "`group.get('password')?.value` lee un campo del grupo."
+        - "El segundo argumento de `group` es `{ validators: samePasswords }`."
+        - "`@if (form.hasError('mismatch')) { <p class=\"error\">...</p> }`"
+      explanation: |
+        El error queda en el grupo, no en un campo, porque la regla es de los dos.
+      failure: Con contraseñas distintas debe avisar y deshabilitar el botón.
+en:
+  slug: custom-validators
+  title: Custom validators
+  summary: Write your own rules as functions, with parameters, and validate several fields together.
+  steps:
+    intro:
+      title: A function that checks
+      text: |
+        A validator is a function that receives the control and returns `null` if all is well, or an object with the error.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, ValidatorFn } from '@angular/forms';
+
+        const even: ValidatorFn = (control) => (control.value % 2 === 0 ? null : { odd: true });
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Errors: {{ number.errors?.['odd'] }}</p>`,
+        })
+        export class App {
+          number = new FormControl(3, { validators: [even] });
+        }
+        ```
+
+        ```text
+        Errors: true
+        ```
+
+        To give it parameters, write a function that **returns** the validator. On a group, the validator receives the whole group and can compare fields.
+    forbidden:
+      title: A reserved name
+      text: |
+        The template already shows the message when the control has the `reserved` error; the validator doesn't produce it yet.
+      instructions: |
+        Complete `notAdmin`: if the value is `admin` (ignoring case), return `{ reserved: true }`.
+      hints:
+        - "The value is in `control.value`."
+        - Compare in lowercase.
+        - "`return value === 'admin' ? { reserved: true } : null;`"
+      explanation: |
+        The validator lives in its own file and works for any form.
+      failure: It must warn on `admin` in any combination of capitals.
+    factory:
+      title: A validator with a parameter
+      text: |
+        `minWords(3)` must create a validator that requires three words.
+      instructions: |
+        Count the value's words and, if there are fewer than `required`, return `{ minWords: { required, actual } }`.
+      hints:
+        - The function returns another function that receives the control.
+        - "`split(/\\s+/).filter(Boolean)` splits the words."
+        - Return `null` if there are enough.
+      explanation: |
+        The error object carries the data so the message can be specific.
+      failure: With one word it must ask for three; with three, show no error.
+    quiz:
+      title: When all is well
+      text: |
+        The validator convention.
+      question: What does a validator return when the value is correct?
+      options:
+        - "`null`"
+        - "`true`"
+        - "`{}`"
+        - "`false`"
+      explanation: |
+        `null` means "no errors". Any object, even an empty one, marks the control as invalid.
+    your-turn:
+      title: "Your turn: matching passwords"
+      text: |
+        A rule that looks at two fields goes on the group.
+      instructions: |
+        Complete `samePasswords` to return `{ mismatch: true }` when they don't match, add it to the group, and show `Passwords don't match` when it fails.
+      hints:
+        - "`group.get('password')?.value` reads a field of the group."
+        - "`group`'s second argument is `{ validators: samePasswords }`."
+        - "`@if (form.hasError('mismatch')) { <p class=\"error\">...</p> }`"
+      explanation: |
+        The error stays on the group, not on a field, because the rule concerns both.
+      failure: With different passwords it must warn and disable the button.

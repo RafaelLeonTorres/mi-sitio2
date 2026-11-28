@@ -1,0 +1,292 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: loading
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { SalesChart } from './sales-chart';
+
+            @Component({
+              selector: 'app-root',
+              imports: [SalesChart],
+              template: `
+                @defer (on interaction) {
+                  <app-sales-chart />
+                } @placeholder {
+                  <button>Show chart</button>
+                }
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { SalesChart } from './sales-chart';
+
+            @Component({
+              selector: 'app-root',
+              imports: [SalesChart],
+              template: `
+                @defer (on interaction) {
+                  <app-sales-chart />
+                } @placeholder {
+                  <button>Show chart</button>
+                } @loading (minimum 300ms) {
+                  <p class="wait">Loading chart…</p>
+                }
+              `,
+            })
+            export class App {}
+        - name: sales-chart.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-sales-chart', template: `<h2>Sales chart</h2>` })
+            export class SalesChart {}
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: ".wait", text: "Loading chart…" }
+        - { render: { selector: "h2", text: "Sales chart" }, within: 1500 }
+        - render: { selector: ".wait", count: 0 }
+      rules:
+        - { kind: template-uses, name: "@loading (minimum 300ms)" }
+    - id: imports
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { CommonModule, CurrencyPipe, DatePipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CommonModule],
+              template: `<p>{{ total | currency: 'USD' }} on {{ date | date: 'yyyy-MM-dd' }}</p>`,
+            })
+            export class App {
+              total = 42.5;
+              date = new Date(2026, 0, 15);
+            }
+          solution: |
+            import { CurrencyPipe, DatePipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CurrencyPipe, DatePipe],
+              template: `<p>{{ total | currency: 'USD' }} on {{ date | date: 'yyyy-MM-dd' }}</p>`,
+            })
+            export class App {
+              total = 42.5;
+              date = new Date(2026, 0, 15);
+            }
+      checks:
+        - render: { selector: "p", text: "$42.50 on 2026-01-15" }
+        - console: { errors: none }
+      rules:
+        - { kind: avoids-import, name: CommonModule }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Comments } from './comments';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Comments],
+              template: `
+                <h1>Article</h1>
+                <button #show>Show comments</button>
+                <app-comments />
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { Comments } from './comments';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Comments],
+              template: `
+                <h1>Article</h1>
+                <button #show>Show comments</button>
+                @defer (on interaction(show); prefetch on idle) {
+                  <app-comments />
+                }
+              `,
+            })
+            export class App {}
+        - name: comments.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-comments', template: `<p>3 comments</p>` })
+            export class Comments {}
+      checks:
+        - render: { selector: "app-comments", count: 0 }
+        - interact: [{ click: "button" }]
+        - { render: { selector: "app-comments p", text: "3 comments" }, within: 1500 }
+      rules:
+        - { kind: template-uses, name: "on interaction(show)" }
+        - { kind: template-uses, name: "prefetch on idle" }
+es:
+  slug: carga-diferida-y-tamano
+  title: Carga diferida y tamaño
+  summary: Lo que pesa la primera carga y cómo adelgazarla sin perder fluidez.
+  steps:
+    intro:
+      title: Lo que se descarga primero
+      text: |
+        La primera pantalla espera a que llegue el código. Para que pese poco:
+
+        - **Carga diferida** de rutas (`loadComponent`) y de bloques (`@defer`).
+        - En `@defer`, `prefetch on idle` descarga antes de que se pida, y `@loading (minimum 300ms)` evita parpadeos.
+        - Importa **solo lo que usas**: `DatePipe` en vez de `CommonModule`.
+        - **Presupuestos** en `angular.json`: avisan o detienen la compilación si el paquete crece de más.
+
+        ```json
+        "budgets": [
+          { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" }
+        ]
+        ```
+
+        Otras herramientas: `NgOptimizedImage` (`ngSrc`) para imágenes y el análisis de tamaño de `ng build --stats-json`.
+    loading:
+      title: Sin parpadeo
+      text: |
+        Al pulsar, el gráfico puede tardar un instante. Si apareciera y desapareciera un aviso en pocos milisegundos, parecería un error.
+      instructions: |
+        Agrega un bloque `@loading` que dure al menos 300 ms, con un párrafo `.wait` que diga `Loading chart…`.
+      hints:
+        - "`@loading` va después de `@placeholder`."
+        - "`@loading (minimum 300ms) { ... }`"
+        - "`<p class=\"wait\">Loading chart…</p>`"
+      explanation: |
+        `minimum` mantiene el aviso el tiempo suficiente para leerlo.
+      failure: Debe verse `Loading chart…` antes del gráfico, con `minimum 300ms`.
+    imports:
+      title: Solo lo necesario
+      text: |
+        El componente importa todo `CommonModule` para usar dos tuberías.
+      instructions: |
+        Importa solo `CurrencyPipe` y `DatePipe`, y deja de importar `CommonModule`.
+      hints:
+        - Cambia la línea de `import` de arriba.
+        - Y la lista `imports` del componente.
+        - "`imports: [CurrencyPipe, DatePipe]`"
+      explanation: |
+        El compilador puede quitar del paquete lo que nadie importa.
+      failure: El texto debe seguir igual, sin importar `CommonModule`.
+    quiz:
+      title: Presupuestos
+      text: |
+        El paquete inicial creció.
+      question: ¿Qué pasa si supera el `maximumError` de su presupuesto en `angular.json`?
+      options:
+        - Aparece un aviso solo en el navegador del visitante.
+        - La compilación falla.
+        - La aplicación carga más lento a propósito.
+        - Angular divide el paquete por su cuenta.
+      explanation: |
+        `maximumWarning` avisa; `maximumError` detiene la compilación, así el problema no llega a producción.
+    your-turn:
+      title: "Tu turno: los comentarios"
+      text: |
+        Los comentarios se muestran siempre, aunque pocos los lean.
+      instructions: |
+        Muéstralos solo al interactuar con el botón `show`, descargándolos antes cuando el navegador esté libre.
+      hints:
+        - "El disparador puede apuntar a una referencia: `on interaction(show)`."
+        - "La descarga anticipada se agrega con `; prefetch on idle`."
+        - "`@defer (on interaction(show); prefetch on idle) { <app-comments /> }`"
+      explanation: |
+        El código llega cuando el navegador está libre y se muestra al instante cuando se pide.
+      failure: Los comentarios deben aparecer solo al pulsar, con `on interaction(show)` y `prefetch on idle`.
+en:
+  slug: lazy-loading-and-size
+  title: Lazy loading and size
+  summary: How much the first load weighs and how to slim it down without losing smoothness.
+  steps:
+    intro:
+      title: What downloads first
+      text: |
+        The first screen waits for the code to arrive. To keep it light:
+
+        - **Lazy load** routes (`loadComponent`) and blocks (`@defer`).
+        - In `@defer`, `prefetch on idle` downloads before it's asked for, and `@loading (minimum 300ms)` avoids flicker.
+        - Import **only what you use**: `DatePipe` instead of `CommonModule`.
+        - **Budgets** in `angular.json`: they warn or stop the build if the bundle grows too much.
+
+        ```json
+        "budgets": [
+          { "type": "initial", "maximumWarning": "500kB", "maximumError": "1MB" }
+        ]
+        ```
+
+        Other tools: `NgOptimizedImage` (`ngSrc`) for images and the size analysis of `ng build --stats-json`.
+    loading:
+      title: No flicker
+      text: |
+        On click, the chart may take an instant. If a notice appeared and vanished within a few milliseconds, it would look like a glitch.
+      instructions: |
+        Add a `@loading` block that lasts at least 300 ms, with a `.wait` paragraph saying `Loading chart…`.
+      hints:
+        - "`@loading` goes after `@placeholder`."
+        - "`@loading (minimum 300ms) { ... }`"
+        - "`<p class=\"wait\">Loading chart…</p>`"
+      explanation: |
+        `minimum` keeps the notice long enough to be read.
+      failure: "`Loading chart…` must show before the chart, with `minimum 300ms`."
+    imports:
+      title: Only what's needed
+      text: |
+        The component imports all of `CommonModule` to use two pipes.
+      instructions: |
+        Import only `CurrencyPipe` and `DatePipe`, and stop importing `CommonModule`.
+      hints:
+        - Change the `import` line at the top.
+        - And the component's `imports` list.
+        - "`imports: [CurrencyPipe, DatePipe]`"
+      explanation: |
+        The compiler can remove from the bundle whatever nobody imports.
+      failure: The text must stay the same, without importing `CommonModule`.
+    quiz:
+      title: Budgets
+      text: |
+        The initial bundle grew.
+      question: What happens if it exceeds its budget's `maximumError` in `angular.json`?
+      options:
+        - A warning appears only in the visitor's browser.
+        - The build fails.
+        - The application loads slower on purpose.
+        - Angular splits the bundle on its own.
+      explanation: |
+        `maximumWarning` warns; `maximumError` stops the build, so the problem never reaches production.
+    your-turn:
+      title: "Your turn: the comments"
+      text: |
+        The comments always show, even though few people read them.
+      instructions: |
+        Show them only when someone interacts with the `show` button, downloading them ahead when the browser is free.
+      hints:
+        - "The trigger can point to a reference: `on interaction(show)`."
+        - "Prefetching is added with `; prefetch on idle`."
+        - "`@defer (on interaction(show); prefetch on idle) { <app-comments /> }`"
+      explanation: |
+        The code arrives while the browser is free and shows instantly when asked.
+      failure: The comments must appear only on click, with `on interaction(show)` and `prefetch on idle`.

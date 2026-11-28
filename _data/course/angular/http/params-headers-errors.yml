@@ -1,0 +1,332 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: params
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          books:
+            - { id: 1, title: Emma }
+            - { id: 2, title: Dune }
+            - { id: 3, title: Dracula }
+        routes:
+          - { path: /api/books, collection: books }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #query placeholder="Title" />
+                <button (click)="search(query.value)">Search</button>
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              books = signal<Book[]>([]);
+
+              search(query: string) {
+                this.http.get<Book[]>('/api/books').subscribe((books) => this.books.set(books));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #query placeholder="Title" />
+                <button (click)="search(query.value)">Search</button>
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              books = signal<Book[]>([]);
+
+              search(query: string) {
+                this.http
+                  .get<Book[]>('/api/books', { params: { q: query } })
+                  .subscribe((books) => this.books.set(books));
+              }
+            }
+      checks:
+        - interact: [{ type: "input", text: "d" }, { click: "button" }]
+        - render: { selector: "li", texts: ["Dune", "Dracula"] }
+        - requests: { url: /api/books, params: { q: d } }
+    - id: headers
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/me, body: { name: Ana } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ name() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              name = signal('');
+
+              constructor() {
+                this.http
+                  .get<{ name: string }>('/api/me')
+                  .subscribe((me) => this.name.set(me.name));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ name() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              name = signal('');
+
+              constructor() {
+                this.http
+                  .get<{ name: string }>('/api/me', {
+                    headers: { Authorization: 'Bearer secret-token' },
+                  })
+                  .subscribe((me) => this.name.set(me.name));
+              }
+            }
+      checks:
+        - render: { selector: "p", text: "Ana" }
+        - requests: { url: /api/me, headers: { Authorization: Bearer secret-token } }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/orders, status: 503, body: { message: Maintenance } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="error">{{ error() }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              error = signal('');
+
+              constructor() {
+                this.http.get('/api/orders').subscribe(() => console.log('Loaded'));
+              }
+            }
+          solution: |
+            import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="error">{{ error() }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              error = signal('');
+
+              constructor() {
+                this.http.get('/api/orders').subscribe({
+                  next: () => console.log('Loaded'),
+                  error: (response: HttpErrorResponse) => {
+                    this.error.set(`${response.status}: ${response.error.message}`);
+                  },
+                });
+              }
+            }
+      checks:
+        - render: { selector: ".error", text: "503: Maintenance" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-syntax, name: TypeReference }
+es:
+  slug: parametros-cabeceras-errores
+  title: Parámetros, cabeceras y errores
+  summary: Agregar la consulta y las cabeceras a una petición, y responder cuando falla.
+  steps:
+    intro:
+      title: Las opciones de una petición
+      text: |
+        El segundo argumento de `get` (el tercero de `post`) lleva las opciones:
+
+        ```ts
+        this.http.get<Book[]>('/api/books', {
+          params: { q: 'dune', page: 1 },
+          headers: { Authorization: 'Bearer token' },
+        });
+        ```
+
+        - `params` arma la consulta (`?q=dune&page=1`) y codifica cada valor.
+        - `headers` agrega cabeceras.
+
+        Cuando el servidor responde con un estado 4xx o 5xx, el observable **falla** con un `HttpErrorResponse`, que trae `status` y, en `error`, el cuerpo de la respuesta. Se atiende en la parte `error` de `subscribe` (o con `catchError`).
+    params:
+      title: Buscar
+      text: |
+        La búsqueda siempre trae todos los libros: no envía lo escrito.
+      instructions: |
+        Envía el texto como el parámetro `q`.
+      hints:
+        - "La opción se llama `params`."
+        - "`{ params: { q: query } }`"
+        - Va como segundo argumento de `get`.
+      explanation: |
+        El servidor simulado filtra por `q`. Usar `params` en lugar de concatenar la dirección evita errores con espacios o símbolos.
+      failure: Al buscar `d` deben verse `Dune` y `Dracula`, enviando `q`.
+    headers:
+      title: Una cabecera
+      text: |
+        Muchas API piden una credencial en la cabecera `Authorization`.
+      instructions: |
+        Envía la cabecera `Authorization` con el valor `Bearer secret-token`.
+      hints:
+        - "La opción se llama `headers`."
+        - Es un objeto con el nombre de la cabecera.
+        - "`{ headers: { Authorization: 'Bearer secret-token' } }`"
+      explanation: |
+        La cabecera viaja con esa petición. Para ponerla en todas se usa un interceptor, que verás en la siguiente lección.
+      failure: La petición debe llevar la cabecera `Authorization`.
+    quiz:
+      title: Los estados
+      text: |
+        Cada estado dice algo.
+      question: El servidor responde con el estado 404. ¿Qué significa y qué hace `HttpClient`?
+      options:
+        - Todo salió bien; el observable emite el cuerpo.
+        - No existe lo que se pidió; el observable falla con un `HttpErrorResponse`.
+        - Falta iniciar sesión; la petición se repite sola.
+        - El servidor está caído; no se recibe respuesta.
+      explanation: |
+        404 es "no encontrado". Todos los estados 4xx y 5xx llegan por el camino del error.
+    your-turn:
+      title: "Tu turno: cuando falla"
+      text: |
+        Este servidor está en mantenimiento y responde 503. La consola muestra el error porque nadie lo atiende.
+      instructions: |
+        Atiende el error y muestra en `.error` el estado y el mensaje del cuerpo, como `503: Maintenance`.
+      hints:
+        - "Pasa a `subscribe` un objeto con `next` y `error`."
+        - "El error es un `HttpErrorResponse`: `response.status` y `response.error.message`."
+        - "``this.error.set(`${response.status}: ${response.error.message}`);``"
+      explanation: |
+        Al atender el error, la consola queda limpia y la persona sabe qué pasó.
+      failure: Debe verse `503 Maintenance` sin errores en la consola.
+en:
+  slug: params-headers-errors
+  title: Parameters, headers, and errors
+  summary: Add the query and headers to a request, and respond when it fails.
+  steps:
+    intro:
+      title: A request's options
+      text: |
+        `get`'s second argument (`post`'s third) holds the options:
+
+        ```ts
+        this.http.get<Book[]>('/api/books', {
+          params: { q: 'dune', page: 1 },
+          headers: { Authorization: 'Bearer token' },
+        });
+        ```
+
+        - `params` builds the query (`?q=dune&page=1`) and encodes each value.
+        - `headers` adds headers.
+
+        When the server answers with a 4xx or 5xx status, the observable **fails** with an `HttpErrorResponse`, which carries `status` and, in `error`, the response body. You handle it in `subscribe`'s `error` part (or with `catchError`).
+    params:
+      title: Searching
+      text: |
+        The search always brings every book: it doesn't send what's typed.
+      instructions: |
+        Send the text as the `q` parameter.
+      hints:
+        - "The option is called `params`."
+        - "`{ params: { q: query } }`"
+        - It goes as `get`'s second argument.
+      explanation: |
+        The mock server filters by `q`. Using `params` instead of concatenating the address avoids mistakes with spaces or symbols.
+      failure: Searching `d` must show `Dune` and `Dracula`, sending `q`.
+    headers:
+      title: A header
+      text: |
+        Many APIs ask for a credential in the `Authorization` header.
+      instructions: |
+        Send the `Authorization` header with the value `Bearer secret-token`.
+      hints:
+        - "The option is called `headers`."
+        - It's an object with the header's name.
+        - "`{ headers: { Authorization: 'Bearer secret-token' } }`"
+      explanation: |
+        The header travels with that request. To add it to every request you use an interceptor, which you'll see in the next lesson.
+      failure: The request must carry the `Authorization` header.
+    quiz:
+      title: Statuses
+      text: |
+        Each status says something.
+      question: The server answers with status 404. What does it mean and what does `HttpClient` do?
+      options:
+        - Everything went well; the observable emits the body.
+        - What was requested doesn't exist; the observable fails with an `HttpErrorResponse`.
+        - You need to sign in; the request repeats by itself.
+        - The server is down; no response is received.
+      explanation: |
+        404 means "not found". Every 4xx and 5xx status arrives through the error path.
+    your-turn:
+      title: "Your turn: when it fails"
+      text: |
+        This server is under maintenance and answers 503. The console shows the error because nobody handles it.
+      instructions: |
+        Handle the error and show in `.error` the status and the body's message, like `503: Maintenance`.
+      hints:
+        - "Pass `subscribe` an object with `next` and `error`."
+        - "The error is an `HttpErrorResponse`: `response.status` and `response.error.message`."
+        - "``this.error.set(`${response.status}: ${response.error.message}`);``"
+      explanation: |
+        By handling the error, the console stays clean and the person knows what happened.
+      failure: It must show `503 Maintenance` with no console errors.

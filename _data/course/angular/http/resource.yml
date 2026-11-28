@@ -1,0 +1,327 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: list
+      kind: exercise
+      mode: component
+      backend:
+        delay: 300
+        data:
+          cities:
+            - { id: 1, name: Puebla }
+            - { id: 2, name: Merida }
+        routes:
+          - { path: /api/cities, collection: cities }
+      files:
+        - name: app.ts
+          starter: |
+            import { httpResource } from '@angular/common/http';
+            import { Component } from '@angular/core';
+
+            interface City {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul></ul>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { httpResource } from '@angular/common/http';
+            import { Component } from '@angular/core';
+
+            interface City {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (cities.isLoading()) {
+                  <p class="loading">Loading…</p>
+                }
+                <ul>
+                  @for (city of cities.value(); track city.id) {
+                    <li>{{ city.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              cities = httpResource<City[]>(() => '/api/cities', { defaultValue: [] });
+            }
+      checks:
+        - render: { selector: ".loading", text: "Loading…" }
+        - { render: { selector: "li", texts: ["Puebla", "Merida"] }, within: 2000 }
+        - render: { selector: ".loading", count: 0 }
+      rules:
+        - { kind: uses-call, name: httpResource }
+    - id: reactive
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          users:
+            - { id: 1, name: Ada }
+            - { id: 2, name: Grace }
+            - { id: 3, name: Linus }
+        routes:
+          - { path: /api/users, collection: users }
+      files:
+        - name: app.ts
+          starter: |
+            import { httpResource } from '@angular/common/http';
+            import { Component, signal } from '@angular/core';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="id.set(id() + 1)">Next user</button>
+                @if (user.hasValue()) {
+                  <p class="user">{{ user.value().name }}</p>
+                }
+              `,
+            })
+            export class App {
+              id = signal(1);
+              user = httpResource<User>(() => '/api/users/1');
+            }
+          solution: |
+            import { httpResource } from '@angular/common/http';
+            import { Component, signal } from '@angular/core';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="id.set(id() + 1)">Next user</button>
+                @if (user.hasValue()) {
+                  <p class="user">{{ user.value().name }}</p>
+                }
+              `,
+            })
+            export class App {
+              id = signal(1);
+              user = httpResource<User>(() => `/api/users/${this.id()}`);
+            }
+      checks:
+        - render: { selector: ".user", text: "Ada" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".user", text: "Grace" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".user", text: "Linus" }
+        - requests: { url: /api/users/3 }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/stats, body: { visits: 42 }, fail: 1 }
+      files:
+        - name: app.ts
+          starter: |
+            import { httpResource } from '@angular/common/http';
+            import { Component } from '@angular/core';
+
+            interface Stats {
+              visits: number;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="visits">{{ stats.value()?.visits }}</p>
+              `,
+            })
+            export class App {
+              stats = httpResource<Stats>(() => '/api/stats');
+            }
+          solution: |
+            import { httpResource } from '@angular/common/http';
+            import { Component } from '@angular/core';
+
+            interface Stats {
+              visits: number;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (stats.error()) {
+                  <p class="error">Could not load</p>
+                  <button (click)="stats.reload()">Retry</button>
+                } @else if (stats.hasValue()) {
+                  <p class="visits">Visits: {{ stats.value().visits }}</p>
+                }
+              `,
+            })
+            export class App {
+              stats = httpResource<Stats>(() => '/api/stats');
+            }
+      checks:
+        - render: { selector: ".error", text: "Could not load" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".visits", text: "Visits: 42" }
+        - render: { selector: ".error", count: 0 }
+        - console: { errors: none }
+      rules:
+        - { kind: template-uses, name: "reload()" }
+es:
+  slug: resource-y-http-resource
+  title: resource y httpResource
+  summary: Datos asíncronos como señales, con su estado de carga, errores y recarga.
+  steps:
+    intro:
+      title: Datos como señales
+      text: |
+        Desde Angular 22, `resource` y `httpResource` son estables. Convierten una petición en señales que la plantilla lee directamente:
+
+        ```ts
+        user = httpResource<User>(() => `/api/users/${this.id()}`);
+        ```
+
+        - `user.value()`: el dato. `user.hasValue()`: si ya hay uno.
+        - `user.isLoading()`, `user.error()` y `user.status()`.
+        - `user.reload()`: vuelve a pedirlo.
+
+        La función de la dirección es **reactiva**: si lee una señal que cambia, se hace una petición nueva y se cancela la anterior. `resource({ params, loader })` hace lo mismo con cualquier promesa. Para **cambiar** datos (POST, PUT...) se sigue usando `HttpClient`.
+    list:
+      title: Una lista con carga
+      text: |
+        El servidor tarda 300 ms.
+      instructions: |
+        Con `httpResource`, pide `/api/cities` con la lista vacía como valor por omisión, muestra `Loading…` en `.loading` mientras carga y los nombres en la lista.
+      hints:
+        - "`cities = httpResource<City[]>(() => '/api/cities', { defaultValue: [] });`"
+        - "`@if (cities.isLoading()) { <p class=\"loading\">Loading…</p> }`"
+        - Recorre `cities.value()` con `@for`.
+      explanation: |
+        Sin `subscribe` ni señales propias: el recurso ya trae la carga y el valor.
+      failure: Debe verse la carga y después las ciudades, con `httpResource`.
+    reactive:
+      title: Reaccionar a un cambio
+      text: |
+        El botón cambia `id`, pero la petición usa siempre el usuario 1.
+      instructions: |
+        Haz que la dirección dependa de `id`.
+      hints:
+        - La dirección es una función que puede leer señales.
+        - Usa comillas invertidas.
+        - "``httpResource<User>(() => `/api/users/${this.id()}`)``"
+      explanation: |
+        Al leer `id()` dentro de la función, el recurso sabe que debe pedir de nuevo cuando cambie.
+      failure: Cada clic debe pedir y mostrar el siguiente usuario.
+    quiz:
+      title: El valor en error
+      text: |
+        Un detalle importante de `value()`.
+      question: ¿Qué pasa al llamar `value()` en un recurso que terminó con error?
+      options:
+        - Devuelve `undefined` en silencio.
+        - Devuelve el último valor bueno.
+        - Vuelve a pedir los datos.
+        - Lanza una excepción, así que primero se pregunta con `hasValue()` o `error()`.
+      explanation: |
+        Leer el valor de un recurso en error lanza una excepción. `hasValue()` es la forma segura de preguntar, y además le dice a TypeScript que el valor existe.
+    your-turn:
+      title: "Tu turno: reintentar"
+      text: |
+        Este servidor falla la primera vez. El código actual lee `value()` en error y rompe la pantalla.
+      instructions: |
+        Si hay error, muestra `Could not load` en `.error` y un botón `Retry` que vuelva a pedir; si hay valor, `Visits: 42` en `.visits`.
+      hints:
+        - "`@if (stats.error()) { ... } @else if (stats.hasValue()) { ... }`"
+        - "El botón llama a `stats.reload()`."
+        - "El valor es `stats.value().visits`."
+      explanation: |
+        La pantalla cubre los tres casos sin escribir estados propios, y `reload()` repite la petición.
+      failure: Debe verse el error, y al reintentar, las visitas, sin errores en la consola.
+en:
+  slug: resource-and-http-resource
+  title: resource and httpResource
+  summary: Asynchronous data as signals, with its loading state, errors, and reloading.
+  steps:
+    intro:
+      title: Data as signals
+      text: |
+        Since Angular 22, `resource` and `httpResource` are stable. They turn a request into signals the template reads directly:
+
+        ```ts
+        user = httpResource<User>(() => `/api/users/${this.id()}`);
+        ```
+
+        - `user.value()`: the data. `user.hasValue()`: whether there is one.
+        - `user.isLoading()`, `user.error()`, and `user.status()`.
+        - `user.reload()`: requests it again.
+
+        The address function is **reactive**: if it reads a signal that changes, a new request is made and the previous one cancelled. `resource({ params, loader })` does the same with any promise. To **change** data (POST, PUT...) you still use `HttpClient`.
+    list:
+      title: A list with loading
+      text: |
+        The server takes 300 ms.
+      instructions: |
+        With `httpResource`, request `/api/cities` with an empty list as the default value, show `Loading…` in `.loading` while it loads, and the names in the list.
+      hints:
+        - "`cities = httpResource<City[]>(() => '/api/cities', { defaultValue: [] });`"
+        - "`@if (cities.isLoading()) { <p class=\"loading\">Loading…</p> }`"
+        - Loop over `cities.value()` with `@for`.
+      explanation: |
+        No `subscribe` or signals of your own: the resource already brings the loading state and the value.
+      failure: The loading message must show and then the cities, with `httpResource`.
+    reactive:
+      title: Reacting to a change
+      text: |
+        The button changes `id`, but the request always uses user 1.
+      instructions: |
+        Make the address depend on `id`.
+      hints:
+        - The address is a function that can read signals.
+        - Use backticks.
+        - "``httpResource<User>(() => `/api/users/${this.id()}`)``"
+      explanation: |
+        By reading `id()` inside the function, the resource knows it must request again when it changes.
+      failure: Each click must request and show the next user.
+    quiz:
+      title: The value on error
+      text: |
+        An important detail about `value()`.
+      question: What happens when calling `value()` on a resource that ended in error?
+      options:
+        - It silently returns `undefined`.
+        - It returns the last good value.
+        - It requests the data again.
+        - It throws an exception, so you first ask with `hasValue()` or `error()`.
+      explanation: |
+        Reading the value of a resource in error throws. `hasValue()` is the safe way to ask, and it also tells TypeScript the value exists.
+    your-turn:
+      title: "Your turn: retry"
+      text: |
+        This server fails the first time. The current code reads `value()` on error and breaks the screen.
+      instructions: |
+        If there's an error, show `Could not load` in `.error` and a `Retry` button that requests again; if there's a value, `Visits: 42` in `.visits`.
+      hints:
+        - "`@if (stats.error()) { ... } @else if (stats.hasValue()) { ... }`"
+        - "The button calls `stats.reload()`."
+        - "The value is `stats.value().visits`."
+      explanation: |
+        The screen covers the three cases without writing state of its own, and `reload()` repeats the request.
+      failure: The error must show, and after retrying, the visits, with no console errors.

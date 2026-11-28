@@ -1,0 +1,309 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: full-name
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="first" #first [value]="firstName()" (input)="firstName.set(first.value)" />
+                <input id="last" #last [value]="lastName()" (input)="lastName.set(last.value)" />
+                <p class="full"></p>
+              `,
+            })
+            export class App {
+              firstName = signal('Ada');
+              lastName = signal('Lovelace');
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="first" #first [value]="firstName()" (input)="firstName.set(first.value)" />
+                <input id="last" #last [value]="lastName()" (input)="lastName.set(last.value)" />
+                <p class="full">{{ fullName() }}</p>
+              `,
+            })
+            export class App {
+              firstName = signal('Ada');
+              lastName = signal('Lovelace');
+              fullName = computed(() => `${this.firstName()} ${this.lastName()}`);
+            }
+      checks:
+        - render: { selector: ".full", text: "Ada Lovelace" }
+        - interact: [{ type: "#first", text: "Grace" }, { type: "#last", text: "Hopper" }]
+        - render: { selector: ".full", text: "Grace Hopper" }
+      rules:
+        - { kind: uses-call, name: computed }
+    - id: discount
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="subtotal">Subtotal: {{ subtotal() }}</p>
+                <p class="total">Total: {{ total() }}</p>
+                <button (click)="subtotal.update(add)">Add 200</button>
+              `,
+            })
+            export class App {
+              subtotal = signal(400);
+              total = computed(() => this.subtotal());
+              add = (value: number) => value + 200;
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="subtotal">Subtotal: {{ subtotal() }}</p>
+                <p class="total">Total: {{ total() }}</p>
+                <button (click)="subtotal.update(add)">Add 200</button>
+              `,
+            })
+            export class App {
+              subtotal = signal(400);
+              total = computed(() => {
+                const amount = this.subtotal();
+                return amount >= 500 ? amount * 0.9 : amount;
+              });
+              add = (value: number) => value + 200;
+            }
+      checks:
+        - render: { selector: ".total", text: "Total: 400" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".total", text: "Total: 540" }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="query" #box (input)="query.set(box.value)" placeholder="Search" />
+                <ul>
+                  @for (name of names; track name) {
+                    <li>{{ name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              names = ['Ana', 'Andrea', 'Luis', 'Juan', 'Marta'];
+              query = signal('');
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="query" #box (input)="query.set(box.value)" placeholder="Search" />
+                <ul>
+                  @for (name of matches(); track name) {
+                    <li>{{ name }}</li>
+                  } @empty {
+                    <li>No matches</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              names = ['Ana', 'Andrea', 'Luis', 'Juan', 'Marta'];
+              query = signal('');
+              matches = computed(() => {
+                const text = this.query().toLowerCase();
+                return this.names.filter((name) => name.toLowerCase().includes(text));
+              });
+            }
+      checks:
+        - render: { selector: "li", count: 5 }
+        - interact: [{ type: "#query", text: "an" }]
+        - render: { selector: "li", texts: ["Ana", "Andrea", "Juan"] }
+        - interact: [{ type: "#query", text: "xyz" }]
+        - render: { selector: "li", texts: ["No matches"] }
+      rules:
+        - { kind: uses-call, name: computed }
+es:
+  slug: computed
+  title: computed
+  summary: Valores derivados de otras señales, que se recalculan solos cuando hace falta.
+  steps:
+    intro:
+      title: Una señal calculada
+      text: |
+        `computed` crea una señal cuyo valor sale de otras. Angular recuerda qué señales leyó y la recalcula solo cuando alguna de ellas cambia, y solo si alguien la lee.
+
+        ```ts
+        import { Component, computed, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Total: {{ total() }}</p>`,
+        })
+        export class App {
+          price = signal(100);
+          quantity = signal(2);
+          total = computed(() => this.price() * this.quantity());
+        }
+        ```
+
+        ```text
+        Total: 200
+        ```
+
+        Es de **solo lectura**: no tiene `set` ni `update`. Para cambiarla, cambia las señales de las que depende.
+    full-name:
+      title: Nombre completo
+      text: |
+        Dos campos escriben dos señales. El nombre completo debe salir de ellas.
+      instructions: |
+        Crea la señal calculada `fullName` (nombre, un espacio y apellido) y muéstrala en `.full`.
+      hints:
+        - "`computed` se importa de `@angular/core`."
+        - "Dentro, lee las dos señales con paréntesis."
+        - "``fullName = computed(() => `${this.firstName()} ${this.lastName()}`);``"
+      explanation: |
+        No hay que actualizar `fullName` a mano en cada evento: depende de las otras dos y se mantiene al día sola.
+      failure: "`.full` debe mostrar el nombre completo con una señal `computed`."
+    discount:
+      title: Un descuento
+      text: |
+        Una señal calculada puede tener condiciones.
+      instructions: |
+        Cuando el subtotal sea de 500 o más, el total debe llevar un 10 % de descuento.
+      hints:
+        - Lee el subtotal una vez dentro de la función.
+        - "La condición es `amount >= 500`."
+        - "Devuelve `amount * 0.9` o `amount`."
+      explanation: |
+        La función de `computed` puede usar variables locales y condiciones; lo importante es que lea las señales de las que depende.
+      failure: Con 600 de subtotal, el total debe ser 540.
+    quiz:
+      title: Solo lectura
+      text: |
+        Piensa en lo que ofrece una señal calculada.
+      question: "Con `total = computed(() => this.price() * 2)`, ¿qué pasa si escribes `this.total.set(5)`?"
+      options:
+        - Cambia el total hasta que cambie `price`.
+        - Cambia `price` a la mitad.
+        - No hace nada.
+        - Es un error de tipos, porque una señal calculada no tiene `set`.
+      explanation: |
+        Su valor siempre sale de la fórmula. Si necesitas un valor derivado que también se pueda escribir, verás `linkedSignal`.
+    your-turn:
+      title: "Tu turno: un buscador"
+      text: |
+        Filtrar una lista según lo que se escribe es el ejemplo clásico de un valor derivado.
+      instructions: |
+        Crea `matches`, una señal calculada con los nombres que contengan `query` (sin distinguir mayúsculas). Muéstrala en la lista, con `No matches` cuando no haya ninguno.
+      hints:
+        - "`this.names.filter((name) => name.toLowerCase().includes(text))`"
+        - Pasa `query` a minúsculas antes de comparar.
+        - "Usa `@empty` para el mensaje."
+      explanation: |
+        La plantilla solo pregunta por `matches()`; la señal calculada filtra cuando cambia lo escrito.
+      failure: La lista debe mostrar solo los nombres que coinciden, con una señal calculada.
+en:
+  slug: computed
+  title: computed
+  summary: Values derived from other signals, which recalculate on their own when needed.
+  steps:
+    intro:
+      title: A computed signal
+      text: |
+        `computed` creates a signal whose value comes from others. Angular remembers which signals it read and recalculates it only when one of them changes, and only if someone reads it.
+
+        ```ts
+        import { Component, computed, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Total: {{ total() }}</p>`,
+        })
+        export class App {
+          price = signal(100);
+          quantity = signal(2);
+          total = computed(() => this.price() * this.quantity());
+        }
+        ```
+
+        ```text
+        Total: 200
+        ```
+
+        It's **read-only**: it has no `set` or `update`. To change it, change the signals it depends on.
+    full-name:
+      title: Full name
+      text: |
+        Two fields write two signals. The full name must come from them.
+      instructions: |
+        Create the computed signal `fullName` (first name, a space, and last name) and show it in `.full`.
+      hints:
+        - "`computed` is imported from `@angular/core`."
+        - "Inside, read both signals with parentheses."
+        - "``fullName = computed(() => `${this.firstName()} ${this.lastName()}`);``"
+      explanation: |
+        You don't have to update `fullName` by hand on each event: it depends on the other two and stays up to date by itself.
+      failure: "`.full` must show the full name with a `computed` signal."
+    discount:
+      title: A discount
+      text: |
+        A computed signal can have conditions.
+      instructions: |
+        When the subtotal is 500 or more, the total must get a 10% discount.
+      hints:
+        - Read the subtotal once inside the function.
+        - "The condition is `amount >= 500`."
+        - "Return `amount * 0.9` or `amount`."
+      explanation: |
+        The `computed` function can use local variables and conditions; what matters is that it reads the signals it depends on.
+      failure: With a subtotal of 600, the total must be 540.
+    quiz:
+      title: Read-only
+      text: |
+        Think about what a computed signal offers.
+      question: "With `total = computed(() => this.price() * 2)`, what happens if you write `this.total.set(5)`?"
+      options:
+        - It changes the total until `price` changes.
+        - It changes `price` to half.
+        - Nothing happens.
+        - It's a type error, because a computed signal has no `set`.
+      explanation: |
+        Its value always comes from the formula. If you need a derived value that you can also write, you'll see `linkedSignal`.
+    your-turn:
+      title: "Your turn: a search box"
+      text: |
+        Filtering a list by what's typed is the classic example of a derived value.
+      instructions: |
+        Create `matches`, a computed signal with the names that contain `query` (ignoring case). Show it in the list, with `No matches` when there are none.
+      hints:
+        - "`this.names.filter((name) => name.toLowerCase().includes(text))`"
+        - Lowercase `query` before comparing.
+        - "Use `@empty` for the message."
+      explanation: |
+        The template only asks for `matches()`; the computed signal filters when what's typed changes.
+      failure: The list must show only the matching names, with a computed signal.

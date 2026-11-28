@@ -151,6 +151,8 @@ div.cs-card-soon:hover { border-color: var(--line); }
   tab-size: 4;
 }
 .cs-text pre code { padding: 0; border: 0; background: none; font-size: inherit; }
+/* En pantallas angostas, un fragmento largo dentro de una frase se parte en vez de ensanchar la página. */
+.cs-lesson :not(pre) > code { overflow-wrap: anywhere; }
 /* Jekyll envuelve ```text en un div y deja ```input como un <pre> suelto: se cubren las dos formas. */
 .cs-text div.language-input pre,
 .cs-text pre:has(> code.language-input),
@@ -379,6 +381,59 @@ div.cs-card-soon:hover { border-color: var(--line); }
 .cs-msg-error > strong { display: block; color: var(--msg-bad); }
 .cs-error-note { display: block; margin-top: 0.4rem; font-size: 0.9rem; }
 .cs-captured-note { margin: 0.9rem 0 0; color: var(--ink-2); font-size: 0.85rem; }
+
+/* Angular: las pestañas de los archivos, la vista previa de la aplicación y la consola */
+.cs-file[hidden] { display: none; }
+.cs-tabs { display: flex; gap: 0.25rem; overflow-x: auto; padding: 0.35rem 0.35rem 0; border-bottom: 1px solid var(--line); }
+.cs-tab {
+  min-height: 2.25rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: 0.85rem var(--font-mono);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cs-tab[aria-selected="true"] { border-color: var(--line); background: var(--surface); color: var(--ink); font-weight: 700; }
+.cs-tab[data-readonly] { font-style: italic; }
+.cs-tab-lock { font: 0.75rem var(--font-sans); }
+.cs-editor .cs-tabpanel .cm-editor { border: 0; border-radius: 0; }
+.cs-file-name { margin: 0.75rem 0 -0.25rem; color: var(--ink-2); font: 700 0.8rem var(--font-mono); }
+.cs-angular { display: flex; flex: 1; flex-direction: column; gap: 0.75rem; }
+.cs-angular > .cs-terminal { flex: 1 0 auto; min-height: 8rem; }
+.cs-preview-block {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.cs-preview-block[hidden] { display: none; }
+.cs-preview-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.4rem 0.75rem; border-bottom: 1px solid var(--line); }
+.cs-preview-head h2 { margin: 0; color: var(--ink-2); font-size: 0.85rem; letter-spacing: 0.04em; text-transform: uppercase; }
+.cs-address { padding: 0.1rem 0.5rem; border: 1px solid var(--line); border-radius: 999px; font: 0.8rem var(--font-mono); overflow-wrap: anywhere; }
+.cs-preview { display: flex; min-height: 9rem; }
+.cs-preview:empty::before { content: attr(data-empty); margin: auto; padding: 1rem; color: var(--ink-2); font-size: 0.9rem; text-align: center; }
+.cs-frame { width: 100%; min-height: 9rem; height: 12rem; border: 0; resize: vertical; }
+/* El editor no crece sin fin: la vista previa y la consola quedan cerca. */
+.cs-work:has(.cs-angular) .cs-editor .cm-editor { max-height: max(16rem, 48vh); }
+.cs-work:has(.cs-angular) .cs-editor .cm-scroller { overflow: auto; }
+.cs-verdict:empty { display: none; }
+.cs-logs { margin: 0; padding: 0; list-style: none; }
+.cs-logs:empty { display: none; }
+.cs-log { padding: 0.15rem 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.cs-log:last-child { border-bottom: 0; }
+.cs-log .cs-out { margin: 0; }
+.cs-log-warn { border-left: 3px solid var(--tok-n); padding-left: 0.5rem; }
+.cs-log-error { --log-bad: #b3261e; border-left: 3px solid var(--log-bad); padding-left: 0.5rem; }
+.cs-log-error .cs-out { color: var(--log-bad); }
+:root[data-theme="dark"] .cs-log-error { --log-bad: #ff8a80; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cs-log-error { --log-bad: #ff8a80; } }
+.cs-tip { margin-top: 0.75rem; }
 
 @media (max-width: 860px) {
   .cs-lesson { display: block; height: auto; }

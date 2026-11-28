@@ -70,11 +70,13 @@ export function commonCatalogChecks(root: string, courseId: string): void {
 
 /**
  * Las pruebas que valen para toda lección. `kinds` son los tipos de paso que acepta el motor del
- * curso, y `textKeys` las claves de texto de un paso que deben ser cadenas.
+ * curso, y `textKeys` las claves de texto de un paso que deben ser cadenas. Con `braces`, el curso
+ * puede escribir `{{ }}` (las plantillas de Angular): Jekyll no vuelve a interpretar lo que imprime
+ * desde los datos.
  */
 export function commonLessonChecks(
   data: Json,
-  options: { kinds: readonly string[]; textKeys?: readonly string[] },
+  options: { kinds: readonly string[]; textKeys?: readonly string[]; braces?: boolean },
 ): void {
   const shared = data['shared'] as { steps: Json[]; minutes: number };
   const ids = shared.steps.map((step) => step['id'] as string);
@@ -169,7 +171,8 @@ export function commonLessonChecks(
     }
   });
 
-  it('ningún texto ni código trae {{ ni {%: Jekyll los leería como Liquid', () => {
-    expect(strings(data).filter((text) => /\{\{|\{%/.test(text))).toEqual([]);
-  });
+  if (!options.braces)
+    it('ningún texto ni código trae {{ ni {%: Jekyll los leería como Liquid', () => {
+      expect(strings(data).filter((text) => /\{\{|\{%/.test(text))).toEqual([]);
+    });
 }

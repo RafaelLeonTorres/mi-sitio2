@@ -1,0 +1,347 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: reference
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { TagList } from './tag-list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TagList],
+              template: `
+                <button (click)="add()">Add tag</button>
+                <app-tag-list [tags]="tags" />
+              `,
+            })
+            export class App {
+              tags = ['angular'];
+
+              add() {
+                this.tags.push(`tag-${this.tags.length}`);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { TagList } from './tag-list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TagList],
+              template: `
+                <button (click)="add()">Add tag</button>
+                <app-tag-list [tags]="tags()" />
+              `,
+            })
+            export class App {
+              tags = signal(['angular']);
+
+              add() {
+                this.tags.update((tags) => [...tags, `tag-${tags.length}`]);
+              }
+            }
+        - name: tag-list.ts
+          readonly: true
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-tag-list',
+              template: `
+                <p>{{ tags().length }} tags</p>
+                <ul>
+                  @for (tag of tags(); track tag) {
+                    <li>{{ tag }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class TagList {
+              readonly tags = input.required<string[]>();
+            }
+      checks:
+        - render: { selector: "p", text: "1 tags" }
+        - interact: [{ click: "button" }]
+        - render: { selector: "p", text: "2 tags" }
+        - render: { selector: "li", texts: ["angular", "tag-1"] }
+      rules:
+        - { kind: avoids-call, name: push }
+    - id: computed
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="dark.update((value) => !value)">Toggle theme</button>
+                <p class="theme">{{ dark() ? 'Dark' : 'Light' }}</p>
+                <p class="total">Total: {{ total() }}</p>
+              `,
+            })
+            export class App {
+              prices = signal([10, 20, 30]);
+              dark = signal(false);
+
+              total() {
+                console.log('calculating');
+                return this.prices().reduce((sum, price) => sum + price, 0);
+              }
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="dark.update((value) => !value)">Toggle theme</button>
+                <p class="theme">{{ dark() ? 'Dark' : 'Light' }}</p>
+                <p class="total">Total: {{ total() }}</p>
+              `,
+            })
+            export class App {
+              prices = signal([10, 20, 30]);
+              dark = signal(false);
+
+              total = computed(() => {
+                console.log('calculating');
+                return this.prices().reduce((sum, price) => sum + price, 0);
+              });
+            }
+      checks:
+        - render: { selector: ".total", text: "Total: 60" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".theme", text: "Dark" }
+        - console: { logs: ["calculating"] }
+      rules:
+        - { kind: uses-call, name: computed }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { UserCard } from './user-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [UserCard],
+              template: `
+                <button (click)="visit()">Visit</button>
+                <app-user-card [user]="user()" />
+              `,
+            })
+            export class App {
+              user = signal({ name: 'Ana', visits: 1 });
+
+              visit() {
+                this.user().visits++;
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { UserCard } from './user-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [UserCard],
+              template: `
+                <button (click)="visit()">Visit</button>
+                <app-user-card [user]="user()" />
+              `,
+            })
+            export class App {
+              user = signal({ name: 'Ana', visits: 1 });
+
+              visit() {
+                this.user.update((user) => ({ ...user, visits: user.visits + 1 }));
+              }
+            }
+        - name: user-card.ts
+          readonly: true
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-user-card',
+              template: `<p>{{ user().name }}: {{ user().visits }} visits</p>`,
+            })
+            export class UserCard {
+              readonly user = input.required<{ name: string; visits: number }>();
+            }
+      checks:
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "p", text: "Ana: 3 visits" }
+      rules:
+        - { kind: uses-call, name: update }
+es:
+  slug: onpush
+  title: OnPush
+  summary: Revisar solo lo que cambió, y por qué los datos se reemplazan en vez de modificarse.
+  steps:
+    intro:
+      title: Revisar menos
+      text: |
+        Con la estrategia **`OnPush`**, un componente solo se vuelve a revisar si:
+
+        - cambia una **entrada**, comparada por referencia;
+        - ocurre un **evento** en su plantilla;
+        - cambia una **señal** que lee, o llega un valor a `| async`.
+
+        Desde Angular 22, `OnPush` es la estrategia **por omisión**; la forma anterior ahora se llama `ChangeDetectionStrategy.Eager`. En versiones anteriores se activa así:
+
+        ```ts
+        @Component({
+          selector: 'app-card',
+          changeDetection: ChangeDetectionStrategy.OnPush,
+          template: '<p>{{ title() }}</p>',
+        })
+        export class Card {
+          readonly title = input.required<string>();
+        }
+        ```
+
+        La consecuencia: si **modificas** un arreglo u objeto, la referencia no cambia y el hijo no se entera. Crea uno nuevo.
+    reference:
+      title: El mismo arreglo
+      text: |
+        El botón agrega etiquetas, pero la lista del hijo no cambia.
+      instructions: |
+        En vez de `push`, guarda las etiquetas en una señal y reemplaza el arreglo con uno nuevo.
+      hints:
+        - "`tags = signal(['angular']);`"
+        - "`this.tags.update((tags) => [...tags, ...])`"
+        - "En la plantilla pasa `[tags]=\"tags()\"`."
+      explanation: |
+        El hijo recibe otra referencia: Angular sabe que cambió y lo revisa.
+      failure: La lista debe crecer, sin usar `push`.
+    computed:
+      title: Calcular una vez
+      text: |
+        `total()` es un método: se ejecuta en cada revisión de la plantilla, aunque los precios no cambien. La consola lo delata.
+      instructions: |
+        Convierte `total` en un `computed`, para que se calcule solo cuando cambien los precios.
+      hints:
+        - "`total = computed(() => { ... });`"
+        - El cuerpo es el mismo que el del método.
+        - La plantilla sigue llamando a `total()`.
+      explanation: |
+        `computed` guarda su resultado hasta que cambia alguna señal que leyó; cambiar el tema no lo recalcula.
+      failure: El total debe calcularse una sola vez, usando `computed`.
+    quiz:
+      title: Cuándo se revisa
+      text: |
+        Un componente con `OnPush`.
+      question: ¿Cuándo vuelve Angular a revisar su plantilla?
+      options:
+        - Siempre que cualquier parte de la aplicación cambie.
+        - Solo cuando se recarga la página.
+        - Cuando cambia una de sus entradas, ocurre un evento suyo o cambia una señal que lee.
+        - Nunca después de crearlo.
+      explanation: |
+        Así Angular se salta las ramas que no pudieron cambiar.
+    your-turn:
+      title: "Tu turno: las visitas"
+      text: |
+        `visit` modifica el objeto: ni la señal ni la tarjeta se enteran.
+      instructions: |
+        Actualiza `user` con un objeto nuevo que tenga una visita más.
+      hints:
+        - "Usa `this.user.update(...)`."
+        - "Copia con `{ ...user }` y cambia `visits`."
+        - "`this.user.update((user) => ({ ...user, visits: user.visits + 1 }))`"
+      explanation: |
+        Datos nuevos en vez de datos modificados: las señales y `OnPush` funcionan solas.
+      failure: "La tarjeta debe mostrar `Ana: 3 visits` después de dos visitas."
+en:
+  slug: onpush
+  title: OnPush
+  summary: Check only what changed, and why data gets replaced instead of modified.
+  steps:
+    intro:
+      title: Check less
+      text: |
+        With the **`OnPush`** strategy, a component is only checked again if:
+
+        - an **input** changes, compared by reference;
+        - an **event** happens in its template;
+        - a **signal** it reads changes, or a value arrives at `| async`.
+
+        Since Angular 22, `OnPush` is the **default** strategy; the old behavior is now called `ChangeDetectionStrategy.Eager`. In earlier versions you turn it on like this:
+
+        ```ts
+        @Component({
+          selector: 'app-card',
+          changeDetection: ChangeDetectionStrategy.OnPush,
+          template: '<p>{{ title() }}</p>',
+        })
+        export class Card {
+          readonly title = input.required<string>();
+        }
+        ```
+
+        The consequence: if you **modify** an array or object, the reference doesn't change and the child doesn't find out. Create a new one.
+    reference:
+      title: The same array
+      text: |
+        The button adds tags, but the child's list doesn't change.
+      instructions: |
+        Instead of `push`, keep the tags in a signal and replace the array with a new one.
+      hints:
+        - "`tags = signal(['angular']);`"
+        - "`this.tags.update((tags) => [...tags, ...])`"
+        - "In the template pass `[tags]=\"tags()\"`."
+      explanation: |
+        The child receives another reference: Angular knows it changed and checks it.
+      failure: The list must grow, without using `push`.
+    computed:
+      title: Compute once
+      text: |
+        `total()` is a method: it runs every time the template is checked, even if the prices don't change. The console gives it away.
+      instructions: |
+        Turn `total` into a `computed`, so it's only calculated when the prices change.
+      hints:
+        - "`total = computed(() => { ... });`"
+        - The body is the same as the method's.
+        - The template still calls `total()`.
+      explanation: |
+        `computed` keeps its result until some signal it read changes; changing the theme doesn't recompute it.
+      failure: The total must be calculated only once, using `computed`.
+    quiz:
+      title: When it's checked
+      text: |
+        A component with `OnPush`.
+      question: When does Angular check its template again?
+      options:
+        - Whenever any part of the application changes.
+        - Only when the page reloads.
+        - When one of its inputs changes, one of its events happens, or a signal it reads changes.
+        - Never after creating it.
+      explanation: |
+        That way Angular skips the branches that couldn't have changed.
+    your-turn:
+      title: "Your turn: the visits"
+      text: |
+        `visit` modifies the object: neither the signal nor the card finds out.
+      instructions: |
+        Update `user` with a new object that has one more visit.
+      hints:
+        - "Use `this.user.update(...)`."
+        - "Copy with `{ ...user }` and change `visits`."
+        - "`this.user.update((user) => ({ ...user, visits: user.visits + 1 }))`"
+      explanation: |
+        New data instead of modified data: signals and `OnPush` just work.
+      failure: "The card must show `Ana: 3 visits` after two visits."

@@ -1,0 +1,409 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: remove
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Chip } from './chip';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Chip],
+              template: `
+                @for (tag of tags(); track tag) {
+                  <app-chip [label]="tag" />
+                }
+              `,
+            })
+            export class App {
+              tags = signal(['news', 'sports', 'music']);
+
+              remove(tag: string) {
+                this.tags.update((list) => list.filter((item) => item !== tag));
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Chip } from './chip';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Chip],
+              template: `
+                @for (tag of tags(); track tag) {
+                  <app-chip [label]="tag" (removed)="remove(tag)" />
+                }
+              `,
+            })
+            export class App {
+              tags = signal(['news', 'sports', 'music']);
+
+              remove(tag: string) {
+                this.tags.update((list) => list.filter((item) => item !== tag));
+              }
+            }
+        - name: chip.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-chip',
+              template: `<span>{{ label() }}</span> <button>×</button>`,
+            })
+            export class Chip {
+              label = input.required<string>();
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-chip',
+              template: `<span>{{ label() }}</span> <button (click)="removed.emit()">×</button>`,
+            })
+            export class Chip {
+              label = input.required<string>();
+              removed = output<void>();
+            }
+      checks:
+        - render: { selector: "app-chip span", texts: ["news", "sports", "music"] }
+        - interact: [{ click: "app-chip:nth-of-type(2) button" }]
+        - render: { selector: "app-chip span", texts: ["news", "music"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: output }
+    - id: value
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Stars } from './stars';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stars],
+              template: `
+                <app-stars />
+                <p class="result">Your rating: {{ rating() }}</p>
+              `,
+            })
+            export class App {
+              rating = signal(0);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Stars } from './stars';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stars],
+              template: `
+                <app-stars (rated)="rating.set($event)" />
+                <p class="result">Your rating: {{ rating() }}</p>
+              `,
+            })
+            export class App {
+              rating = signal(0);
+            }
+        - name: stars.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-stars',
+              template: `
+                @for (value of [1, 2, 3, 4, 5]; track value) {
+                  <button>★</button>
+                }
+              `,
+            })
+            export class Stars {}
+          solution: |
+            import { Component, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-stars',
+              template: `
+                @for (value of [1, 2, 3, 4, 5]; track value) {
+                  <button (click)="rated.emit(value)">★</button>
+                }
+              `,
+            })
+            export class Stars {
+              rated = output<number>();
+            }
+      checks:
+        - interact: [{ click: "button:nth-of-type(4)" }]
+        - render: { selector: ".result", text: "Your rating: 4" }
+        - interact: [{ click: "button:nth-of-type(2)" }]
+        - render: { selector: ".result", text: "Your rating: 2" }
+      rules:
+        - { kind: template-uses, name: "$event" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+            import { SearchBox } from './search-box';
+
+            @Component({
+              selector: 'app-root',
+              imports: [SearchBox],
+              template: `
+                <app-search-box />
+                <ul>
+                  @for (city of matches(); track city) {
+                    <li>{{ city }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              cities = ['Puebla', 'Merida', 'Morelia', 'Oaxaca'];
+              query = signal('');
+              matches = computed(() =>
+                this.cities.filter((city) => city.toLowerCase().startsWith(this.query())),
+              );
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+            import { SearchBox } from './search-box';
+
+            @Component({
+              selector: 'app-root',
+              imports: [SearchBox],
+              template: `
+                <app-search-box (search)="query.set($event)" />
+                <ul>
+                  @for (city of matches(); track city) {
+                    <li>{{ city }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              cities = ['Puebla', 'Merida', 'Morelia', 'Oaxaca'];
+              query = signal('');
+              matches = computed(() =>
+                this.cities.filter((city) => city.toLowerCase().startsWith(this.query())),
+              );
+            }
+        - name: search-box.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-search-box',
+              template: `<input #box placeholder="City" />`,
+            })
+            export class SearchBox {}
+          solution: |
+            import { Component, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-search-box',
+              template: `
+                <input #box placeholder="City" (keydown.enter)="search.emit(box.value.toLowerCase())" />
+              `,
+            })
+            export class SearchBox {
+              search = output<string>();
+            }
+      checks:
+        - render: { selector: "li", count: 4 }
+        - interact: [{ type: "input", text: "Me" }, { press: "input", key: "Enter" }]
+        - render: { selector: "li", texts: ["Merida"] }
+      rules:
+        - { kind: uses-call, name: output }
+es:
+  slug: output
+  title: output()
+  summary: Avisar al componente padre de lo que pasa en el hijo, con o sin un valor.
+  steps:
+    intro:
+      title: Eventos hacia arriba
+      text: |
+        Cuando algo pasa en un hijo (un clic, un envío), el padre debe enterarse. Una **salida** es un evento propio del componente: se declara con `output()`, el hijo la dispara con `emit` y el padre la escucha con paréntesis.
+
+        ```ts
+        import { Component, output, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-question',
+          template: `<button (click)="answered.emit('yes')">Ask</button>`,
+        })
+        export class Question {
+          answered = output<string>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Question],
+          template: `
+            <app-question (answered)="reply.set($event)" />
+            <p>{{ reply() }}</p>
+          `,
+        })
+        export class App {
+          reply = signal('Waiting');
+        }
+        ```
+
+        ```text
+        Ask Waiting
+        ```
+
+        `$event` es el valor que se emitió. El hijo no sabe quién escucha ni qué hará: solo avisa.
+    remove:
+      title: Quitar una etiqueta
+      text: |
+        La lista vive en el padre. El botón `×` de cada etiqueta debe avisar para que el padre la quite.
+      instructions: |
+        En `chip.ts`, declara la salida `removed` y dispárala con el botón. En `app.ts`, llama a `remove(tag)` cuando llegue.
+      hints:
+        - "`removed = output<void>();`"
+        - "El botón: `(click)=\"removed.emit()\"`."
+        - "En el padre: `(removed)=\"remove(tag)\"`."
+      explanation: |
+        El hijo avisa sin cambiar nada; el padre, que es dueño de la lista, decide qué hacer.
+      failure: Al pulsar `×`, la etiqueta debe desaparecer, usando una salida.
+    value:
+      title: Emitir un valor
+      text: |
+        La salida puede llevar datos: aquí, cuántas estrellas se eligieron.
+      instructions: |
+        Declara `rated`, emite el número de la estrella al hacer clic y guarda en `rating` el valor que llegue.
+      hints:
+        - "`rated = output<number>();`"
+        - "Cada botón: `(click)=\"rated.emit(value)\"`."
+        - "En el padre: `(rated)=\"rating.set($event)\"`."
+      explanation: |
+        `$event` trae exactamente lo que el hijo pasó a `emit`, con su tipo.
+      failure: La calificación debe mostrar la estrella elegida, tomada de `$event`.
+    quiz:
+      title: Escuchar una salida
+      text: |
+        Piensa en la sintaxis del padre.
+      question: "Un hijo declara `closed = output()`. ¿Cómo lo escucha el padre?"
+      options:
+        - "`<app-panel [closed]=\"hide()\" />`"
+        - "`<app-panel on-closed=\"hide()\" />`"
+        - "`<app-panel (closed)=\"hide()\" />`"
+        - "`<app-panel closed.subscribe(hide) />`"
+      explanation: |
+        Las salidas se escuchan igual que los eventos del DOM, con paréntesis y el nombre de la salida.
+    your-turn:
+      title: "Tu turno: una caja de búsqueda"
+      text: |
+        Un componente de búsqueda reutilizable avisa qué buscar; quien lo usa decide cómo filtrar.
+      instructions: |
+        En `search-box.ts`, emite `search` con el texto en minúsculas al pulsar Enter. En `app.ts`, guarda lo que llegue en `query`.
+      hints:
+        - "`search = output<string>();`"
+        - "`(keydown.enter)=\"search.emit(box.value.toLowerCase())\"`"
+        - "En el padre: `(search)=\"query.set($event)\"`."
+      explanation: |
+        La caja no conoce las ciudades: serviría igual para productos o usuarios.
+      failure: Al buscar `Me` y pulsar Enter, debe quedar solo `Merida`.
+en:
+  slug: output
+  title: output()
+  summary: Tell the parent component what happens in the child, with or without a value.
+  steps:
+    intro:
+      title: Events going up
+      text: |
+        When something happens in a child (a click, a submit), the parent must find out. An **output** is the component's own event: it's declared with `output()`, the child fires it with `emit`, and the parent listens with parentheses.
+
+        ```ts
+        import { Component, output, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-question',
+          template: `<button (click)="answered.emit('yes')">Ask</button>`,
+        })
+        export class Question {
+          answered = output<string>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Question],
+          template: `
+            <app-question (answered)="reply.set($event)" />
+            <p>{{ reply() }}</p>
+          `,
+        })
+        export class App {
+          reply = signal('Waiting');
+        }
+        ```
+
+        ```text
+        Ask Waiting
+        ```
+
+        `$event` is the value that was emitted. The child doesn't know who listens or what they'll do: it just reports.
+    remove:
+      title: Removing a tag
+      text: |
+        The list lives in the parent. Each tag's `×` button must report it so the parent removes it.
+      instructions: |
+        In `chip.ts`, declare the `removed` output and fire it with the button. In `app.ts`, call `remove(tag)` when it arrives.
+      hints:
+        - "`removed = output<void>();`"
+        - "The button: `(click)=\"removed.emit()\"`."
+        - "In the parent: `(removed)=\"remove(tag)\"`."
+      explanation: |
+        The child reports without changing anything; the parent, which owns the list, decides what to do.
+      failure: Pressing `×`, the tag must disappear, using an output.
+    value:
+      title: Emitting a value
+      text: |
+        The output can carry data: here, how many stars were chosen.
+      instructions: |
+        Declare `rated`, emit the star's number on click, and store in `rating` the value that arrives.
+      hints:
+        - "`rated = output<number>();`"
+        - "Each button: `(click)=\"rated.emit(value)\"`."
+        - "In the parent: `(rated)=\"rating.set($event)\"`."
+      explanation: |
+        `$event` brings exactly what the child passed to `emit`, with its type.
+      failure: The rating must show the chosen star, taken from `$event`.
+    quiz:
+      title: Listening to an output
+      text: |
+        Think about the parent's syntax.
+      question: "A child declares `closed = output()`. How does the parent listen to it?"
+      options:
+        - "`<app-panel [closed]=\"hide()\" />`"
+        - "`<app-panel on-closed=\"hide()\" />`"
+        - "`<app-panel (closed)=\"hide()\" />`"
+        - "`<app-panel closed.subscribe(hide) />`"
+      explanation: |
+        Outputs are listened to just like DOM events, with parentheses and the output's name.
+    your-turn:
+      title: "Your turn: a search box"
+      text: |
+        A reusable search component reports what to look for; whoever uses it decides how to filter.
+      instructions: |
+        In `search-box.ts`, emit `search` with the text in lowercase when Enter is pressed. In `app.ts`, store what arrives in `query`.
+      hints:
+        - "`search = output<string>();`"
+        - "`(keydown.enter)=\"search.emit(box.value.toLowerCase())\"`"
+        - "In the parent: `(search)=\"query.set($event)\"`."
+      explanation: |
+        The box doesn't know the cities: it would work just as well for products or users.
+      failure: Searching `Me` and pressing Enter must leave only `Merida`.

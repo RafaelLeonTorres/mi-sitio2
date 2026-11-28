@@ -1,0 +1,382 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: fork
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/user, delay: 40, body: { name: Ana } }
+          - { path: /api/orders, delay: 90, body: [{ id: 1 }, { id: 2 }, { id: 3 }] }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { forkJoin, map } from 'rxjs';
+
+            interface User {
+              name: string;
+            }
+
+            interface Order {
+              id: number;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ summary() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+
+              summary = toSignal(this.http.get<User>('/api/user').pipe(map((user) => user.name)), {
+                initialValue: 'Loading...',
+              });
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { forkJoin, map } from 'rxjs';
+
+            interface User {
+              name: string;
+            }
+
+            interface Order {
+              id: number;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ summary() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+
+              summary = toSignal(
+                forkJoin({
+                  user: this.http.get<User>('/api/user'),
+                  orders: this.http.get<Order[]>('/api/orders'),
+                }).pipe(map(({ user, orders }) => `${user.name}: ${orders.length} orders`)),
+                { initialValue: 'Loading...' },
+              );
+            }
+      checks:
+        - { render: { selector: "p", text: "Ana: 3 orders" }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: forkJoin }
+    - id: latest
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/price, body: { price: 15 } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { combineLatest, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="quantity.update((n) => n + 1)">Add one</button>
+                <p>Total: {{ total() }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              quantity = signal(1);
+              private price$ = this.http.get<{ price: number }>('/api/price');
+
+              total = toSignal(this.price$.pipe(map(({ price }) => price * this.quantity())), {
+                initialValue: 0,
+              });
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { combineLatest, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="quantity.update((n) => n + 1)">Add one</button>
+                <p>Total: {{ total() }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              quantity = signal(1);
+              private price$ = this.http.get<{ price: number }>('/api/price');
+
+              total = toSignal(
+                combineLatest([this.price$, toObservable(this.quantity)]).pipe(
+                  map(([{ price }, quantity]) => price * quantity),
+                ),
+                { initialValue: 0 },
+              );
+            }
+      checks:
+        - { render: { selector: "p", text: "Total: 15" }, within: 2000 }
+        - interact: [{ click: "button" }]
+        - render: { selector: "p", text: "Total: 30" }
+        - requests: { url: /api/price, count: 1 }
+      rules:
+        - { kind: uses-call, name: combineLatest }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          books:
+            - { id: 1, title: Angular in Action }
+            - { id: 2, title: Java Concurrency }
+            - { id: 3, title: Learning TypeScript }
+        routes:
+          - { path: /api/books, collection: books }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { combineLatest, map } from 'rxjs';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              query = signal('');
+
+              books = toSignal(this.http.get<Book[]>('/api/books'), { initialValue: [] });
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { combineLatest, map } from 'rxjs';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              query = signal('');
+
+              books = toSignal(
+                combineLatest([this.http.get<Book[]>('/api/books'), toObservable(this.query)]).pipe(
+                  map(([books, query]) =>
+                    books.filter((book) => book.title.toLowerCase().includes(query.toLowerCase())),
+                  ),
+                ),
+                { initialValue: [] },
+              );
+            }
+      checks:
+        - { render: { selector: "li", count: 3 }, within: 2000 }
+        - interact: [{ type: "input", text: "JA" }]
+        - render: { selector: "li", texts: ["Java Concurrency"] }
+        - requests: { url: /api/books, count: 1 }
+      rules:
+        - { kind: uses-call, name: combineLatest }
+es:
+  slug: combinelatest-y-forkjoin
+  title: combineLatest y forkJoin
+  summary: Juntar varias fuentes, esperando el final de todas o reaccionando a cada cambio.
+  steps:
+    intro:
+      title: Varias fuentes
+      text: |
+        - **`forkJoin`** espera a que todas **terminen** y entrega una sola vez sus últimos valores. Es como `Promise.all`: ideal para varias peticiones.
+        - **`combineLatest`** espera el primer valor de cada una y luego entrega **cada vez que cualquiera cambia**, con el último de las demás.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { forkJoin, of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ data()?.name }} has {{ data()?.total }}</p>',
+        })
+        export class App {
+          data = toSignal(forkJoin({ name: of('Ana'), total: of(3) }));
+        }
+        ```
+
+        ```text
+        Ana has 3
+        ```
+
+        Con señales, combinar dos valores suele ser un `computed`; estos operadores sirven cuando las fuentes son observables.
+    fork:
+      title: El resumen completo
+      text: |
+        La pantalla debe mostrar el nombre y cuántos pedidos tiene, pero solo pide el usuario.
+      instructions: |
+        Pide `/api/user` y `/api/orders` juntos con `forkJoin` y muestra `Ana: 3 orders`.
+      hints:
+        - "`forkJoin({ user: ..., orders: ... })`"
+        - "En `map` recibes `{ user, orders }`."
+        - "`${user.name}: ${orders.length} orders`"
+      explanation: |
+        Las dos peticiones salen a la vez y el resultado llega cuando terminó la más lenta.
+      failure: "Debe verse `Ana: 3 orders`, con las dos peticiones juntas."
+    latest:
+      title: Precio y cantidad
+      text: |
+        El precio viene del servidor y la cantidad cambia con un botón; el total solo se calcula una vez.
+      instructions: |
+        Combina `price$` con la cantidad (como observable) para recalcular el total en cada cambio.
+      hints:
+        - "`toObservable(this.quantity)` convierte la señal."
+        - "`combineLatest([this.price$, ...])`"
+        - "En `map`: `([{ price }, quantity]) => price * quantity`."
+      explanation: |
+        `combineLatest` guarda el precio recibido: al cambiar la cantidad no se vuelve a pedir.
+      failure: El total debe cambiar al agregar, y el precio pedirse una sola vez.
+    quiz:
+      title: Tres catálogos
+      text: |
+        Una pantalla de captura.
+      question: Necesitas tres catálogos del servidor y mostrar el formulario cuando los tres hayan llegado. ¿Qué usas?
+      options:
+        - "`combineLatest`, para recibir cada cambio"
+        - "`forkJoin`"
+        - "Tres `subscribe` por separado"
+        - "`switchMap`"
+      explanation: |
+        Las peticiones terminan solas: `forkJoin` entrega todo junto una vez, justo cuando se necesita.
+    your-turn:
+      title: "Tu turno: filtrar sin volver a pedir"
+      text: |
+        La lista se pide una vez; el filtro se escribe muchas.
+      instructions: |
+        Combina la petición con el texto de búsqueda y muestra solo los títulos que lo contienen, sin distinguir mayúsculas.
+      hints:
+        - "`combineLatest([this.http.get<Book[]>('/api/books'), toObservable(this.query)])`"
+        - "En `map` recibes `([books, query])`."
+        - "Compara con `toLowerCase()` en ambos lados."
+      explanation: |
+        Escribir cambia solo el texto; la respuesta del servidor se reutiliza.
+      failure: El filtro debe funcionar y los libros pedirse una sola vez.
+en:
+  slug: combinelatest-and-forkjoin
+  title: combineLatest and forkJoin
+  summary: Join several sources, waiting for all to finish or reacting to every change.
+  steps:
+    intro:
+      title: Several sources
+      text: |
+        - **`forkJoin`** waits until all of them **finish** and delivers their last values once. It's like `Promise.all`: ideal for several requests.
+        - **`combineLatest`** waits for the first value of each one and then delivers **every time any of them changes**, with the latest from the others.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { forkJoin, of } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ data()?.name }} has {{ data()?.total }}</p>',
+        })
+        export class App {
+          data = toSignal(forkJoin({ name: of('Ana'), total: of(3) }));
+        }
+        ```
+
+        ```text
+        Ana has 3
+        ```
+
+        With signals, combining two values is usually a `computed`; these operators help when the sources are observables.
+    fork:
+      title: The complete summary
+      text: |
+        The screen must show the name and how many orders they have, but it only requests the user.
+      instructions: |
+        Request `/api/user` and `/api/orders` together with `forkJoin` and show `Ana: 3 orders`.
+      hints:
+        - "`forkJoin({ user: ..., orders: ... })`"
+        - "In `map` you receive `{ user, orders }`."
+        - "`${user.name}: ${orders.length} orders`"
+      explanation: |
+        Both requests go out at once and the result arrives when the slowest one finished.
+      failure: "`Ana: 3 orders` must show, with both requests together."
+    latest:
+      title: Price and quantity
+      text: |
+        The price comes from the server and the quantity changes with a button; the total is only computed once.
+      instructions: |
+        Combine `price$` with the quantity (as an observable) to recompute the total on every change.
+      hints:
+        - "`toObservable(this.quantity)` converts the signal."
+        - "`combineLatest([this.price$, ...])`"
+        - "In `map`: `([{ price }, quantity]) => price * quantity`."
+      explanation: |
+        `combineLatest` keeps the price it received: changing the quantity doesn't request it again.
+      failure: The total must change when adding, and the price be requested only once.
+    quiz:
+      title: Three catalogs
+      text: |
+        A data entry screen.
+      question: You need three catalogs from the server and to show the form once all three have arrived. What do you use?
+      options:
+        - "`combineLatest`, to receive every change"
+        - "`forkJoin`"
+        - "Three separate `subscribe` calls"
+        - "`switchMap`"
+      explanation: |
+        Requests finish on their own: `forkJoin` delivers everything together once, right when it's needed.
+    your-turn:
+      title: "Your turn: filter without requesting again"
+      text: |
+        The list is requested once; the filter is typed many times.
+      instructions: |
+        Combine the request with the search text and show only the titles that contain it, ignoring case.
+      hints:
+        - "`combineLatest([this.http.get<Book[]>('/api/books'), toObservable(this.query)])`"
+        - "In `map` you receive `([books, query])`."
+        - "Compare with `toLowerCase()` on both sides."
+      explanation: |
+        Typing only changes the text; the server response is reused.
+      failure: The filter must work and the books be requested only once.

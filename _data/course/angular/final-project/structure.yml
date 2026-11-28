@@ -1,0 +1,431 @@
+shared:
+  minutes: 20
+  steps:
+    - id: intro
+      kind: read
+    - id: list
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              template: `<h1>My tasks</h1>`,
+              styles: `
+                .done {
+                  text-decoration: line-through;
+                }
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>My tasks</h1>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li [class.done]="task.done">{{ task.title }}</li>
+                  } @empty {
+                    <li>No tasks yet</li>
+                  }
+                </ul>
+              `,
+              styles: `
+                .done {
+                  text-decoration: line-through;
+                }
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+            }
+        - name: tasks.ts
+          readonly: true
+          starter: |
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            export const TASKS: Task[] = [
+              { id: 1, title: 'Sketch the screens', done: true },
+              { id: 2, title: 'Write the components', done: false },
+            ];
+      checks:
+        - render: { selector: "li", texts: ["Sketch the screens", "Write the components"] }
+        - render: { selector: "li:nth-of-type(1)", class: "done" }
+        - render: { selector: "li:nth-of-type(2)", noClass: "done" }
+      rules:
+        - { kind: template-uses, name: "@empty" }
+    - id: item
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+            import { TaskItem } from './task-item';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TaskItem],
+              template: `
+                <h1>My tasks</h1>
+                <p>Pending: {{ pending() }}</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li><app-task-item [task]="task" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+            import { TaskItem } from './task-item';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TaskItem],
+              template: `
+                <h1>My tasks</h1>
+                <p>Pending: {{ pending() }}</p>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li><app-task-item [task]="task" (toggled)="toggle(task.id)" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+              pending = computed(() => this.tasks().filter((task) => !task.done).length);
+
+              toggle(id: number) {
+                this.tasks.update((tasks) =>
+                  tasks.map((task) => (task.id === id ? { ...task, done: !task.done } : task)),
+                );
+              }
+            }
+        - name: task-item.ts
+          starter: |
+            import { Component, input, output } from '@angular/core';
+            import { Task } from './tasks';
+
+            @Component({
+              selector: 'app-task-item',
+              template: `<span>{{ task().title }}</span>`,
+            })
+            export class TaskItem {
+              readonly task = input.required<Task>();
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+            import { Task } from './tasks';
+
+            @Component({
+              selector: 'app-task-item',
+              template: `
+                <label>
+                  <input type="checkbox" [checked]="task().done" (change)="toggled.emit()" />
+                  {{ task().title }}
+                </label>
+              `,
+            })
+            export class TaskItem {
+              readonly task = input.required<Task>();
+              readonly toggled = output();
+            }
+        - name: tasks.ts
+          readonly: true
+          starter: |
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            export const TASKS: Task[] = [
+              { id: 1, title: 'Sketch the screens', done: true },
+              { id: 2, title: 'Write the components', done: false },
+            ];
+      checks:
+        - render: { selector: "p", text: "Pending: 1" }
+        - render: { selector: "li:nth-of-type(1) input", checked: true }
+        - interact: [{ click: "li:nth-of-type(2) input" }]
+        - render: { selector: "p", text: "Pending: 0" }
+      rules:
+        - { kind: uses-call, name: output }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { TaskItem } from './task-item';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TaskItem],
+              template: `
+                <h1>My tasks</h1>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li><app-task-item [task]="task" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { TaskItem } from './task-item';
+            import { Task, TASKS } from './tasks';
+
+            @Component({
+              selector: 'app-root',
+              imports: [TaskItem],
+              template: `
+                <h1>My tasks</h1>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li><app-task-item [task]="task" (removed)="remove(task.id)" /></li>
+                  } @empty {
+                    <li>No tasks left</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              tasks = signal<Task[]>(TASKS);
+
+              remove(id: number) {
+                this.tasks.update((tasks) => tasks.filter((task) => task.id !== id));
+              }
+            }
+        - name: task-item.ts
+          starter: |
+            import { Component, input, output } from '@angular/core';
+            import { Task } from './tasks';
+
+            @Component({
+              selector: 'app-task-item',
+              template: `<span>{{ task().title }}</span>`,
+            })
+            export class TaskItem {
+              readonly task = input.required<Task>();
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+            import { Task } from './tasks';
+
+            @Component({
+              selector: 'app-task-item',
+              template: `
+                <span>{{ task().title }}</span>
+                <button (click)="removed.emit()">Delete</button>
+              `,
+            })
+            export class TaskItem {
+              readonly task = input.required<Task>();
+              readonly removed = output();
+            }
+        - name: tasks.ts
+          readonly: true
+          starter: |
+            export interface Task {
+              id: number;
+              title: string;
+              done: boolean;
+            }
+
+            export const TASKS: Task[] = [
+              { id: 1, title: 'Sketch the screens', done: true },
+              { id: 2, title: 'Write the components', done: false },
+            ];
+      checks:
+        - interact: [{ click: "li:nth-of-type(1) button" }]
+        - render: { selector: "li", count: 1 }
+        - render: { selector: "li", contains: "Write the components" }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", text: "No tasks left" }
+      rules:
+        - { kind: uses-call, name: output }
+        - { kind: uses-call, name: filter }
+es:
+  slug: lista-de-tareas-la-estructura
+  title: "Lista de tareas: la estructura"
+  summary: Empieza el proyecto final con la lista, un componente por tarea y la comunicación entre ambos.
+  steps:
+    intro:
+      title: El proyecto
+      text: |
+        En tres lecciones armarás una **lista de tareas** con lo visto en el curso:
+
+        1. **La estructura:** la lista y un componente por tarea.
+        2. **El estado y los servicios:** un servicio con señales que guarda las tareas.
+        3. **Formularios y rutas:** agregar tareas y ver el detalle de cada una.
+
+        Cada ejercicio parte de una versión que ya funciona a medias. La forma de las tareas está en `tasks.ts`:
+
+        ```ts
+        export interface Task {
+          id: number;
+          title: string;
+          done: boolean;
+        }
+        ```
+    list:
+      title: La lista
+      text: |
+        Ya hay tareas, pero no se muestran.
+      instructions: |
+        Muestra cada tarea en un `li` con su título, marca las terminadas con la clase `done` y escribe `No tasks yet` si no hay ninguna.
+      hints:
+        - "`@for (task of tasks(); track task.id) { ... } @empty { ... }`"
+        - "`[class.done]=\"task.done\"`"
+        - "Dentro de `@empty`: `<li>No tasks yet</li>`."
+      explanation: |
+        `track task.id` reconoce cada tarea y `@empty` cubre la lista vacía.
+      failure: Deben verse las dos tareas, la primera marcada, y un bloque `@empty`.
+    item:
+      title: Un componente por tarea
+      text: |
+        `TaskItem` recibe la tarea, pero no puede marcarla.
+      instructions: |
+        En `TaskItem`, muestra una casilla marcada según `done` y avisa con la salida `toggled` al cambiarla. En `App`, escucha `toggled` y llama a `toggle`.
+      hints:
+        - "`readonly toggled = output();`"
+        - "`<input type=\"checkbox\" [checked]=\"task().done\" (change)=\"toggled.emit()\" />`"
+        - "En `App`: `(toggled)=\"toggle(task.id)\"`."
+      explanation: |
+        El hijo muestra y avisa; el padre, dueño de la lista, decide qué cambia.
+      failure: Marcar la casilla debe bajar los pendientes, con una salida `toggled`.
+    quiz:
+      title: Quién cambia la lista
+      text: |
+        Un acuerdo que ordena el proyecto.
+      question: En esta estructura, ¿quién debe cambiar la lista de tareas?
+      options:
+        - "`TaskItem`, modificando `task().done`"
+        - "`App`, al recibir el aviso de `TaskItem`"
+        - El navegador, al marcar la casilla
+        - Cualquiera de los dos
+      explanation: |
+        Si cada componente modificara los datos por su cuenta, sería difícil saber de dónde viene cada cambio.
+    your-turn:
+      title: "Tu turno: borrar tareas"
+      text: |
+        Falta quitar tareas de la lista.
+      instructions: |
+        Agrega en `TaskItem` un botón `Delete` que avise con `removed`, quita la tarea en `App` y muestra `No tasks left` cuando no quede ninguna.
+      hints:
+        - "`readonly removed = output();` y un botón que llame `removed.emit()`."
+        - "En `App`: `this.tasks.update((tasks) => tasks.filter((task) => task.id !== id))`."
+        - "Agrega `@empty { <li>No tasks left</li> }`."
+      explanation: |
+        Filtrar crea un arreglo nuevo sin esa tarea, y la señal actualiza la pantalla.
+      failure: Cada botón debe borrar su tarea y al final verse `No tasks left`.
+en:
+  slug: task-list-the-structure
+  title: "Task list: the structure"
+  summary: Start the final project with the list, a component per task, and how they talk.
+  steps:
+    intro:
+      title: The project
+      text: |
+        In three lessons you'll build a **task list** with what you've seen in the course:
+
+        1. **The structure:** the list and a component per task.
+        2. **State and services:** a service with signals that keeps the tasks.
+        3. **Forms and routes:** adding tasks and seeing each one's detail.
+
+        Each exercise starts from a version that already half works. The shape of a task is in `tasks.ts`:
+
+        ```ts
+        export interface Task {
+          id: number;
+          title: string;
+          done: boolean;
+        }
+        ```
+    list:
+      title: The list
+      text: |
+        There are tasks, but they don't show.
+      instructions: |
+        Show each task in an `li` with its title, mark finished ones with the `done` class, and write `No tasks yet` if there are none.
+      hints:
+        - "`@for (task of tasks(); track task.id) { ... } @empty { ... }`"
+        - "`[class.done]=\"task.done\"`"
+        - "Inside `@empty`: `<li>No tasks yet</li>`."
+      explanation: |
+        `track task.id` recognizes each task and `@empty` covers the empty list.
+      failure: Both tasks must show, the first one marked, and there must be an `@empty` block.
+    item:
+      title: A component per task
+      text: |
+        `TaskItem` receives the task, but can't mark it.
+      instructions: |
+        In `TaskItem`, show a checkbox checked according to `done` and notify with the `toggled` output when it changes. In `App`, listen to `toggled` and call `toggle`.
+      hints:
+        - "`readonly toggled = output();`"
+        - "`<input type=\"checkbox\" [checked]=\"task().done\" (change)=\"toggled.emit()\" />`"
+        - "In `App`: `(toggled)=\"toggle(task.id)\"`."
+      explanation: |
+        The child shows and notifies; the parent, who owns the list, decides what changes.
+      failure: Checking the box must lower the pending count, with a `toggled` output.
+    quiz:
+      title: Who changes the list
+      text: |
+        An agreement that keeps the project tidy.
+      question: In this structure, who should change the task list?
+      options:
+        - "`TaskItem`, by modifying `task().done`"
+        - "`App`, when `TaskItem` notifies it"
+        - The browser, when the box is checked
+        - Either of the two
+      explanation: |
+        If each component modified the data on its own, it would be hard to tell where each change comes from.
+    your-turn:
+      title: "Your turn: delete tasks"
+      text: |
+        Removing tasks from the list is missing.
+      instructions: |
+        Add a `Delete` button in `TaskItem` that notifies with `removed`, remove the task in `App`, and show `No tasks left` when none remain.
+      hints:
+        - "`readonly removed = output();` and a button that calls `removed.emit()`."
+        - "In `App`: `this.tasks.update((tasks) => tasks.filter((task) => task.id !== id))`."
+        - "Add `@empty { <li>No tasks left</li> }`."
+      explanation: |
+        Filtering creates a new array without that task, and the signal updates the screen.
+      failure: Each button must delete its task and `No tasks left` show at the end.

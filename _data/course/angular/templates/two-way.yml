@@ -1,0 +1,328 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: ngmodel
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [],
+              template: `
+                <input id="name" [value]="name" />
+                <p class="greeting">Hello, {{ name }}</p>
+              `,
+            })
+            export class App {
+              name = 'Ana';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <input id="name" [(ngModel)]="name" />
+                <p class="greeting">Hello, {{ name }}</p>
+              `,
+            })
+            export class App {
+              name = 'Ana';
+            }
+      checks:
+        - render: { selector: "#name", value: "Ana" }
+        - interact: [{ type: "#name", text: "Luis" }]
+        - render: { selector: ".greeting", text: "Hello, Luis" }
+        - console: { errors: none }
+      rules:
+        - { kind: template-uses, name: "[(ngModel)]" }
+    - id: model
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Stepper } from './stepper';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stepper],
+              template: `
+                <app-stepper />
+                <p class="total">Quantity: {{ quantity() }}</p>
+              `,
+            })
+            export class App {
+              quantity = signal(1);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Stepper } from './stepper';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stepper],
+              template: `
+                <app-stepper [(value)]="quantity" />
+                <p class="total">Quantity: {{ quantity() }}</p>
+              `,
+            })
+            export class App {
+              quantity = signal(1);
+            }
+        - name: stepper.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-stepper',
+              template: `
+                <button class="minus" (click)="value.set(value() - 1)">-</button>
+                <span>{{ value() }}</span>
+                <button class="plus" (click)="value.set(value() + 1)">+</button>
+              `,
+            })
+            export class Stepper {
+              value = signal(0);
+            }
+          solution: |
+            import { Component, model } from '@angular/core';
+
+            @Component({
+              selector: 'app-stepper',
+              template: `
+                <button class="minus" (click)="value.set(value() - 1)">-</button>
+                <span>{{ value() }}</span>
+                <button class="plus" (click)="value.set(value() + 1)">+</button>
+              `,
+            })
+            export class Stepper {
+              value = model(0);
+            }
+      checks:
+        - render: { selector: "app-stepper span", text: "1" }
+        - interact: [{ click: ".plus" }, { click: ".plus" }]
+        - render: { selector: ".total", text: "Quantity: 3" }
+        - render: { selector: "app-stepper span", text: "3" }
+      rules:
+        - { kind: uses-call, name: model }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <label>Celsius <input id="celsius" type="number" /></label>
+                <p class="result">32 °F</p>
+              `,
+            })
+            export class App {
+              celsius = 0;
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule],
+              template: `
+                <label>Celsius <input id="celsius" type="number" [(ngModel)]="celsius" /></label>
+                <p class="result">{{ celsius * 9 / 5 + 32 }} °F</p>
+              `,
+            })
+            export class App {
+              celsius = 0;
+            }
+      checks:
+        - render: { selector: ".result", text: "32 °F" }
+        - interact: [{ type: "#celsius", text: "100" }]
+        - render: { selector: ".result", text: "212 °F" }
+        - console: { errors: none }
+es:
+  slug: enlace-de-dos-vias
+  title: Enlace de dos vías (model() y ngModel)
+  summary: Mantener sincronizados un dato y un control, en un formulario o entre componentes.
+  steps:
+    intro:
+      title: Ida y vuelta
+      text: |
+        Un enlace **de dos vías** une las dos direcciones: el dato se muestra en el control y los cambios del control actualizan el dato. Se escribe con corchetes y paréntesis juntos: `[( )]`.
+
+        En un campo de formulario se usa `[(ngModel)]`, que viene en `FormsModule`:
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [FormsModule],
+          template: `
+            <input [(ngModel)]="name" />
+            <p>Hello, {{ name }}</p>
+          `,
+        })
+        export class App {
+          name = 'Ana';
+        }
+        ```
+
+        ```text
+        Hello, Ana
+        ```
+
+        Escribe en el campo y el saludo cambia con cada tecla.
+    ngmodel:
+      title: Un campo sincronizado
+      text: |
+        Con solo `[value]`, el campo muestra el dato pero no lo actualiza.
+      instructions: |
+        Usa un enlace de dos vías con `ngModel` para que el saludo siga lo que se escribe.
+      hints:
+        - "Importa `FormsModule` desde `@angular/forms` y agrégalo a `imports`."
+        - "Cambia `[value]` por `[(ngModel)]`."
+        - "`<input id=\"name\" [(ngModel)]=\"name\" />`"
+      explanation: |
+        `[(ngModel)]="name"` escribe `name` en el campo y, en cada cambio, guarda lo escrito en `name`.
+      failure: El campo debe usar `[(ngModel)]` y el saludo, seguir lo que escribas.
+    model:
+      title: Dos vías entre componentes
+      text: |
+        Un componente propio ofrece enlace de dos vías declarando una señal con `model()`. El padre la enlaza con `[(value)]`, y los cambios del hijo llegan a la señal del padre.
+      instructions: |
+        En `stepper.ts`, haz que `value` sea un `model()`. En `app.ts`, enlázalo de dos vías con `quantity`.
+      hints:
+        - "`model` se importa de `@angular/core`."
+        - "`value = model(0);`"
+        - "En el padre: `<app-stepper [(value)]=\"quantity\" />`, sin paréntesis después de `quantity`."
+      explanation: |
+        `model()` crea una entrada y una salida a la vez. Al pasar la señal (sin llamarla), el padre y el hijo comparten el valor en las dos direcciones.
+      failure: Los botones del hijo deben cambiar la cantidad que muestra el padre, usando `model()`.
+    quiz:
+      title: Qué abrevia
+      text: |
+        El enlace de dos vías es una abreviatura.
+      question: "¿A qué equivale `<input [(ngModel)]=\"name\" />`?"
+      options:
+        - "`<input [ngModel]=\"name\" />`"
+        - "`<input (ngModel)=\"name\" />`"
+        - "`<input value=\"name\" />`"
+        - "`<input [ngModel]=\"name\" (ngModelChange)=\"name = $event\" />`"
+      explanation: |
+        La propiedad `ngModel` lleva el valor al control, y el evento `ngModelChange` trae el nuevo valor. `[( )]` junta los dos.
+    your-turn:
+      title: "Tu turno: grados"
+      text: |
+        Con un campo numérico, `ngModel` guarda un número, así que puedes hacer cuentas directamente.
+      instructions: |
+        Enlaza el campo con `celsius` y muestra en `.result` los grados Fahrenheit: `celsius * 9 / 5 + 32`, seguido de ` °F`.
+      hints:
+        - "Necesitas `FormsModule` y `[(ngModel)]=\"celsius\"`."
+        - La cuenta puede ir en la interpolación.
+        - "`<p class=\"result\">{{ celsius * 9 / 5 + 32 }} °F</p>`"
+      explanation: |
+        El valor fluye del campo al dato y del dato al texto, sin una sola línea que lea el DOM.
+      failure: Al escribir 100 debe verse `212 °F`.
+en:
+  slug: two-way-binding
+  title: Two-way binding (model() and ngModel)
+  summary: Keep a piece of data and a control in sync, in a form or between components.
+  steps:
+    intro:
+      title: There and back
+      text: |
+        A **two-way** binding joins both directions: the data is shown in the control and the control's changes update the data. It's written with brackets and parentheses together: `[( )]`.
+
+        In a form field you use `[(ngModel)]`, which comes with `FormsModule`:
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormsModule } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          imports: [FormsModule],
+          template: `
+            <input [(ngModel)]="name" />
+            <p>Hello, {{ name }}</p>
+          `,
+        })
+        export class App {
+          name = 'Ana';
+        }
+        ```
+
+        ```text
+        Hello, Ana
+        ```
+
+        Type in the field and the greeting changes with every key.
+    ngmodel:
+      title: A synced field
+      text: |
+        With only `[value]`, the field shows the data but doesn't update it.
+      instructions: |
+        Use a two-way binding with `ngModel` so the greeting follows what's typed.
+      hints:
+        - "Import `FormsModule` from `@angular/forms` and add it to `imports`."
+        - "Change `[value]` to `[(ngModel)]`."
+        - "`<input id=\"name\" [(ngModel)]=\"name\" />`"
+      explanation: |
+        `[(ngModel)]="name"` writes `name` into the field and, on every change, stores what was typed in `name`.
+      failure: The field must use `[(ngModel)]` and the greeting must follow what you type.
+    model:
+      title: Two-way between components
+      text: |
+        Your own component offers two-way binding by declaring a signal with `model()`. The parent binds it with `[(value)]`, and the child's changes reach the parent's signal.
+      instructions: |
+        In `stepper.ts`, make `value` a `model()`. In `app.ts`, bind it two-way to `quantity`.
+      hints:
+        - "`model` is imported from `@angular/core`."
+        - "`value = model(0);`"
+        - "In the parent: `<app-stepper [(value)]=\"quantity\" />`, without parentheses after `quantity`."
+      explanation: |
+        `model()` creates an input and an output at once. By passing the signal (without calling it), parent and child share the value in both directions.
+      failure: The child's buttons must change the quantity the parent shows, using `model()`.
+    quiz:
+      title: What it abbreviates
+      text: |
+        Two-way binding is a shorthand.
+      question: "What is `<input [(ngModel)]=\"name\" />` equivalent to?"
+      options:
+        - "`<input [ngModel]=\"name\" />`"
+        - "`<input (ngModel)=\"name\" />`"
+        - "`<input value=\"name\" />`"
+        - "`<input [ngModel]=\"name\" (ngModelChange)=\"name = $event\" />`"
+      explanation: |
+        The `ngModel` property takes the value to the control, and the `ngModelChange` event brings the new value back. `[( )]` joins the two.
+    your-turn:
+      title: "Your turn: degrees"
+      text: |
+        With a number field, `ngModel` stores a number, so you can do math directly.
+      instructions: |
+        Bind the field to `celsius` and show in `.result` the degrees Fahrenheit: `celsius * 9 / 5 + 32`, followed by ` °F`.
+      hints:
+        - "You need `FormsModule` and `[(ngModel)]=\"celsius\"`."
+        - The calculation can go in the interpolation.
+        - "`<p class=\"result\">{{ celsius * 9 / 5 + 32 }} °F</p>`"
+      explanation: |
+        The value flows from the field to the data and from the data to the text, without a single line that reads the DOM.
+      failure: Typing 100 must show `212 °F`.

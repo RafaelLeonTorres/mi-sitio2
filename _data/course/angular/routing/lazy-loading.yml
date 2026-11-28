@@ -1,0 +1,304 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: component
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `<a routerLink="/admin">Admin</a> <router-outlet />`,
+            })
+            export class App {}
+        - name: admin.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-admin', template: '<h2>Admin area</h2>' })
+            export class Admin {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Admin } from './admin';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([{ path: 'admin', component: Admin }])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  { path: 'admin', loadComponent: () => import('./admin').then((m) => m.Admin) },
+                ]),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a" }]
+        - render: { selector: "h2", text: "Admin area" }
+      rules:
+        - { kind: uses-syntax, name: ImportKeyword }
+        - { kind: avoids-import, name: Admin, file: app.config.ts }
+    - id: children
+      kind: exercise
+      mode: component
+      url: /shop/offers
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: shop.routes.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Routes } from '@angular/router';
+
+            @Component({ selector: 'app-offers', template: '<h2>Offers</h2>' })
+            export class Offers {}
+
+            export const SHOP_ROUTES: Routes = [];
+          solution: |
+            import { Component } from '@angular/core';
+            import { Routes } from '@angular/router';
+
+            @Component({ selector: 'app-offers', template: '<h2>Offers</h2>' })
+            export class Offers {}
+
+            export const SHOP_ROUTES: Routes = [{ path: 'offers', component: Offers }];
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([
+                  {
+                    path: 'shop',
+                    loadChildren: () => import('./shop.routes').then((m) => m.SHOP_ROUTES),
+                  },
+                ]),
+              ],
+            };
+      checks:
+        - render: { selector: "h2", text: "Offers" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-syntax, name: ImportKeyword }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /help
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: help.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-help', template: '<h2>How can we help?</h2>' })
+            export class Help {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-help', template: '<h2>How can we help?</h2>' })
+            export default class Help {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([{ path: 'help', loadComponent: () => import('./help') }])],
+            };
+      checks:
+        - render: { selector: "h2", text: "How can we help?" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-syntax, name: DefaultKeyword }
+es:
+  slug: carga-diferida
+  title: Carga diferida
+  summary: Descargar cada sección solo cuando se visita, con loadComponent y loadChildren.
+  steps:
+    intro:
+      title: Descargar lo que se usa
+      text: |
+        Si todas las pantallas van en un solo archivo, quien entra descarga también las que no verá. Con **carga diferida**, el compilador separa cada sección y la descarga al visitarla.
+
+        ```ts
+        { path: 'admin', loadComponent: () => import('./admin').then((m) => m.Admin) },
+        { path: 'shop', loadChildren: () => import('./shop.routes').then((m) => m.SHOP_ROUTES) },
+        ```
+
+        `import('./archivo')` es la forma **dinámica**: devuelve una promesa con el módulo. Si el archivo exporta su clase con `export default`, basta `loadComponent: () => import('./help')`.
+
+        En este curso todo se compila a la vez, así que aquí practicas la configuración; el ahorro se ve en un proyecto real.
+    component:
+      title: Una pantalla aparte
+      text: |
+        El área de administración se importa de forma estática: se descargaría con la aplicación.
+      instructions: |
+        Cambia la ruta para cargar `Admin` con `loadComponent` e `import()` dinámico, sin importarlo arriba.
+      hints:
+        - Quita el `import { Admin }`.
+        - "`loadComponent: () => import('./admin').then((m) => m.Admin)`"
+        - La función solo se ejecuta al visitar la ruta.
+      explanation: |
+        Al no haber un import estático, el compilador puede poner `admin.ts` en su propio archivo.
+      failure: La ruta debe cargar `Admin` con `loadComponent` e `import()`, sin importarlo arriba.
+    children:
+      title: Un grupo de rutas
+      text: |
+        Una sección con varias pantallas se carga entera con `loadChildren`.
+      instructions: |
+        En `shop.routes.ts`, define la ruta `offers`; en `app.config.ts`, carga las rutas de `shop` de forma diferida.
+      hints:
+        - "`export const SHOP_ROUTES: Routes = [{ path: 'offers', component: Offers }];`"
+        - "La ruta `shop` usa `loadChildren`."
+        - "`loadChildren: () => import('./shop.routes').then((m) => m.SHOP_ROUTES)`"
+      explanation: |
+        Las rutas de la tienda son relativas a `shop`: `offers` queda en `/shop/offers`.
+      failure: "`/shop/offers` debe mostrar las ofertas, cargadas con `loadChildren`."
+    quiz:
+      title: La ventaja
+      text: |
+        Piensa en la primera visita.
+      question: ¿Qué se gana con la carga diferida de una sección?
+      options:
+        - La primera carga de la aplicación descarga menos.
+        - La sección se ve más rápido que las demás siempre.
+        - Las peticiones HTTP tardan menos.
+        - Los usuarios no pueden ver el código.
+      explanation: |
+        El código de la sección se descarga la primera vez que se visita; quienes no la visitan no la pagan.
+    your-turn:
+      title: "Tu turno: export default"
+      text: |
+        La forma más corta de una ruta diferida.
+      instructions: |
+        Exporta `Help` por omisión y cárgalo en la ruta `help` con `loadComponent: () => import('./help')`.
+      hints:
+        - "`export default class Help {}`"
+        - La ruta no necesita `.then`.
+        - "`{ path: 'help', loadComponent: () => import('./help') }`"
+      explanation: |
+        El enrutador toma la exportación por omisión del módulo cargado.
+      failure: La ruta `help` debe cargar la exportación por omisión.
+en:
+  slug: lazy-loading
+  title: Lazy loading
+  summary: Download each section only when visited, with loadComponent and loadChildren.
+  steps:
+    intro:
+      title: Download what's used
+      text: |
+        If every screen goes in a single file, whoever arrives also downloads the ones they won't see. With **lazy loading**, the compiler splits each section and downloads it when visited.
+
+        ```ts
+        { path: 'admin', loadComponent: () => import('./admin').then((m) => m.Admin) },
+        { path: 'shop', loadChildren: () => import('./shop.routes').then((m) => m.SHOP_ROUTES) },
+        ```
+
+        `import('./file')` is the **dynamic** form: it returns a promise with the module. If the file exports its class with `export default`, `loadComponent: () => import('./help')` is enough.
+
+        In this course everything compiles at once, so here you practice the configuration; the savings show in a real project.
+    component:
+      title: A separate screen
+      text: |
+        The admin area is imported statically: it would be downloaded with the application.
+      instructions: |
+        Change the route to load `Admin` with `loadComponent` and a dynamic `import()`, without importing it at the top.
+      hints:
+        - Remove the `import { Admin }`.
+        - "`loadComponent: () => import('./admin').then((m) => m.Admin)`"
+        - The function only runs when the route is visited.
+      explanation: |
+        With no static import, the compiler can put `admin.ts` in its own file.
+      failure: The route must load `Admin` with `loadComponent` and `import()`, without importing it at the top.
+    children:
+      title: A group of routes
+      text: |
+        A section with several screens loads as a whole with `loadChildren`.
+      instructions: |
+        In `shop.routes.ts`, define the `offers` route; in `app.config.ts`, load the `shop` routes lazily.
+      hints:
+        - "`export const SHOP_ROUTES: Routes = [{ path: 'offers', component: Offers }];`"
+        - "The `shop` route uses `loadChildren`."
+        - "`loadChildren: () => import('./shop.routes').then((m) => m.SHOP_ROUTES)`"
+      explanation: |
+        The shop's routes are relative to `shop`: `offers` ends up at `/shop/offers`.
+      failure: "`/shop/offers` must show the offers, loaded with `loadChildren`."
+    quiz:
+      title: The advantage
+      text: |
+        Think about the first visit.
+      question: What do you gain by lazy loading a section?
+      options:
+        - The application's first load downloads less.
+        - The section always shows faster than the others.
+        - HTTP requests take less time.
+        - Users can't see the code.
+      explanation: |
+        The section's code is downloaded the first time it's visited; whoever doesn't visit it doesn't pay for it.
+    your-turn:
+      title: "Your turn: export default"
+      text: |
+        The shortest form of a lazy route.
+      instructions: |
+        Export `Help` as default and load it on the `help` route with `loadComponent: () => import('./help')`.
+      hints:
+        - "`export default class Help {}`"
+        - The route doesn't need `.then`.
+        - "`{ path: 'help', loadComponent: () => import('./help') }`"
+      explanation: |
+        The router takes the loaded module's default export.
+      failure: The `help` route must load the default export.

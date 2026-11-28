@@ -1,0 +1,503 @@
+shared:
+  minutes: 24
+  steps:
+    - id: intro
+      kind: read
+    - id: form
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form>
+                  <input aria-label="Title" />
+                  <button>Add</button>
+                </form>
+                <ul>
+                  @for (task of store.all(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              readonly store = inject(TaskStore);
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="save()">
+                  <input aria-label="Title" formControlName="title" />
+                  <button [disabled]="form.invalid">Add</button>
+                </form>
+                <ul>
+                  @for (task of store.all(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              readonly store = inject(TaskStore);
+              readonly form = new FormGroup({
+                title: new FormControl('', {
+                  nonNullable: true,
+                  validators: [Validators.required, Validators.minLength(3)],
+                }),
+              });
+
+              save() {
+                if (this.form.invalid) return;
+                this.store.add(this.form.getRawValue().title);
+                this.form.reset();
+              }
+            }
+        - name: task-store.ts
+          readonly: true
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal([{ id: 1, title: 'Sketch the screens' }]);
+              readonly all = this.tasks.asReadonly();
+
+              add(title: string) {
+                this.tasks.update((tasks) => [...tasks, { id: tasks.length + 1, title }]);
+              }
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "input", text: "ab" }]
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "input", text: "Write tests" }]
+        - render: { selector: "button", disabled: false }
+        - interact: [{ click: "button" }]
+        - render: { selector: "li", texts: ["Sketch the screens", "Write tests"] }
+        - render: { selector: "input", value: "" }
+      rules:
+        - { kind: uses-call, name: minLength }
+        - { kind: template-uses, name: "formControlName" }
+    - id: routes
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter, RouterOutlet, withComponentInputBinding } from '@angular/router';
+            import { TaskDetail, TaskList } from './pages';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([{ path: '', component: TaskList }], withComponentInputBinding()),
+              ],
+            };
+          solution: |
+            import { ApplicationConfig, Component } from '@angular/core';
+            import { provideRouter, RouterOutlet, withComponentInputBinding } from '@angular/router';
+            import { TaskDetail, TaskList } from './pages';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    { path: '', component: TaskList },
+                    { path: 'tasks/:id', component: TaskDetail },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+        - name: pages.ts
+          starter: |
+            import { Component, computed, inject, input } from '@angular/core';
+            import { RouterLink } from '@angular/router';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-task-list',
+              imports: [RouterLink],
+              template: `
+                <h2>Tasks</h2>
+                <ul>
+                  @for (task of store.all(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class TaskList {
+              readonly store = inject(TaskStore);
+            }
+
+            @Component({
+              selector: 'app-task-detail',
+              imports: [RouterLink],
+              template: `<h2>Detail</h2>`,
+            })
+            export class TaskDetail {
+              readonly id = input.required<string>();
+            }
+          solution: |
+            import { Component, computed, inject, input } from '@angular/core';
+            import { RouterLink } from '@angular/router';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-task-list',
+              imports: [RouterLink],
+              template: `
+                <h2>Tasks</h2>
+                <ul>
+                  @for (task of store.all(); track task.id) {
+                    <li><a [routerLink]="['/tasks', task.id]">{{ task.title }}</a></li>
+                  }
+                </ul>
+              `,
+            })
+            export class TaskList {
+              readonly store = inject(TaskStore);
+            }
+
+            @Component({
+              selector: 'app-task-detail',
+              imports: [RouterLink],
+              template: `
+                <h2>{{ task()?.title }}</h2>
+                <a routerLink="/">Back</a>
+              `,
+            })
+            export class TaskDetail {
+              private readonly store = inject(TaskStore);
+              readonly id = input.required<string>();
+              readonly task = computed(() => this.store.byId(Number(this.id())));
+            }
+        - name: task-store.ts
+          readonly: true
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal([
+                { id: 1, title: 'Sketch the screens' },
+                { id: 2, title: 'Write the components' },
+              ]);
+              readonly all = this.tasks.asReadonly();
+
+              byId(id: number) {
+                return this.tasks().find((task) => task.id === id);
+              }
+            }
+      checks:
+        - interact: [{ click: "li:nth-of-type(2) a" }]
+        - url: /tasks/2
+        - render: { selector: "h2", text: "Write the components" }
+        - interact: [{ click: "a" }]
+        - url: /
+        - render: { selector: "h2", text: "Tasks" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /tasks/99
+      files:
+        - name: app.ts
+          starter: |
+            import { ApplicationConfig, Component, inject } from '@angular/core';
+            import {
+              CanActivateFn,
+              provideRouter,
+              Router,
+              RouterOutlet,
+              withComponentInputBinding,
+            } from '@angular/router';
+            import { TaskDetail, TaskList } from './pages';
+            import { TaskStore } from './task-store';
+
+            const taskExists: CanActivateFn = () => true;
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    { path: '', component: TaskList },
+                    { path: 'tasks/:id', component: TaskDetail, canActivate: [taskExists] },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+          solution: |
+            import { ApplicationConfig, Component, inject } from '@angular/core';
+            import {
+              CanActivateFn,
+              provideRouter,
+              Router,
+              RouterOutlet,
+              withComponentInputBinding,
+            } from '@angular/router';
+            import { TaskDetail, TaskList } from './pages';
+            import { TaskStore } from './task-store';
+
+            const taskExists: CanActivateFn = (route) => {
+              const id = Number(route.paramMap.get('id'));
+              return inject(TaskStore).byId(id) ? true : inject(Router).parseUrl('/');
+            };
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    { path: '', component: TaskList },
+                    { path: 'tasks/:id', component: TaskDetail, canActivate: [taskExists] },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+        - name: pages.ts
+          readonly: true
+          starter: |
+            import { Component, computed, inject, input } from '@angular/core';
+            import { RouterLink } from '@angular/router';
+            import { TaskStore } from './task-store';
+
+            @Component({
+              selector: 'app-task-list',
+              imports: [RouterLink],
+              template: `
+                <h2>Tasks</h2>
+                @for (task of store.all(); track task.id) {
+                  <a [routerLink]="['/tasks', task.id]">{{ task.title }}</a>
+                }
+              `,
+            })
+            export class TaskList {
+              readonly store = inject(TaskStore);
+            }
+
+            @Component({
+              selector: 'app-task-detail',
+              template: `<h2>{{ task()?.title ?? 'Unknown task' }}</h2>`,
+            })
+            export class TaskDetail {
+              private readonly store = inject(TaskStore);
+              readonly id = input.required<string>();
+              readonly task = computed(() => this.store.byId(Number(this.id())));
+            }
+        - name: task-store.ts
+          readonly: true
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskStore {
+              private readonly tasks = signal([{ id: 1, title: 'Sketch the screens' }]);
+              readonly all = this.tasks.asReadonly();
+
+              byId(id: number) {
+                return this.tasks().find((task) => task.id === id);
+              }
+            }
+      checks:
+        - url: /
+        - render: { selector: "h2", text: "Tasks" }
+        - interact: [{ navigate: /tasks/1 }]
+        - render: { selector: "h2", text: "Sketch the screens" }
+        - url: /tasks/1
+      rules:
+        - { kind: uses-call, name: parseUrl }
+es:
+  slug: formularios-y-rutas
+  title: Formularios y rutas
+  summary: Cierra el proyecto con un formulario validado y una pantalla de detalle.
+  steps:
+    intro:
+      title: Las dos pantallas
+      text: |
+        Para terminar, la lista tendrá:
+
+        - un **formulario reactivo** que solo permite títulos de 3 letras o más;
+        - una **pantalla de detalle** en `/tasks/:id`;
+        - un **guard** que regresa a la lista si la tarea no existe.
+
+        Un recordatorio del formulario reactivo:
+
+        ```ts
+        readonly form = new FormGroup({
+          title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+        });
+        ```
+
+        Se une a la plantilla con `[formGroup]`, `formControlName` y `(ngSubmit)`.
+    form:
+      title: Agregar tareas
+      text: |
+        El formulario no hace nada todavía.
+      instructions: |
+        Crea un `FormGroup` con `title` (obligatorio y de 3 letras o más), deshabilita el botón mientras sea inválido y, al enviar, agrega la tarea y limpia el formulario.
+      hints:
+        - "Validadores: `[Validators.required, Validators.minLength(3)]`."
+        - "En la plantilla: `[formGroup]=\"form\" (ngSubmit)=\"save()\"` y `formControlName=\"title\"`."
+        - "En `save`: `this.store.add(this.form.getRawValue().title); this.form.reset();`"
+      explanation: |
+        El estado del formulario decide cuándo se puede enviar, y el *store* recibe solo datos válidos.
+      failure: El botón debe habilitarse con 3 letras, agregar la tarea y limpiar el campo.
+    routes:
+      title: El detalle
+      text: |
+        Cada tarea tendrá su propia pantalla.
+      instructions: |
+        Agrega la ruta `tasks/:id`, convierte cada título en un enlace a su detalle y en `TaskDetail` muestra el título y un enlace `Back` a la lista.
+      hints:
+        - "`{ path: 'tasks/:id', component: TaskDetail }`"
+        - "`<a [routerLink]=\"['/tasks', task.id]\">`"
+        - "`task = computed(() => this.store.byId(Number(this.id())))`"
+      explanation: |
+        El parámetro llega como entrada y un `computed` busca la tarea en el servicio.
+      failure: Debe abrirse el detalle de cada tarea y volver a la lista.
+    quiz:
+      title: Dónde van las rutas
+      text: |
+        Una aplicación *standalone*.
+      question: ¿Dónde se registran las rutas de la aplicación?
+      options:
+        - En un `NgModule` raíz
+        - En `appConfig`, con `provideRouter(routes)`
+        - En el `index.html`
+        - En los `imports` de cada componente
+      explanation: |
+        `provideRouter` registra el enrutador en los proveedores de la aplicación.
+    your-turn:
+      title: "Tu turno: la tarea que no existe"
+      text: |
+        `/tasks/99` muestra una tarea desconocida.
+      instructions: |
+        Completa el guard `taskExists`: deja pasar solo si el *store* tiene la tarea; si no, redirige a `/`. Al terminar, habrás completado el proyecto.
+      hints:
+        - "El id está en `route.paramMap.get('id')`."
+        - "Usa `inject(TaskStore).byId(id)`."
+        - "`return ... ? true : inject(Router).parseUrl('/');`"
+      explanation: |
+        El guard protege la pantalla de detalle. ¡Proyecto completo! Un siguiente paso: pedir las tareas a una API con `HttpClient` y agregar pruebas.
+      failure: Una tarea inexistente debe regresar a la lista, y una existente mostrarse.
+en:
+  slug: forms-and-routes
+  title: Forms and routes
+  summary: Finish the project with a validated form and a detail screen.
+  steps:
+    intro:
+      title: The two screens
+      text: |
+        To finish, the list will have:
+
+        - a **reactive form** that only allows titles with 3 letters or more;
+        - a **detail screen** at `/tasks/:id`;
+        - a **guard** that goes back to the list if the task doesn't exist.
+
+        A reminder of the reactive form:
+
+        ```ts
+        readonly form = new FormGroup({
+          title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+        });
+        ```
+
+        It connects to the template with `[formGroup]`, `formControlName`, and `(ngSubmit)`.
+    form:
+      title: Add tasks
+      text: |
+        The form doesn't do anything yet.
+      instructions: |
+        Create a `FormGroup` with `title` (required, 3 letters or more), disable the button while it's invalid and, on submit, add the task and clear the form.
+      hints:
+        - "Validators: `[Validators.required, Validators.minLength(3)]`."
+        - "In the template: `[formGroup]=\"form\" (ngSubmit)=\"save()\"` and `formControlName=\"title\"`."
+        - "In `save`: `this.store.add(this.form.getRawValue().title); this.form.reset();`"
+      explanation: |
+        The form's state decides when it can be submitted, and the store only receives valid data.
+      failure: The button must enable with 3 letters, add the task, and clear the field.
+    routes:
+      title: The detail
+      text: |
+        Each task will have its own screen.
+      instructions: |
+        Add the `tasks/:id` route, turn each title into a link to its detail, and in `TaskDetail` show the title and a `Back` link to the list.
+      hints:
+        - "`{ path: 'tasks/:id', component: TaskDetail }`"
+        - "`<a [routerLink]=\"['/tasks', task.id]\">`"
+        - "`task = computed(() => this.store.byId(Number(this.id())))`"
+      explanation: |
+        The parameter arrives as an input and a `computed` looks up the task in the service.
+      failure: Each task's detail must open and go back to the list.
+    quiz:
+      title: Where routes go
+      text: |
+        A standalone application.
+      question: Where are the application's routes registered?
+      options:
+        - In a root `NgModule`
+        - In `appConfig`, with `provideRouter(routes)`
+        - In `index.html`
+        - In each component's `imports`
+      explanation: |
+        `provideRouter` registers the router in the application's providers.
+    your-turn:
+      title: "Your turn: the missing task"
+      text: |
+        `/tasks/99` shows an unknown task.
+      instructions: |
+        Complete the `taskExists` guard: allow only if the store has the task; otherwise, redirect to `/`. When you finish, you'll have completed the project.
+      hints:
+        - "The id is in `route.paramMap.get('id')`."
+        - "Use `inject(TaskStore).byId(id)`."
+        - "`return ... ? true : inject(Router).parseUrl('/');`"
+      explanation: |
+        The guard protects the detail screen. Project complete! A next step: fetch the tasks from an API with `HttpClient` and add tests.
+      failure: A nonexistent task must go back to the list, and an existing one show.

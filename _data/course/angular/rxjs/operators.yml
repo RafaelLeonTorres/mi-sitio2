@@ -1,0 +1,354 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: stock
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { filter, from, map, toArray } from 'rxjs';
+
+            const PRODUCTS = [
+              { name: 'Mug', stock: 4 },
+              { name: 'Poster', stock: 0 },
+              { name: 'Sticker', stock: 12 },
+            ];
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (name of names(); track name) {
+                    <li>{{ name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              names = toSignal(from(PRODUCTS).pipe(toArray()), { initialValue: [] });
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { filter, from, map, toArray } from 'rxjs';
+
+            const PRODUCTS = [
+              { name: 'Mug', stock: 4 },
+              { name: 'Poster', stock: 0 },
+              { name: 'Sticker', stock: 12 },
+            ];
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (name of names(); track name) {
+                    <li>{{ name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              names = toSignal(
+                from(PRODUCTS).pipe(
+                  filter((product) => product.stock > 0),
+                  map((product) => product.name),
+                  toArray(),
+                ),
+                { initialValue: [] },
+              );
+            }
+      checks:
+        - render: { selector: "li", texts: ["Mug", "Sticker"] }
+      rules:
+        - { kind: uses-call, name: filter }
+        - { kind: uses-call, name: map }
+    - id: tap
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { map, of, tap, toArray } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>Totals: {{ totals()?.join(', ') }}</p>`,
+            })
+            export class App {
+              totals = toSignal(
+                of([10, 20], [45]).pipe(
+                  map((prices) => prices.reduce((sum, price) => sum + price, 0)),
+                  toArray(),
+                ),
+              );
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { map, of, tap, toArray } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>Totals: {{ totals()?.join(', ') }}</p>`,
+            })
+            export class App {
+              totals = toSignal(
+                of([10, 20], [45]).pipe(
+                  map((prices) => prices.reduce((sum, price) => sum + price, 0)),
+                  tap((total) => console.log(`total ${total}`)),
+                  toArray(),
+                ),
+              );
+            }
+      checks:
+        - render: { selector: "p", text: "Totals: 30, 45" }
+        - console: { contains: "total 30" }
+        - console: { contains: "total 45" }
+      rules:
+        - { kind: uses-call, name: tap }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { filter, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <p>{{ status() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+              status = toSignal(toObservable(this.query), {
+                initialValue: 'Type at least 3 letters',
+              });
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { filter, map } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <p>{{ status() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+              status = toSignal(
+                toObservable(this.query).pipe(
+                  map((text) => text.trim().toLowerCase()),
+                  filter((text) => text.length >= 3),
+                  map((text) => `Searching: ${text}`),
+                ),
+                { initialValue: 'Type at least 3 letters' },
+              );
+            }
+      checks:
+        - render: { selector: "p", text: "Type at least 3 letters" }
+        - interact: [{ type: "input", text: "  An " }]
+        - render: { selector: "p", text: "Type at least 3 letters" }
+        - interact: [{ type: "input", text: "  Angular " }]
+        - render: { selector: "p", text: "Searching: angular" }
+      rules:
+        - { kind: uses-call, name: filter }
+        - { kind: uses-call, name: map }
+es:
+  slug: map-filter-y-tap
+  title: map, filter y tap
+  summary: Transformar, descartar y observar los valores de un observable con pipe.
+  steps:
+    intro:
+      title: Operadores en cadena
+      text: |
+        Los **operadores** toman un observable y devuelven otro. Se encadenan con `pipe`, sin modificar el original:
+
+        - `map` transforma cada valor.
+        - `filter` deja pasar solo los que cumplen una condición.
+        - `tap` hace algo con cada valor (como registrarlo) sin cambiarlo.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { filter, map, of, toArray } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ result()?.join(", ") }}</p>',
+        })
+        export class App {
+          result = toSignal(
+            of(1, 2, 3, 4).pipe(
+              filter((n) => n % 2 === 0),
+              map((n) => n * 10),
+              toArray(),
+            ),
+          );
+        }
+        ```
+
+        ```text
+        20, 40
+        ```
+
+        El orden importa: aquí primero se filtra y luego se multiplica. `toArray` junta todo en un arreglo al terminar.
+    stock:
+      title: Solo lo disponible
+      text: |
+        La lista muestra los productos completos, y además los agotados.
+      instructions: |
+        Antes de `toArray`, deja solo los productos con existencias (`filter`) y quédate con su nombre (`map`).
+      hints:
+        - "`filter((product) => product.stock > 0)`"
+        - "`map((product) => product.name)`"
+        - Los dos van dentro de `pipe`, antes de `toArray()`.
+      explanation: |
+        Cada producto pasa por los operadores uno por uno; los agotados no llegan a `map` ni a la lista.
+      failure: La lista debe mostrar solo `Mug` y `Sticker`.
+    tap:
+      title: Mirar sin tocar
+      text: |
+        Quieres saber qué totales se calculan sin cambiar el resultado.
+      instructions: |
+        Agrega un `tap` después de calcular cada total que escriba en la consola `total ` seguido del número.
+      hints:
+        - "El `tap` va entre `map` y `toArray`."
+        - "`tap((total) => console.log(`total ${total}`))`"
+        - No necesitas devolver nada.
+      explanation: |
+        `tap` es la ventana para depurar o registrar: lo que devuelva su función se ignora.
+      failure: La consola debe mostrar `total 30` y `total 45`, y la página los mismos totales.
+    quiz:
+      title: Cuál operador
+      text: |
+        Cada operador tiene su papel.
+      question: ¿Qué operador usarías para registrar cada valor sin modificarlo?
+      options:
+        - "`map`"
+        - "`filter`"
+        - "`tap`"
+        - "`toArray`"
+      explanation: |
+        `map` cambia los valores y `filter` los descarta; `tap` solo los mira pasar.
+    your-turn:
+      title: "Tu turno: la búsqueda"
+      text: |
+        Un campo de búsqueda que no reacciona hasta que hay suficiente texto.
+      instructions: |
+        Quita los espacios y pasa el texto a minúsculas, deja pasar solo textos de 3 letras o más y muéstralos como `Searching: texto`.
+      hints:
+        - "Empieza con `map((text) => text.trim().toLowerCase())`."
+        - "Después, `filter((text) => text.length >= 3)`."
+        - "Al final, `map((text) => `Searching: ${text}`)`."
+      explanation: |
+        Normalizar antes de filtrar hace que los espacios no cuenten como letras.
+      failure: Con menos de 3 letras debe quedarse el aviso; con más, `Searching:` y el texto limpio.
+en:
+  slug: map-filter-and-tap
+  title: map, filter, and tap
+  summary: Transform, discard, and observe an observable's values with pipe.
+  steps:
+    intro:
+      title: Chained operators
+      text: |
+        **Operators** take an observable and return another one. They're chained with `pipe`, without changing the original:
+
+        - `map` transforms each value.
+        - `filter` lets through only the ones that meet a condition.
+        - `tap` does something with each value (like logging it) without changing it.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { filter, map, of, toArray } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ result()?.join(", ") }}</p>',
+        })
+        export class App {
+          result = toSignal(
+            of(1, 2, 3, 4).pipe(
+              filter((n) => n % 2 === 0),
+              map((n) => n * 10),
+              toArray(),
+            ),
+          );
+        }
+        ```
+
+        ```text
+        20, 40
+        ```
+
+        Order matters: here it filters first and then multiplies. `toArray` gathers everything into an array at the end.
+    stock:
+      title: Only what's available
+      text: |
+        The list shows whole products, including sold-out ones.
+      instructions: |
+        Before `toArray`, keep only products in stock (`filter`) and take their name (`map`).
+      hints:
+        - "`filter((product) => product.stock > 0)`"
+        - "`map((product) => product.name)`"
+        - Both go inside `pipe`, before `toArray()`.
+      explanation: |
+        Each product goes through the operators one at a time; sold-out ones never reach `map` or the list.
+      failure: The list must show only `Mug` and `Sticker`.
+    tap:
+      title: Look without touching
+      text: |
+        You want to know which totals are computed without changing the result.
+      instructions: |
+        Add a `tap` after computing each total that writes `total ` followed by the number to the console.
+      hints:
+        - "The `tap` goes between `map` and `toArray`."
+        - "`tap((total) => console.log(`total ${total}`))`"
+        - You don't need to return anything.
+      explanation: |
+        `tap` is the window for debugging or logging: whatever its function returns is ignored.
+      failure: The console must show `total 30` and `total 45`, and the page the same totals.
+    quiz:
+      title: Which operator
+      text: |
+        Each operator has its role.
+      question: Which operator would you use to log each value without modifying it?
+      options:
+        - "`map`"
+        - "`filter`"
+        - "`tap`"
+        - "`toArray`"
+      explanation: |
+        `map` changes values and `filter` discards them; `tap` only watches them go by.
+    your-turn:
+      title: "Your turn: the search"
+      text: |
+        A search box that doesn't react until there's enough text.
+      instructions: |
+        Trim the text and lowercase it, let through only texts with 3 letters or more, and show them as `Searching: text`.
+      hints:
+        - "Start with `map((text) => text.trim().toLowerCase())`."
+        - "Then `filter((text) => text.length >= 3)`."
+        - "Finally, `map((text) => `Searching: ${text}`)`."
+      explanation: |
+        Normalizing before filtering keeps spaces from counting as letters.
+      failure: With fewer than 3 letters the notice must stay; with more, `Searching:` and the clean text.

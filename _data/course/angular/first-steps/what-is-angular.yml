@@ -1,0 +1,232 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: course
+      kind: read
+    - id: title
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>{{ title }}</h1>
+              `,
+            })
+            export class App {
+              title = 'My app';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>{{ title }}</h1>
+              `,
+            })
+            export class App {
+              title = 'Angular Course';
+            }
+      checks:
+        - render: { selector: "h1", text: "Angular Course" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: paragraph
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>Angular Course</h1>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h1>Angular Course</h1>
+                <p>Built with Angular 22</p>
+              `,
+            })
+            export class App {}
+      checks:
+        - render: { selector: "h1", text: "Angular Course" }
+        - render: { selector: "p", text: "Built with Angular 22" }
+es:
+  slug: que-es-angular
+  title: Qué es Angular y cómo se organiza una aplicación
+  summary: Qué resuelve Angular, qué es un árbol de componentes y cómo funciona este curso.
+  steps:
+    intro:
+      title: Una aplicación hecha de piezas
+      text: |
+        **Angular** es una plataforma de Google para hacer aplicaciones web con TypeScript. Trae lo que casi toda aplicación necesita: plantillas, formularios, navegación entre pantallas y peticiones a un servidor, con las mismas reglas en todo el proyecto.
+
+        Una aplicación se organiza como un **árbol de componentes**. Arriba está el componente raíz, y dentro de él otros: un encabezado, un menú, una lista, cada elemento de la lista... Cada componente junta su plantilla, sus datos y su comportamiento.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <header><h1>Library</h1></header>
+            <ul>
+              <li>Emma</li>
+              <li>Dune</li>
+            </ul>
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Library Emma Dune
+        ```
+
+        Este curso enseña el Angular de hoy (versión 22): componentes **standalone**, **señales**, el control de flujo en las plantillas y `inject()`. Lo anterior (`NgModule`, `*ngIf`...) está en el apéndice, porque vas a encontrarlo en proyectos viejos.
+    course:
+      title: Cómo corre tu código aquí
+      text: |
+        A la derecha tienes un editor con una pestaña por archivo, la **vista previa** de tu aplicación y la **consola**:
+
+        - **Ejecutar** arranca tu componente `App` y lo muestra en la vista previa.
+        - **Enviar** además revisa que se vea y se comporte como pide el paso.
+        - La consola muestra lo que escribas con `console.log` y los errores de Angular con su explicación.
+
+        Todo corre en tu navegador: no se instala nada. Una diferencia con un proyecto real: aquí Angular compila al arrancar, así que **no comprueba los tipos de las plantillas** antes. Un `{{ nombre }}` mal escrito puede aparecer vacío aquí, y en tu proyecto el compilador lo marcaría como error.
+    title:
+      title: Tu primer cambio
+      text: |
+        El componente raíz muestra la propiedad `title` en un encabezado. Lo que esté entre `{{ }}` es el valor de la propiedad.
+      instructions: |
+        Cambia el valor de `title` para que el encabezado diga `Angular Course`.
+      hints:
+        - El valor está en la clase, no en la plantilla.
+        - Busca la línea `title = 'My app';`.
+        - "Queda `title = 'Angular Course';`."
+      explanation: |
+        La plantilla no cambió: muestra lo que haya en `title`. Separar datos y plantilla es la base de todo lo que viene.
+      failure: El encabezado debe decir `Angular Course`.
+    quiz:
+      title: La forma de una aplicación
+      text: |
+        Piensa en la biblioteca del primer ejemplo, repartida en componentes.
+      question: ¿Cómo se organiza una aplicación de Angular?
+      options:
+        - Como una sola plantilla gigante con todo el HTML.
+        - Como páginas HTML separadas, una por pantalla, sin código compartido.
+        - Como un árbol de componentes que empieza en un componente raíz.
+        - Como una base de datos con tablas de componentes.
+      explanation: |
+        El componente raíz usa otros componentes, y estos a otros. Cada pieza se puede probar y reutilizar por separado.
+    paragraph:
+      title: Agrega un elemento
+      text: |
+        La plantilla es HTML: puedes agregar los elementos que quieras, uno debajo del otro.
+      instructions: |
+        Agrega debajo del encabezado un párrafo que diga `Built with Angular 22`.
+      hints:
+        - El párrafo va dentro de las comillas invertidas de `template`.
+        - "Usa la etiqueta `<p>`."
+        - "Agrega `<p>Built with Angular 22</p>` después del `<h1>`."
+      explanation: |
+        Una plantilla puede tener varios elementos sin un contenedor que los envuelva.
+      failure: Debe haber un párrafo con el texto `Built with Angular 22`, además del encabezado.
+en:
+  slug: what-is-angular
+  title: What Angular is and how an application is organized
+  summary: What Angular solves, what a component tree is, and how this course works.
+  steps:
+    intro:
+      title: An application made of pieces
+      text: |
+        **Angular** is a platform by Google for building web applications with TypeScript. It brings what almost every application needs: templates, forms, navigation between screens, and requests to a server, with the same rules across the whole project.
+
+        An application is organized as a **component tree**. At the top is the root component, and inside it others: a header, a menu, a list, each item in the list... Every component joins its template, its data, and its behavior.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <header><h1>Library</h1></header>
+            <ul>
+              <li>Emma</li>
+              <li>Dune</li>
+            </ul>
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Library Emma Dune
+        ```
+
+        This course teaches today's Angular (version 22): **standalone** components, **signals**, control flow in templates, and `inject()`. The older style (`NgModule`, `*ngIf`...) is in the appendix, because you'll find it in older projects.
+    course:
+      title: How your code runs here
+      text: |
+        On the right you have an editor with one tab per file, your application's **preview**, and the **console**:
+
+        - **Run** starts your `App` component and shows it in the preview.
+        - **Submit** also checks that it looks and behaves as the step asks.
+        - The console shows what you write with `console.log` and Angular's errors with their explanation.
+
+        Everything runs in your browser: there's nothing to install. One difference from a real project: here Angular compiles when it starts, so it **doesn't check template types** beforehand. A misspelled `{{ name }}` may show up empty here, and in your project the compiler would report it as an error.
+    title:
+      title: Your first change
+      text: |
+        The root component shows the `title` property in a heading. Whatever is between `{{ }}` is the property's value.
+      instructions: |
+        Change the value of `title` so the heading says `Angular Course`.
+      hints:
+        - The value is in the class, not in the template.
+        - Look for the line `title = 'My app';`.
+        - "It becomes `title = 'Angular Course';`."
+      explanation: |
+        The template didn't change: it shows whatever `title` holds. Keeping data and template apart is the basis of everything that follows.
+      failure: The heading must say `Angular Course`.
+    quiz:
+      title: The shape of an application
+      text: |
+        Think of the library from the first example, split into components.
+      question: How is an Angular application organized?
+      options:
+        - As one giant template with all the HTML.
+        - As separate HTML pages, one per screen, with no shared code.
+        - As a component tree that starts at a root component.
+        - As a database with component tables.
+      explanation: |
+        The root component uses other components, and those use others. Each piece can be tested and reused on its own.
+    paragraph:
+      title: Add an element
+      text: |
+        The template is HTML: you can add as many elements as you want, one below the other.
+      instructions: |
+        Add a paragraph below the heading that says `Built with Angular 22`.
+      hints:
+        - The paragraph goes inside the backticks of `template`.
+        - "Use the `<p>` tag."
+        - "Add `<p>Built with Angular 22</p>` after the `<h1>`."
+      explanation: |
+        A template can have several elements without a wrapper around them.
+      failure: There must be a paragraph with the text `Built with Angular 22`, besides the heading.

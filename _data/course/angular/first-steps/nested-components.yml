@@ -1,0 +1,288 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: imports
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-header',
+              template: '<h1>Bookshop</h1>',
+            })
+            export class Header {}
+
+            @Component({
+              selector: 'app-root',
+              template: '<app-header />',
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-header',
+              template: '<h1>Bookshop</h1>',
+            })
+            export class Header {}
+
+            @Component({
+              selector: 'app-root',
+              imports: [Header],
+              template: '<app-header />',
+            })
+            export class App {}
+      checks:
+        - render: { selector: "app-header h1", text: "Bookshop" }
+        - console: { errors: none }
+    - id: repeat
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-star',
+              template: '★',
+            })
+            export class Star {}
+
+            @Component({
+              selector: 'app-root',
+              template: '<p>Rating: </p>',
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-star',
+              template: '★',
+            })
+            export class Star {}
+
+            @Component({
+              selector: 'app-root',
+              imports: [Star],
+              template: '<p>Rating: <app-star /><app-star /><app-star /></p>',
+            })
+            export class App {}
+      checks:
+        - render: { selector: "app-star", count: 3 }
+        - render: { selector: "p", text: "Rating: ★★★" }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<h1>My site</h1>',
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+            import { Footer } from './footer';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Footer],
+              template: '<h1>My site</h1><app-footer />',
+            })
+            export class App {}
+        - name: footer.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            export class Footer {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-footer',
+              template: '<footer><p>Made with Angular</p></footer>',
+            })
+            export class Footer {}
+      checks:
+        - render: { selector: "h1", text: "My site" }
+        - render: { selector: "app-footer footer p", text: "Made with Angular" }
+        - console: { errors: none }
+es:
+  slug: componentes-anidados
+  title: Componentes anidados
+  summary: Usar un componente dentro de otro con imports y su selector, también desde otro archivo.
+  steps:
+    intro:
+      title: Componentes dentro de componentes
+      text: |
+        Un componente usa a otro escribiendo su selector en la plantilla. Para que Angular sepa qué es esa etiqueta, el componente la **importa** en la lista `imports` de su decorador. Una etiqueta sin contenido se puede cerrar sola: `<app-badge />`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-badge',
+          template: '<span>★ Featured</span>',
+        })
+        export class Badge {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Badge],
+          template: '<h2>Angular course</h2><app-badge />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Angular course ★ Featured
+        ```
+
+        El componente hijo se declara antes que el padre que lo importa, o en su propio archivo.
+    imports:
+      title: Falta el import
+      text: |
+        `App` escribe `<app-header />` pero no importa `Header`. Ejecuta y mira la consola: Angular avisa con `NG0304` que no conoce ese elemento.
+      instructions: |
+        Importa `Header` en el componente `App`.
+      hints:
+        - La lista va en el decorador de `App`, no en el de `Header`.
+        - La propiedad se llama `imports`.
+        - "Agrega `imports: [Header],`."
+      explanation: |
+        Cada componente declara exactamente lo que usa. Así se sabe de un vistazo de qué depende su plantilla, y Angular puede dejar fuera lo que nadie usa.
+      failure: Debe verse el encabezado del componente `Header`, sin errores en la consola.
+    repeat:
+      title: Reutilizar un componente
+      text: |
+        Un componente se puede usar las veces que haga falta: cada etiqueta crea su propia instancia.
+      instructions: |
+        Muestra tres estrellas usando `<app-star />` dentro del párrafo, después de `Rating: `.
+      hints:
+        - Importa `Star` en `App`.
+        - Escribe la etiqueta tres veces seguidas dentro del `<p>`.
+        - "La plantilla queda `<p>Rating: <app-star /><app-star /><app-star /></p>`."
+      explanation: |
+        Las tres estrellas son tres instancias del mismo componente. Más adelante les pasarás datos distintos con las entradas.
+      failure: Deben verse tres componentes `app-star` en el párrafo.
+    quiz:
+      title: Qué hace falta
+      text: |
+        Quieres usar el componente `Price` dentro de `Card`.
+      question: ¿Qué necesita `Card`?
+      options:
+        - Copiar la plantilla de `Price` dentro de la suya.
+        - Heredar de la clase `Price`.
+        - Solo escribir la etiqueta; Angular la busca en toda la aplicación.
+        - Importar `Price` en sus `imports` y escribir su selector en la plantilla.
+      explanation: |
+        Los componentes standalone dicen en `imports` qué usan. Sin el import, Angular no sabe a qué corresponde la etiqueta.
+    your-turn:
+      title: "Tu turno: un pie en su archivo"
+      text: |
+        En un proyecto real cada componente vive en su archivo. Para usarlo hay dos pasos: importar la clase con `import` y ponerla en `imports`.
+      instructions: |
+        En `footer.ts`, convierte `Footer` en un componente con el selector `app-footer` y la plantilla `<footer><p>Made with Angular</p></footer>`. En `app.ts`, impórtalo y úsalo debajo del encabezado.
+      hints:
+        - "`Footer` necesita su decorador `@Component`."
+        - "En `app.ts`: `import { Footer } from './footer';`."
+        - "Agrega `imports: [Footer]` y `<app-footer />` a la plantilla."
+      explanation: |
+        El `import` de TypeScript trae la clase al archivo; `imports` del decorador la pone a disposición de la plantilla. Hacen falta los dos.
+      failure: El pie de `footer.ts` debe verse debajo del encabezado, sin errores en la consola.
+en:
+  slug: nested-components
+  title: Nested components
+  summary: Use one component inside another with imports and its selector, also from another file.
+  steps:
+    intro:
+      title: Components inside components
+      text: |
+        A component uses another by writing its selector in the template. So that Angular knows what that tag is, the component **imports** it in the `imports` list of its decorator. A tag without content can close itself: `<app-badge />`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-badge',
+          template: '<span>★ Featured</span>',
+        })
+        export class Badge {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Badge],
+          template: '<h2>Angular course</h2><app-badge />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Angular course ★ Featured
+        ```
+
+        The child component is declared before the parent that imports it, or in its own file.
+    imports:
+      title: The missing import
+      text: |
+        `App` writes `<app-header />` but doesn't import `Header`. Run it and look at the console: Angular warns with `NG0304` that it doesn't know that element.
+      instructions: |
+        Import `Header` in the `App` component.
+      hints:
+        - The list goes in `App`'s decorator, not in `Header`'s.
+        - The property is called `imports`.
+        - "Add `imports: [Header],`."
+      explanation: |
+        Each component declares exactly what it uses. That way you see at a glance what its template depends on, and Angular can leave out what nobody uses.
+      failure: The `Header` component's heading must show up, with no errors in the console.
+    repeat:
+      title: Reusing a component
+      text: |
+        A component can be used as many times as needed: each tag creates its own instance.
+      instructions: |
+        Show three stars using `<app-star />` inside the paragraph, after `Rating: `.
+      hints:
+        - Import `Star` in `App`.
+        - Write the tag three times in a row inside the `<p>`.
+        - "The template becomes `<p>Rating: <app-star /><app-star /><app-star /></p>`."
+      explanation: |
+        The three stars are three instances of the same component. Later you'll pass them different data with inputs.
+      failure: Three `app-star` components must appear in the paragraph.
+    quiz:
+      title: What's needed
+      text: |
+        You want to use the `Price` component inside `Card`.
+      question: What does `Card` need?
+      options:
+        - To copy `Price`'s template into its own.
+        - To extend the `Price` class.
+        - Only to write the tag; Angular looks it up in the whole application.
+        - To import `Price` in its `imports` and write its selector in the template.
+      explanation: |
+        Standalone components say in `imports` what they use. Without the import, Angular doesn't know what the tag refers to.
+    your-turn:
+      title: "Your turn: a footer in its own file"
+      text: |
+        In a real project each component lives in its own file. Using it takes two steps: importing the class with `import` and putting it in `imports`.
+      instructions: |
+        In `footer.ts`, turn `Footer` into a component with the `app-footer` selector and the template `<footer><p>Made with Angular</p></footer>`. In `app.ts`, import it and use it below the heading.
+      hints:
+        - "`Footer` needs its `@Component` decorator."
+        - "In `app.ts`: `import { Footer } from './footer';`."
+        - "Add `imports: [Footer]` and `<app-footer />` to the template."
+      explanation: |
+        TypeScript's `import` brings the class into the file; the decorator's `imports` makes it available to the template. You need both.
+      failure: The footer from `footer.ts` must show below the heading, with no errors in the console.

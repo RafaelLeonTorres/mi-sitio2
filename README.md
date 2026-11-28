@@ -3,7 +3,7 @@
 Sitio en español e inglés hecho con [Jekyll](https://jekyllrb.com/) y publicado en GitHub Pages:
 <https://rafaelleontorres.github.io/mi-sitio2/>
 
-Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), el curso interactivo de C#, el simulador de preguntas de entrevista, el CV y las cartas en PDF.
+Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista, el CV y las cartas en PDF.
 
 ## Dónde se edita cada cosa
 
@@ -27,7 +27,7 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Compilación del laboratorio y su presupuesto de tamaño | `scripts/build-labs.mjs` y `scripts/budget.mjs` |
 | Plan del laboratorio | `PLAN.md` |
 | Plan del curso interactivo de C# | `PLAN-CURSO.md` |
-| Planes de los cursos de PostgreSQL (publicado completo), SQL Server (publicado, con módulos por venir) y Angular (temario publicado, lecciones por construir) | `PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md` |
+| Planes de los cursos de PostgreSQL (publicado completo), SQL Server (publicado, con módulos por venir) y Angular (completo) | `PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md` |
 | Textos del laboratorio: índice y piezas compartidas (ES y EN) | `_data/labs/ui.yml` |
 | Arquitecturas del simulador: piezas, conexiones, recorrido y textos (ES y EN) | `_data/labs/architecture/` (un archivo por arquitectura) |
 | Código de ejemplo de cada pieza de una arquitectura | `_includes/labs/code/architecture/` |
@@ -42,14 +42,15 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Textos de los retos (catálogo, editor, resultados, playgrounds, modo entrevista y mensajes del motor de C#, ES y EN) y el orden del catálogo | `_data/labs/challenge-ui.yml` |
 | Páginas de cada reto (las genera `npm run pages`) | `scripts/challenge-pages.mjs`, que escribe en `laboratorio/retos/` y `en/lab/challenges/` |
 | Estilos del laboratorio | `assets/css/labs.css` |
-| Curso: temario de cada curso (módulos, lecciones y las que vienen en `planned`, ES y EN) | `_data/course/catalog.yml` (una clave por curso: `csharp`, `sqlserver`, `postgresql`) |
+| Curso: temario de cada curso (módulos, lecciones y las que vienen en `planned`, ES y EN) | `_data/course/catalog.yml` (una clave por curso: `csharp`, `sqlserver`, `postgresql`, `angular`) |
 | Curso: el cierre de cada módulo (retos del laboratorio y publicaciones del blog sobre el tema) | `practice` de cada módulo en `_data/course/catalog.yml` y `_includes/course/practice.html` |
-| Curso: una lección con sus pasos, código, revisiones y textos (ES y EN) | `_data/course/<curso>/<módulo>/<lección>.yml` (`csharp/`, `sqlserver/`, `postgresql/`) |
-| Curso: textos de la interfaz (los comunes y los de cada motor, ES y EN) y explicaciones de errores | `_data/course/ui.yml`, `_data/course/ui-<motor>.yml` (`ui-csharp.yml`: la terminal, la entrada y las etiquetas de sintaxis; `ui-sql.yml`: el nivel de cada paso y las salidas capturadas) y `_data/course/<curso>/errors.yml` (`csharp/errors.yml`, por código del compilador; `sqlserver/errors.yml`, por número de error; `postgresql/errors.yml`, por código SQLSTATE) |
+| Curso: una lección con sus pasos, código, revisiones y textos (ES y EN) | `_data/course/<curso>/<módulo>/<lección>.yml` (`csharp/`, `sqlserver/`, `postgresql/`, `angular/`) |
+| Curso: textos de la interfaz (los comunes y los de cada motor, ES y EN) y explicaciones de errores | `_data/course/ui.yml`, `_data/course/ui-<motor>.yml` (`ui-csharp.yml`: la terminal, la entrada y las etiquetas de sintaxis; `ui-sql.yml`: el nivel de cada paso y las salidas capturadas; `ui-angular.yml`: la vista previa, las revisiones, las reglas y sus etiquetas) y `_data/course/<curso>/errors.yml` (`csharp/errors.yml`, por código del compilador; `sqlserver/errors.yml`, por número de error; `postgresql/errors.yml`, por código SQLSTATE; `angular/errors.yml`, por código `NG` o `TS`) |
 | Curso: páginas de cada lección (las genera `npm run pages:course`) | `scripts/course-pages.mjs`, que escribe en `curso/<curso>/` y `en/course/<curso>/` por cada curso publicado o en vista previa de `courses.yml` |
 | La lista de cursos: los publicados, los que están en vista previa y los que salen como "Próximamente" (el menú, la portada y el índice la recorren) | `_data/course/courses.yml` |
 | Curso: el índice de cursos, el temario y la página de una lección | `_includes/course/` y `_layouts/course.html` |
-| Curso: estilos y TypeScript de la lección, del temario y del avance (exportar, importar y borrar) | `assets/css/course.css` (y `results.css` en los cursos de SQL) y `labs/course/` (el núcleo de la lección; en `labs/course/engines/`, un adaptador por motor: `csharp.ts` y `sql.ts`) |
+| Curso: estilos y TypeScript de la lección, del temario y del avance (exportar, importar y borrar) | `assets/css/course.css` (y `results.css` en los cursos de SQL) y `labs/course/` (el núcleo de la lección; en `labs/course/engines/`, un adaptador por motor: `csharp.ts`, `sql.ts` y la carpeta `angular/`) |
+| Curso de Angular: la compilación con el compilador real (AOT) y la comparación del transformador | `tools/angular-aot/` (paquete aparte, con su `package.json`) |
 | Curso de SQL Server: las capturas de los pasos capturados y la verificación de soluciones y ejemplos contra un SQL Server de verdad | `scripts/sqlserver-capture.mjs`, `scripts/sqlserver-client.mjs`, `scripts/sqlserver-lessons.test.ts` y el ejecutor `dotnet/sqlserver/Runner` (necesitan `MSSQL_CONNECTION`) |
 
 Cada entrada de los archivos de `_data` tiene una parte `es` y otra `en`. Si cambias tu experiencia, actualiza también el CV en `latex/` para que digan lo mismo.
@@ -169,7 +170,9 @@ Recompila las demos cada vez que guardas; Jekyll ve el cambio y recarga la pági
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | Compila las demos al guardar |
-| `npm run build` | Compila como para publicar, copia PGlite y revisa los presupuestos comprimidos: 30 kB por demo, 200 kB el editor de los retos, 250 kB su worker y 6 MB PGlite |
+| `npm run build` | Compila como para publicar, copia PGlite, publica el motor de Angular y revisa los presupuestos comprimidos: 30 kB por demo, 200 kB el editor de los retos, 250 kB su worker, 6 MB PGlite y, en el curso de Angular, 600 kB la vista previa, 2 MB el worker de TypeScript, 240 kB su editor y 30 kB su adaptador |
+| `npm run angular` | Solo publica el motor de Angular en `assets/labs/angular/`: la vista previa (Angular, RxJS y el arnés), las bibliotecas de TypeScript y el aviso de licencias |
+| `npm run angular:check` | Compila con AOT y `strictTemplates` las soluciones y los ejemplos de Angular (antes, una vez, `npm ci --prefix tools/angular-aot`); `npm run angular:check -- módulo/lección` revisa solo esa |
 | `npm run pages` | Genera las páginas de los retos a partir de `_data/labs/challenges/`; hace falta al agregar, renombrar o quitar un reto |
 | `npm run pages:course` | Genera las páginas de las lecciones del curso a partir de `_data/course/`; hace falta al agregar, renombrar o quitar una lección |
 | `npm run csharp` | Publica el motor de C# en `assets/labs/csharp/` (unos 9 MB en gzip) y revisa su presupuesto de 10 MB; `npm run csharp -- --copy` solo vuelve a copiar la última publicación |
@@ -261,7 +264,28 @@ Usa el mismo adaptador y el mismo motor que el curso de SQL Server, con `dialect
 
 ## Curso de Angular
 
-El curso "Fundamentos de Angular" sale publicado **solo con su temario** (`/curso/angular/` y `/en/course/angular/`): 14 módulos y 81 lecciones que aparecen como "Próximamente". Todavía no tiene motor para correr Angular en el navegador ni lecciones; su temario es `angular` en `_data/course/catalog.yml` y el plan, `PLAN-CURSO-ANGULAR.md`.
+El curso "Fundamentos de Angular" (`status: published`) tiene sus 14 módulos completos (82 lecciones) en español e inglés, en `/curso/angular/` y `/en/course/angular/`: TypeScript esencial, los componentes, las plantillas, el control de flujo, las señales (con un mini-proyecto), componentes a fondo, servicios, formularios, HTTP, enrutamiento, RxJS, rendimiento, un proyecto final guiado y un apéndice de lectura sobre el Angular anterior. Enseña Angular 22, sin zone.js. El plan y el estado están en `PLAN-CURSO-ANGULAR.md`.
+
+Todo corre en el navegador del visitante, sin servidor:
+
+- **Compilar:** un worker (`labs/course/engines/angular/worker.ts`) comprueba y transpila con TypeScript 6 los archivos del paso, con un transformador para `input()`, `output()`, `model()` y las consultas (como el oficial) y guardas contra ciclos que no terminan, y revisa las reglas sobre el código.
+- **Correr:** la aplicación arranca (en JIT) en un iframe sin origen y sin red (`sandbox.ts`), que recibe por mensaje `assets/labs/angular/sandbox.js`: Angular, RxJS y el arnés de `runtime/`. `HttpClient` responde un servidor simulado con las rutas del paso y el enrutador guarda la dirección en memoria. Los ejercicios de TypeScript corren su programa en el mismo iframe, oculto.
+- **Publicar el tiempo de ejecución:** `assets/labs/angular/` no se sube a git: lo genera `npm run build` (o solo `npm run angular`), en local y en el workflow antes de construir el sitio, con el aviso de licencias de Angular, RxJS y TypeScript. `npm run dev` recompila al guardar la lección y el worker, pero no la vista previa: tras cambiar algo de `runtime/`, corre `npm run angular`.
+- **Pruebas:** `npm test` revisa los datos (`scripts/course-data-angular.test.ts`), el motor de punta a punta sobre jsdom (`labs/course/engines/angular/engine.test.ts`) y cada lección (`lessons.test.ts`: la solución pasa, el código inicial no, los ejemplos muestran lo que dicen y cada código de `errors.yml` se produce). `npm run angular:check` compila las soluciones y los ejemplos con AOT y `strictTemplates`; el trabajo `angular-aot` del workflow hace lo mismo y además compara el transformador con el oficial (`node tools/angular-aot/oracle.mjs`).
+- **Al cambiar de versión de Angular:** actualiza las versiones en `package.json` y en `tools/angular-aot/package.json`, corre `npm install` en la raíz y en `tools/angular-aot/`, y después `npm test`, `npm run angular:check`, `node tools/angular-aot/oracle.mjs` y `npm run build`.
+
+### Agregar una lección del curso de Angular
+
+1. Crea `_data/course/angular/<módulo>/<lección>.yml` (los ids, en inglés) copiando una existente, agrégala a `lessons` de su módulo en `catalog.yml` y quita su título de `planned`.
+2. En `shared` van `minutes` y `steps` (`read`, `exercise` o `choice`; una pregunta lleva `answer`, contando desde 0). Un ejercicio dice su `mode`:
+   - `component`: hasta tres `files` (`name`, `starter`, `solution` y `readonly: true` en los que no se editan). El primero (o el de `entry`) exporta la clase `App`; las rutas y demás proveedores salen de `appConfig`, exportado ahí o en `app.config.ts`. Opcionales: `url` (la dirección inicial) y `backend` (`delay`, `data` y `routes` con `path`, `method`, `status`, `body`, `collection`, `delay`, `fail` o `headers`).
+   - `typescript`: `starter`, `solution` y `runs` (`stdout`, `contains` o `throws`); `types: { errors: [TS2322] }` si debe quedar ese error de tipos (sin él, ninguno).
+3. Las revisiones de un componente (`checks`) van en orden, una clave por elemento, con `within` (milisegundos) si tarda: `render` (`selector` y `text`, `texts`, `contains`, `count`, `value`, `checked`, `disabled`, `visible`, `focused`, `attr`, `class`, `noClass` o `style`), `interact` (`click`, `type` con `text`, `select` con `value`, `press` con `key`, `focus`, `blur`, `submit`, `wait`, `navigate` o `back`), `console` (`errors: none`, `logs`, `contains` o `error`), `requests` (`url`, `method`, `params`, `headers`, `body`, `count`) y `url`.
+4. Las reglas (`rules`) miran el código: `uses-syntax` y `avoids-syntax` (un nombre de `SyntaxKind` de TypeScript o `ConstKeyword`, `LetKeyword`, `VarKeyword`; cada uno necesita su etiqueta en `syntax` de `ui-angular.yml`), `uses-call` y `avoids-call`, `uses-decorator` y `avoids-decorator`, `avoids-import`, y `template-uses` y `template-avoids` (en la plantilla del decorador o en el `.html`), con `name` y, opcionales, `min` y `file`.
+5. En `es` y `en` van el `slug`, el título, el resumen y los textos de cada paso, como en el curso de C#. El código es el mismo en los dos idiomas, con nombres y textos de la aplicación en inglés. Aquí sí se puede escribir `{{ }}`; una cadena con `: ` va entre comillas.
+   - **Ejemplos del texto:** un ` ```ts ` seguido de ` ```text ` se corre: si exporta `App`, el texto es lo que se ve; si no, lo que imprime. Un ` ```ts ` solo es un fragmento.
+   - **Errores:** si un paso puede dar un código `NG` o `TS` que `angular/errors.yml` no explica, agrégalo ahí y pon su programa mínimo en `labs/course/engines/angular/error-programs.ts`.
+6. `npm run pages:course`, `npm test` y `npm run angular:check -- <módulo>/<lección>`; al final, pruébala en el navegador.
 
 ## Sección Entrevista
 
@@ -381,7 +405,7 @@ Quedan en `latex/privado/` como `Rafael_Leon_Resume_ES_con_referencias.pdf` y `.
 
 ## Validación y publicación
 
-- Cada pull request y cada push a `main` corren el workflow `Sitio` (`.github/workflows/sitio.yml`): revisa los tipos y el formato, corre las pruebas (el laboratorio y el curso), prueba con .NET los retos de C# y cada ejercicio del curso, publica el motor de C#, compila el laboratorio y construye el sitio con el mismo motor de GitHub Pages.
+- Cada pull request y cada push a `main` corren el workflow `Sitio` (`.github/workflows/sitio.yml`): revisa los tipos y el formato, corre las pruebas (el laboratorio y el curso), prueba con .NET los retos de C# y cada ejercicio del curso, publica el motor de C#, compila el laboratorio y construye el sitio con el mismo motor de GitHub Pages. Aparte, el trabajo `angular-aot` compila las soluciones del curso de Angular con el compilador real.
 - En los pull requests también compila los cuatro documentos LaTeX con TeX Live. Los PDF compilados quedan como artefacto `cv-y-cartas` en la ejecución del workflow.
 - Al mezclar a `main`, el mismo workflow publica el sitio, solo si todo lo anterior pasó. Para eso, en *Settings → Pages → Build and deployment*, *Source* debe ser **GitHub Actions**. Para volver a publicar directo desde la rama, cambia *Source* a *Deploy from a branch* (`main`, `/ (root)`).
 - Las direcciones antiguas (`post1.html`, `Post2.html`, etc.) redirigen a las publicaciones nuevas.
