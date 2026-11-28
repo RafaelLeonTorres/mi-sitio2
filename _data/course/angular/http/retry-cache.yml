@@ -1,0 +1,338 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: retry
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/status, body: { state: Online }, fail: 2 }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { retry } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ state() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              state = signal('Checking');
+
+              constructor() {
+                this.http.get<{ state: string }>('/api/status').subscribe({
+                  next: (status) => this.state.set(status.state),
+                  error: () => this.state.set('Offline'),
+                });
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { retry } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ state() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              state = signal('Checking');
+
+              constructor() {
+                this.http
+                  .get<{ state: string }>('/api/status')
+                  .pipe(retry({ count: 2, delay: 100 }))
+                  .subscribe({
+                    next: (status) => this.state.set(status.state),
+                    error: () => this.state.set('Offline'),
+                  });
+              }
+            }
+      checks:
+        - { render: { selector: "p", text: "Online" }, within: 2000 }
+        - requests: { url: /api/status, count: 3 }
+      rules:
+        - { kind: uses-call, name: retry }
+    - id: cache
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/config, body: { currency: MXN } }
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { ConfigApi } from './config-api';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="show()">Show currency</button>
+                @for (line of lines(); track $index) {
+                  <p>{{ line }}</p>
+                }
+              `,
+            })
+            export class App {
+              private api = inject(ConfigApi);
+              lines = signal<string[]>([]);
+
+              show() {
+                this.api.config().subscribe((config) => {
+                  this.lines.update((list) => [...list, config.currency]);
+                });
+              }
+            }
+        - name: config-api.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { inject, Injectable } from '@angular/core';
+            import { shareReplay } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class ConfigApi {
+              private http = inject(HttpClient);
+
+              config() {
+                return this.http.get<{ currency: string }>('/api/config');
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { inject, Injectable } from '@angular/core';
+            import { shareReplay } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class ConfigApi {
+              private http = inject(HttpClient);
+              private readonly cached = this.http
+                .get<{ currency: string }>('/api/config')
+                .pipe(shareReplay(1));
+
+              config() {
+                return this.cached;
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: "p", texts: ["MXN"] }
+        - interact: [{ click: "button" }]
+        - render: { selector: "p", texts: ["MXN", "MXN"] }
+        - requests: { url: /api/config, count: 1 }
+      rules:
+        - { kind: uses-call, name: shareReplay }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/news, status: 500 }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { catchError, of } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of news(); track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              news = signal<string[]>([]);
+
+              constructor() {
+                this.http.get<string[]>('/api/news').subscribe((news) => this.news.set(news));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { catchError, of } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (item of news(); track item) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              news = signal<string[]>([]);
+
+              constructor() {
+                this.http
+                  .get<string[]>('/api/news')
+                  .pipe(catchError(() => of(['Offline: try later'])))
+                  .subscribe((news) => this.news.set(news));
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Offline: try later"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: catchError }
+es:
+  slug: reintentos-y-cache
+  title: Reintentos y caché
+  summary: Repetir peticiones que fallan, guardar respuestas y ofrecer datos de reserva.
+  steps:
+    intro:
+      title: Operadores para la red
+      text: |
+        Como `HttpClient` devuelve observables, los operadores de RxJS resuelven problemas comunes:
+
+        - `retry({ count: 2, delay: 1000 })` repite la petición si falla.
+        - `catchError(() => of(valor))` cambia un error por un valor de reserva.
+        - `shareReplay(1)` hace la petición una vez y entrega la misma respuesta a quien llegue después.
+
+        ```ts
+        products$ = this.http.get<Product[]>('/api/products').pipe(
+          retry(2),
+          shareReplay(1),
+        );
+        ```
+    retry:
+      title: Otra oportunidad
+      text: |
+        Este servidor falla dos veces antes de responder.
+      instructions: |
+        Reintenta hasta dos veces, esperando 100 ms entre intentos.
+      hints:
+        - "El operador es `retry` y va en `pipe`."
+        - "Acepta `{ count, delay }`."
+        - "`.pipe(retry({ count: 2, delay: 100 }))`"
+      explanation: |
+        Cada reintento es una suscripción nueva, así que se envía otra petición: en total, tres.
+      failure: Debe terminar en `Online` tras reintentar dos veces.
+    cache:
+      title: Una sola petición
+      text: |
+        Cada clic vuelve a pedir la configuración, que casi nunca cambia.
+      instructions: |
+        Guarda en el servicio el observable con `shareReplay(1)` y devuelve siempre ese.
+      hints:
+        - Crea el observable una vez, en un campo.
+        - "`.pipe(shareReplay(1))`"
+        - "`config()` devuelve ese campo."
+      explanation: |
+        La primera suscripción hace la petición; `shareReplay` recuerda la respuesta para las siguientes. Si los datos cambian, habría que invalidar la caché creando un observable nuevo.
+      failure: Dos clics deben mostrar la moneda dos veces con una sola petición.
+    quiz:
+      title: Reintentar un POST
+      text: |
+        No todo se puede repetir sin consecuencias.
+      question: ¿Por qué hay que tener cuidado al reintentar un `POST` de un pago?
+      options:
+        - Porque `retry` no funciona con `POST`.
+        - Porque el servidor ignora los reintentos.
+        - Porque el primer intento pudo haberse procesado y el reintento cobraría dos veces.
+        - Porque los reintentos borran las cabeceras.
+      explanation: |
+        Una respuesta que no llega no significa que la operación no ocurriera. Reintentar es seguro en lecturas; en operaciones que crean o cobran se necesitan protecciones en el servidor (idempotencia).
+    your-turn:
+      title: "Tu turno: datos de reserva"
+      text: |
+        El servidor de noticias está fallando.
+      instructions: |
+        Si falla, muestra la lista `['Offline: try later']` en su lugar, sin errores en la consola.
+      hints:
+        - "El operador es `catchError`."
+        - "Devuelve un observable con `of([...])`."
+        - "`.pipe(catchError(() => of(['Offline: try later'])))`"
+      explanation: |
+        `catchError` reemplaza el observable que falló por otro. La suscripción recibe el dato de reserva como si fuera la respuesta.
+      failure: Debe verse el mensaje de reserva, usando `catchError`.
+en:
+  slug: retry-and-caching
+  title: Retries and caching
+  summary: Repeat failing requests, keep responses, and offer fallback data.
+  steps:
+    intro:
+      title: Operators for the network
+      text: |
+        Since `HttpClient` returns observables, RxJS operators solve common problems:
+
+        - `retry({ count: 2, delay: 1000 })` repeats the request if it fails.
+        - `catchError(() => of(value))` swaps an error for a fallback value.
+        - `shareReplay(1)` makes the request once and hands the same response to whoever comes later.
+
+        ```ts
+        products$ = this.http.get<Product[]>('/api/products').pipe(
+          retry(2),
+          shareReplay(1),
+        );
+        ```
+    retry:
+      title: Another chance
+      text: |
+        This server fails twice before answering.
+      instructions: |
+        Retry up to two times, waiting 100 ms between attempts.
+      hints:
+        - "The operator is `retry` and goes in `pipe`."
+        - "It accepts `{ count, delay }`."
+        - "`.pipe(retry({ count: 2, delay: 100 }))`"
+      explanation: |
+        Each retry is a new subscription, so another request is sent: three in total.
+      failure: It must end in `Online` after retrying twice.
+    cache:
+      title: A single request
+      text: |
+        Every click requests the configuration again, which hardly ever changes.
+      instructions: |
+        Keep the observable in the service with `shareReplay(1)` and always return that one.
+      hints:
+        - Create the observable once, in a field.
+        - "`.pipe(shareReplay(1))`"
+        - "`config()` returns that field."
+      explanation: |
+        The first subscription makes the request; `shareReplay` remembers the response for the next ones. If the data changes, you'd invalidate the cache by creating a new observable.
+      failure: Two clicks must show the currency twice with a single request.
+    quiz:
+      title: Retrying a POST
+      text: |
+        Not everything can be repeated without consequences.
+      question: Why must you be careful when retrying a payment `POST`?
+      options:
+        - Because `retry` doesn't work with `POST`.
+        - Because the server ignores retries.
+        - Because the first attempt may have been processed and the retry would charge twice.
+        - Because retries remove the headers.
+      explanation: |
+        A response that doesn't arrive doesn't mean the operation didn't happen. Retrying is safe for reads; operations that create or charge need server-side protection (idempotency).
+    your-turn:
+      title: "Your turn: fallback data"
+      text: |
+        The news server is failing.
+      instructions: |
+        If it fails, show the list `['Offline: try later']` instead, with no console errors.
+      hints:
+        - "The operator is `catchError`."
+        - "Return an observable with `of([...])`."
+        - "`.pipe(catchError(() => of(['Offline: try later'])))`"
+      explanation: |
+        `catchError` replaces the failed observable with another. The subscription receives the fallback data as if it were the response.
+      failure: The fallback message must show, using `catchError`.

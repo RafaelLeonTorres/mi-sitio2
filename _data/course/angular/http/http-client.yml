@@ -1,0 +1,395 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: list
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          users:
+            - { id: 1, name: Ada }
+            - { id: 2, name: Grace }
+        routes:
+          - { path: /api/users, collection: users }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (user of users(); track user.id) {
+                    <li>{{ user.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              users = signal<User[]>([]);
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (user of users(); track user.id) {
+                    <li>{{ user.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              users = signal<User[]>([]);
+
+              constructor() {
+                this.http.get<User[]>('/api/users').subscribe((users) => this.users.set(users));
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Ada", "Grace"] }
+        - requests: { url: /api/users }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: subscribe }
+    - id: loading
+      kind: exercise
+      mode: component
+      backend:
+        delay: 400
+        routes:
+          - { path: /api/greeting, body: { text: Hello from the server } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="text">{{ text() }}</p>`,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              text = signal('');
+
+              constructor() {
+                this.http
+                  .get<{ text: string }>('/api/greeting')
+                  .subscribe((response) => this.text.set(response.text));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (loading()) {
+                  <p class="loading">Loading…</p>
+                } @else {
+                  <p class="text">{{ text() }}</p>
+                }
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              text = signal('');
+              loading = signal(true);
+
+              constructor() {
+                this.http.get<{ text: string }>('/api/greeting').subscribe((response) => {
+                  this.text.set(response.text);
+                  this.loading.set(false);
+                });
+              }
+            }
+      checks:
+        - render: { selector: ".loading", text: "Loading…" }
+        - { render: { selector: ".text", text: "Hello from the server" }, within: 2000 }
+        - render: { selector: ".loading", count: 0 }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          tasks:
+            - { id: 1, title: Design }
+        routes:
+          - { path: /api/tasks, collection: tasks }
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { Task, TaskApi } from './task-api';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #title placeholder="Task" />
+                <button (click)="add(title.value)">Add</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private api = inject(TaskApi);
+              tasks = signal<Task[]>([]);
+
+              constructor() {
+                this.load();
+              }
+
+              load() {
+                this.api.list().subscribe((tasks) => this.tasks.set(tasks));
+              }
+
+              add(title: string) {}
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { Task, TaskApi } from './task-api';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #title placeholder="Task" />
+                <button (click)="add(title.value)">Add</button>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private api = inject(TaskApi);
+              tasks = signal<Task[]>([]);
+
+              constructor() {
+                this.load();
+              }
+
+              load() {
+                this.api.list().subscribe((tasks) => this.tasks.set(tasks));
+              }
+
+              add(title: string) {
+                this.api.create(title).subscribe(() => this.load());
+              }
+            }
+        - name: task-api.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { inject, Injectable } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskApi {
+              private http = inject(HttpClient);
+
+              list() {
+                return this.http.get<Task[]>('/api/tasks');
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { inject, Injectable } from '@angular/core';
+
+            export interface Task {
+              id: number;
+              title: string;
+            }
+
+            @Injectable({ providedIn: 'root' })
+            export class TaskApi {
+              private http = inject(HttpClient);
+
+              list() {
+                return this.http.get<Task[]>('/api/tasks');
+              }
+
+              create(title: string) {
+                return this.http.post<Task>('/api/tasks', { title });
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Design"] }
+        - interact: [{ type: "input", text: "Build" }, { click: "button" }]
+        - render: { selector: "li", texts: ["Design", "Build"] }
+        - requests: { method: POST, url: /api/tasks, body: { title: Build } }
+      rules:
+        - { kind: uses-call, name: post }
+es:
+  slug: http-client
+  title: HttpClient
+  summary: Pedir y enviar datos a una API, y mostrar lo que llega.
+  steps:
+    intro:
+      title: Pedir datos
+      text: |
+        `HttpClient` es el servicio de Angular para hablar con una API. Se pide con `inject()`; desde Angular 21 está disponible sin configurar nada (y `provideHttpClient()` sirve para agregar opciones, como los interceptores).
+
+        ```ts
+        private http = inject(HttpClient);
+
+        loadUsers() {
+          this.http.get<User[]>('/api/users').subscribe((users) => this.users.set(users));
+        }
+        ```
+
+        Cada método (`get`, `post`, `put`, `patch`, `delete`) devuelve un **observable**: la petición se envía al **suscribirse**, y la respuesta llega después.
+
+        En este curso las peticiones las responde un **servidor simulado** que vive en tu navegador: no sale nada a la red.
+    list:
+      title: La lista de usuarios
+      text: |
+        El servidor simulado responde `GET /api/users` con dos usuarios.
+      instructions: |
+        Pide `/api/users` con `HttpClient` en el constructor y guarda la respuesta en `users`.
+      hints:
+        - "`private http = inject(HttpClient);`"
+        - "`this.http.get<User[]>('/api/users')` devuelve un observable."
+        - "`.subscribe((users) => this.users.set(users))`"
+      explanation: |
+        El tipo `<User[]>` le dice a TypeScript qué esperas; la señal actualiza la lista cuando la respuesta llega.
+      failure: La lista debe mostrar los usuarios del servidor.
+    loading:
+      title: Mientras llega
+      text: |
+        Este servidor tarda 400 ms. Mientras tanto, la pantalla no dice nada.
+      instructions: |
+        Muestra `Loading…` en `.loading` hasta que llegue la respuesta, y luego el texto.
+      hints:
+        - Agrega una señal `loading` que empiece en `true`.
+        - Ponla en `false` dentro de `subscribe`.
+        - "Usa `@if (loading()) { ... } @else { ... }`."
+      explanation: |
+        El estado de carga es parte de la pantalla. Más adelante verás `httpResource`, que lo da sin escribirlo.
+      failure: Primero debe verse `Loading…` y después la respuesta.
+    quiz:
+      title: Cuándo sale la petición
+      text: |
+        Los observables de `HttpClient` son perezosos.
+      question: "¿Qué pasa si solo escribes `this.http.get('/api/users');` sin suscribirte?"
+      options:
+        - La petición se envía y la respuesta se pierde.
+        - Angular lanza un error.
+        - No se envía ninguna petición.
+        - Se envía dos veces.
+      explanation: |
+        El observable describe la petición; nada ocurre hasta que alguien se suscribe. Cada suscripción envía su propia petición.
+    your-turn:
+      title: "Tu turno: crear"
+      text: |
+        Un servicio concentra las direcciones de la API.
+      instructions: |
+        Agrega a `TaskApi` el método `create(title)`, que envíe `POST /api/tasks` con `{ title }`. En `App`, úsalo en `add` y recarga la lista cuando responda.
+      hints:
+        - "`this.http.post<Task>('/api/tasks', { title })`"
+        - "En `add`: `this.api.create(title).subscribe(() => this.load());`"
+        - La petición `POST` necesita suscripción para enviarse.
+      explanation: |
+        El componente no conoce direcciones ni cuerpos: pide al servicio. Al terminar la creación, vuelve a cargar la lista.
+      failure: La tarea nueva debe enviarse con `POST` y aparecer en la lista.
+en:
+  slug: http-client
+  title: HttpClient
+  summary: Fetch and send data to an API, and show what arrives.
+  steps:
+    intro:
+      title: Fetching data
+      text: |
+        `HttpClient` is Angular's service for talking to an API. You ask for it with `inject()`; since Angular 21 it's available without any setup (and `provideHttpClient()` is for adding options, such as interceptors).
+
+        ```ts
+        private http = inject(HttpClient);
+
+        loadUsers() {
+          this.http.get<User[]>('/api/users').subscribe((users) => this.users.set(users));
+        }
+        ```
+
+        Each method (`get`, `post`, `put`, `patch`, `delete`) returns an **observable**: the request is sent when you **subscribe**, and the response arrives later.
+
+        In this course, requests are answered by a **mock server** living in your browser: nothing goes out to the network.
+    list:
+      title: The user list
+      text: |
+        The mock server answers `GET /api/users` with two users.
+      instructions: |
+        Request `/api/users` with `HttpClient` in the constructor and store the response in `users`.
+      hints:
+        - "`private http = inject(HttpClient);`"
+        - "`this.http.get<User[]>('/api/users')` returns an observable."
+        - "`.subscribe((users) => this.users.set(users))`"
+      explanation: |
+        The `<User[]>` type tells TypeScript what you expect; the signal updates the list when the response arrives.
+      failure: The list must show the server's users.
+    loading:
+      title: While it arrives
+      text: |
+        This server takes 400 ms. Meanwhile, the screen says nothing.
+      instructions: |
+        Show `Loading…` in `.loading` until the response arrives, and then the text.
+      hints:
+        - Add a `loading` signal that starts as `true`.
+        - Set it to `false` inside `subscribe`.
+        - "Use `@if (loading()) { ... } @else { ... }`."
+      explanation: |
+        The loading state is part of the screen. Later you'll see `httpResource`, which gives it without writing it.
+      failure: First `Loading…` must show, then the response.
+    quiz:
+      title: When the request goes out
+      text: |
+        `HttpClient`'s observables are lazy.
+      question: "What happens if you only write `this.http.get('/api/users');` without subscribing?"
+      options:
+        - The request is sent and the response is lost.
+        - Angular throws an error.
+        - No request is sent.
+        - It's sent twice.
+      explanation: |
+        The observable describes the request; nothing happens until someone subscribes. Each subscription sends its own request.
+    your-turn:
+      title: "Your turn: creating"
+      text: |
+        A service gathers the API addresses.
+      instructions: |
+        Add a `create(title)` method to `TaskApi` that sends `POST /api/tasks` with `{ title }`. In `App`, use it in `add` and reload the list when it responds.
+      hints:
+        - "`this.http.post<Task>('/api/tasks', { title })`"
+        - "In `add`: `this.api.create(title).subscribe(() => this.load());`"
+        - The `POST` request needs a subscription to be sent.
+      explanation: |
+        The component doesn't know addresses or bodies: it asks the service. When creation finishes, it reloads the list.
+      failure: The new task must be sent with `POST` and show up in the list.

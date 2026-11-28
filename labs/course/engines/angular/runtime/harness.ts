@@ -179,6 +179,9 @@ export async function run(
   };
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
+  // Un error de un observable que nadie atiende (RxJS lo relanzaría más tarde) va a la consola.
+  const rxjs = libraries['rxjs'] as typeof Rx | undefined;
+  if (rxjs) rxjs.config.onUnhandledError = report;
   let thrown: unknown;
   const timers = trackTimers((error) => {
     thrown ??= error;
@@ -387,7 +390,9 @@ async function start(
     await Promise.race([app.whenStable(), delay(STABLE_MS)]);
     await delay(0);
   };
-  await settle();
+  // Sin esperar a que lleguen los datos: las revisiones pueden pedir el estado de carga, y esperan
+  // lo que haga falta antes de cada interacción.
+  await delay(0);
   options.onUrl?.(location?.url() ?? '/');
   return { app, server, location, libraries, settle };
 }
@@ -421,6 +426,7 @@ async function checkApp(check: Check, started: Started, log: ConsoleLog): Promis
   const { settle } = started;
   const within = check.within ?? WITHIN_MS;
   if (check.interact) {
+    await settle();
     for (const action of check.interact) {
       if ('wait' in action) await delay(action.wait);
       else if ('navigate' in action) {
