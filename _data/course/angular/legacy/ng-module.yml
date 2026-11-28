@@ -1,0 +1,203 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: today
+      kind: read
+    - id: declarations
+      kind: choice
+      answer: 1
+    - id: error
+      kind: choice
+      answer: 2
+es:
+  slug: ngmodule
+  title: NgModule
+  summary: Cómo se organizaban las aplicaciones antes de los componentes standalone.
+  steps:
+    intro:
+      title: Módulos de Angular
+      text: |
+        Antes de los componentes **standalone**, cada componente pertenecía a un **`NgModule`**, una clase que agrupa piezas relacionadas. Sigue funcionando y lo verás en muchos proyectos.
+
+        ```ts
+        import { Component, NgModule } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          standalone: false,
+          template: '<p>Hello from a module</p>',
+        })
+        export class Greeting {}
+
+        @NgModule({
+          declarations: [Greeting],
+          exports: [Greeting],
+        })
+        export class GreetingModule {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [GreetingModule],
+          template: '<app-greeting />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello from a module
+        ```
+
+        | Propiedad | Qué contiene |
+        | --- | --- |
+        | `declarations` | Componentes, directivas y tuberías **propios** del módulo |
+        | `imports` | Otros módulos (y componentes standalone) que esos usan |
+        | `exports` | Lo que otros módulos pueden usar |
+        | `providers` | Servicios |
+        | `bootstrap` | El componente raíz (solo en el módulo principal) |
+    today:
+      title: Reconocerlo y migrarlo
+      text: |
+        La aplicación clásica arranca desde un módulo:
+
+        ```ts
+        // main.ts
+        platformBrowserDynamic().bootstrapModule(AppModule);
+        ```
+
+        La actual, desde un componente con `bootstrapApplication(App, appConfig)`.
+
+        Otras señales de un proyecto con módulos:
+
+        - un `SharedModule` que casi todos importan;
+        - `RouterModule.forRoot(routes)` en lugar de `provideRouter`;
+        - carga diferida con `loadChildren: () => import('./admin/admin.module').then((m) => m.AdminModule)`;
+        - `HttpClientModule`, hoy sustituido por `provideHttpClient()`.
+
+        Angular trae una migración que convierte el proyecto poco a poco:
+
+        ```bash
+        ng generate @angular/core:standalone
+        ```
+
+        Desde Angular 19, `standalone` es `true` por omisión, así que en un componente de módulo debe escribirse `standalone: false`.
+    declarations:
+      title: Declarar o importar
+      text: |
+        Dos listas que se confunden.
+      question: En un `NgModule`, ¿dónde va un componente propio del módulo?
+      options:
+        - En `imports`
+        - En `declarations`
+        - En `providers`
+        - En `bootstrap`, siempre
+      explanation: |
+        `declarations` es para lo propio; `imports`, para lo que viene de otra parte. Un componente solo puede declararse en un módulo.
+    error:
+      title: El error clásico
+      text: |
+        `'app-card' is not a known element`.
+      question: Un componente de `CardsModule` no se reconoce en otro módulo. ¿Qué falta casi siempre?
+      options:
+        - Declararlo también en el segundo módulo
+        - Agregarlo a `providers`
+        - Exportarlo en `CardsModule` e importar `CardsModule` en el otro
+        - "Marcarlo como `standalone: true`"
+      explanation: |
+        Lo declarado es privado hasta que se exporta, y quien lo use debe importar el módulo.
+en:
+  slug: ngmodule
+  title: NgModule
+  summary: How applications were organized before standalone components.
+  steps:
+    intro:
+      title: Angular modules
+      text: |
+        Before **standalone** components, every component belonged to an **`NgModule`**, a class that groups related pieces. It still works and you'll see it in many projects.
+
+        ```ts
+        import { Component, NgModule } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          standalone: false,
+          template: '<p>Hello from a module</p>',
+        })
+        export class Greeting {}
+
+        @NgModule({
+          declarations: [Greeting],
+          exports: [Greeting],
+        })
+        export class GreetingModule {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [GreetingModule],
+          template: '<app-greeting />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello from a module
+        ```
+
+        | Property | What it holds |
+        | --- | --- |
+        | `declarations` | The module's **own** components, directives, and pipes |
+        | `imports` | Other modules (and standalone components) those use |
+        | `exports` | What other modules can use |
+        | `providers` | Services |
+        | `bootstrap` | The root component (only in the main module) |
+    today:
+      title: Recognize it and migrate it
+      text: |
+        The classic application starts from a module:
+
+        ```ts
+        // main.ts
+        platformBrowserDynamic().bootstrapModule(AppModule);
+        ```
+
+        Today's starts from a component with `bootstrapApplication(App, appConfig)`.
+
+        Other signs of a project with modules:
+
+        - a `SharedModule` that almost everyone imports;
+        - `RouterModule.forRoot(routes)` instead of `provideRouter`;
+        - lazy loading with `loadChildren: () => import('./admin/admin.module').then((m) => m.AdminModule)`;
+        - `HttpClientModule`, replaced today by `provideHttpClient()`.
+
+        Angular ships a migration that converts the project step by step:
+
+        ```bash
+        ng generate @angular/core:standalone
+        ```
+
+        Since Angular 19, `standalone` is `true` by default, so a module component must say `standalone: false`.
+    declarations:
+      title: Declare or import
+      text: |
+        Two lists that get mixed up.
+      question: In an `NgModule`, where does one of the module's own components go?
+      options:
+        - In `imports`
+        - In `declarations`
+        - In `providers`
+        - In `bootstrap`, always
+      explanation: |
+        `declarations` is for its own pieces; `imports`, for what comes from elsewhere. A component can only be declared in one module.
+    error:
+      title: The classic error
+      text: |
+        `'app-card' is not a known element`.
+      question: A component from `CardsModule` isn't recognized in another module. What's usually missing?
+      options:
+        - Declaring it in the second module too
+        - Adding it to `providers`
+        - Exporting it in `CardsModule` and importing `CardsModule` in the other
+        - "Marking it `standalone: true`"
+      explanation: |
+        What's declared is private until exported, and whoever uses it must import the module.

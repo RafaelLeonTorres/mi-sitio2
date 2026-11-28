@@ -1,0 +1,137 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: today
+      kind: read
+    - id: trigger
+      kind: choice
+      answer: 0
+    - id: outside
+      kind: choice
+      answer: 3
+es:
+  slug: zone-js-y-la-deteccion-clasica
+  title: Zone.js y la detección de cambios clásica
+  summary: Cómo sabía Angular cuándo revisar la pantalla y cómo pasar a zoneless.
+  steps:
+    intro:
+      title: La detección clásica
+      text: |
+        **Zone.js** es una biblioteca que envuelve los temporizadores, las peticiones y los eventos del navegador. Cada vez que uno termina, Angular revisa **toda la aplicación** desde el componente raíz, haya cambiado algo o no.
+
+        Por eso en un proyecto clásico basta con cambiar una propiedad:
+
+        ```ts
+        setTimeout(() => {
+          this.message = 'Ready'; // zone.js hace que la pantalla se actualice
+        }, 100);
+        ```
+
+        Para revisar menos se usaba `changeDetection: ChangeDetectionStrategy.OnPush` componente por componente. Dos cosas que verás en código antiguo:
+
+        - `NgZone.runOutsideAngular(...)` para que un trabajo muy frecuente (como mover el ratón) no dispare revisiones;
+        - el error `NG0100: ExpressionChangedAfterItHasBeenCheckedError`, cuando un valor cambia durante la misma revisión.
+    today:
+      title: Pasar a zoneless
+      text: |
+        Las aplicaciones nuevas de Angular 21 ya no incluyen zone.js. Para migrar una existente:
+
+        1. Usa `OnPush` y señales (o `| async`) para que cada cambio avise.
+        2. Donde una biblioteca cambie datos por su cuenta, llama a `markForCheck()`.
+        3. Activa la detección sin zonas y quita `zone.js` de `polyfills` en `angular.json`:
+
+        ```ts
+        export const appConfig: ApplicationConfig = {
+          providers: [provideZonelessChangeDetection()],
+        };
+        ```
+
+        Ganas un paquete más pequeño y revisiones solo cuando algo cambia de verdad.
+    trigger:
+      title: Quién dispara
+      text: |
+        Una aplicación con zone.js.
+      question: ¿Qué hace que Angular revise la pantalla después de un `setTimeout`?
+      options:
+        - Zone.js, que envolvió el temporizador y avisa a Angular al terminar
+        - El navegador, que avisa a Angular de cualquier cambio de variables
+        - El componente, que debe llamar siempre a `markForCheck()`
+        - Nada, la pantalla no se actualiza
+      explanation: |
+        Es la comodidad y el costo de zone.js: avisa de todo, incluso cuando no cambió nada.
+    outside:
+      title: Fuera de la zona
+      text: |
+        Un gráfico que sigue al ratón.
+      question: "¿Para qué se usa `NgZone.runOutsideAngular()`?"
+      options:
+        - Para ejecutar código en un worker
+        - Para pedir datos sin `HttpClient`
+        - Para desactivar la detección de cambios en toda la aplicación
+        - Para que un trabajo frecuente no dispare revisiones de la pantalla
+      explanation: |
+        Los eventos registrados ahí no avisan a Angular; cuando algo deba mostrarse, se vuelve con `run()` o se usa una señal.
+en:
+  slug: zone-js-and-classic-change-detection
+  title: Zone.js and classic change detection
+  summary: How Angular knew when to check the screen, and how to move to zoneless.
+  steps:
+    intro:
+      title: Classic detection
+      text: |
+        **Zone.js** is a library that wraps the browser's timers, requests, and events. Every time one finishes, Angular checks **the whole application** from the root component, whether something changed or not.
+
+        That's why in a classic project changing a property is enough:
+
+        ```ts
+        setTimeout(() => {
+          this.message = 'Ready'; // zone.js makes the screen update
+        }, 100);
+        ```
+
+        To check less, `changeDetection: ChangeDetectionStrategy.OnPush` was used component by component. Two things you'll see in older code:
+
+        - `NgZone.runOutsideAngular(...)` so very frequent work (like moving the mouse) doesn't trigger checks;
+        - the error `NG0100: ExpressionChangedAfterItHasBeenCheckedError`, when a value changes during the same check.
+    today:
+      title: Moving to zoneless
+      text: |
+        New Angular 21 applications no longer include zone.js. To migrate an existing one:
+
+        1. Use `OnPush` and signals (or `| async`) so every change notifies.
+        2. Where a library changes data on its own, call `markForCheck()`.
+        3. Turn on zoneless detection and remove `zone.js` from `polyfills` in `angular.json`:
+
+        ```ts
+        export const appConfig: ApplicationConfig = {
+          providers: [provideZonelessChangeDetection()],
+        };
+        ```
+
+        You gain a smaller bundle and checks only when something really changes.
+    trigger:
+      title: Who triggers it
+      text: |
+        An application with zone.js.
+      question: What makes Angular check the screen after a `setTimeout`?
+      options:
+        - Zone.js, which wrapped the timer and tells Angular when it finishes
+        - The browser, which tells Angular about any variable change
+        - The component, which must always call `markForCheck()`
+        - Nothing, the screen doesn't update
+      explanation: |
+        It's zone.js's convenience and cost: it notifies about everything, even when nothing changed.
+    outside:
+      title: Outside the zone
+      text: |
+        A chart that follows the mouse.
+      question: "What is `NgZone.runOutsideAngular()` for?"
+      options:
+        - Running code in a worker
+        - Fetching data without `HttpClient`
+        - Turning off change detection for the whole application
+        - Keeping frequent work from triggering screen checks
+      explanation: |
+        Events registered there don't notify Angular; when something must show, you come back with `run()` or use a signal.

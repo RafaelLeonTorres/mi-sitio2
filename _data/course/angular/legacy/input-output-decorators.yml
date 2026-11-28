@@ -1,0 +1,187 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: today
+      kind: read
+    - id: changes
+      kind: choice
+      answer: 1
+    - id: setter
+      kind: choice
+      answer: 2
+es:
+  slug: input-y-output-con-decoradores
+  title: "@Input() y @Output()"
+  summary: La comunicación entre componentes con decoradores, antes de input() y output().
+  steps:
+    intro:
+      title: Decoradores
+      text: |
+        Antes de `input()` y `output()`, las entradas y salidas se declaraban con **decoradores**. Siguen siendo válidos y son muy comunes.
+
+        ```ts
+        import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+        @Component({
+          selector: 'app-rating',
+          template: '<button (click)="rated.emit(stars)">{{ stars }} stars</button>',
+        })
+        export class Rating {
+          @Input() stars = 0;
+          @Output() rated = new EventEmitter<number>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Rating],
+          template: '<app-rating [stars]="5" (rated)="last = $event" />',
+        })
+        export class App {
+          last = 0;
+        }
+        ```
+
+        ```text
+        5 stars
+        ```
+
+        Para reaccionar cuando cambian se usa **`ngOnChanges(changes)`** o un *setter*:
+
+        ```ts
+        @Input({ required: true })
+        set price(value: number) {
+          this.label = `$${value}`;
+        }
+        ```
+
+        El resto de la historia: `@ViewChild` y `@ContentChild` para consultas, y `[(value)]` con un `@Input() value` más un `@Output() valueChange`.
+    today:
+      title: De decoradores a señales
+      text: |
+        | Antes | Ahora |
+        | --- | --- |
+        | `@Input() name = ''` | `name = input('')` |
+        | `@Input({ required: true }) id!: number` | `id = input.required<number>()` |
+        | `@Output() saved = new EventEmitter<Item>()` | `saved = output<Item>()` |
+        | `@Input() value` y `@Output() valueChange` | `value = model()` |
+        | `@ViewChild('box') box?: ElementRef` | `box = viewChild<ElementRef>('box')` |
+        | `ngOnChanges` o un *setter* | `computed`, `linkedSignal` o `effect` |
+
+        Las entradas con señales se leen como funciones (`name()`), así que lo calculado a partir de ellas se actualiza solo. Hay migraciones para cada caso:
+
+        ```bash
+        ng generate @angular/core:signal-input-migration
+        ```
+    changes:
+      title: ngOnChanges
+      text: |
+        Un componente con decoradores.
+      question: "¿Cuándo llama Angular a `ngOnChanges`?"
+      options:
+        - Una sola vez, antes de destruir el componente
+        - Cuando cambia el valor de alguna de sus entradas, también la primera vez
+        - Cada vez que emite una salida
+        - Solo si el componente usa `OnPush`
+      explanation: |
+        Recibe qué entradas cambiaron, con su valor anterior y el nuevo.
+    setter:
+      title: Un valor derivado
+      text: |
+        Un *setter* que calcula una etiqueta.
+      question: "Al migrar a `input()`, ¿con qué se calcula esa etiqueta?"
+      options:
+        - Con otro *setter*
+        - Con `output()`
+        - Con `computed()` a partir de la entrada
+        - Con `EventEmitter`
+      explanation: |
+        `label = computed(() => `$${this.price()}`)` se actualiza solo cuando cambia la entrada.
+en:
+  slug: input-and-output-decorators
+  title: "@Input() and @Output()"
+  summary: Communication between components with decorators, before input() and output().
+  steps:
+    intro:
+      title: Decorators
+      text: |
+        Before `input()` and `output()`, inputs and outputs were declared with **decorators**. They're still valid and very common.
+
+        ```ts
+        import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+        @Component({
+          selector: 'app-rating',
+          template: '<button (click)="rated.emit(stars)">{{ stars }} stars</button>',
+        })
+        export class Rating {
+          @Input() stars = 0;
+          @Output() rated = new EventEmitter<number>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Rating],
+          template: '<app-rating [stars]="5" (rated)="last = $event" />',
+        })
+        export class App {
+          last = 0;
+        }
+        ```
+
+        ```text
+        5 stars
+        ```
+
+        To react when they change, you use **`ngOnChanges(changes)`** or a setter:
+
+        ```ts
+        @Input({ required: true })
+        set price(value: number) {
+          this.label = `$${value}`;
+        }
+        ```
+
+        The rest of the story: `@ViewChild` and `@ContentChild` for queries, and `[(value)]` with an `@Input() value` plus an `@Output() valueChange`.
+    today:
+      title: From decorators to signals
+      text: |
+        | Before | Now |
+        | --- | --- |
+        | `@Input() name = ''` | `name = input('')` |
+        | `@Input({ required: true }) id!: number` | `id = input.required<number>()` |
+        | `@Output() saved = new EventEmitter<Item>()` | `saved = output<Item>()` |
+        | `@Input() value` and `@Output() valueChange` | `value = model()` |
+        | `@ViewChild('box') box?: ElementRef` | `box = viewChild<ElementRef>('box')` |
+        | `ngOnChanges` or a setter | `computed`, `linkedSignal`, or `effect` |
+
+        Signal inputs are read like functions (`name()`), so whatever is computed from them updates itself. There's a migration for each case:
+
+        ```bash
+        ng generate @angular/core:signal-input-migration
+        ```
+    changes:
+      title: ngOnChanges
+      text: |
+        A component with decorators.
+      question: "When does Angular call `ngOnChanges`?"
+      options:
+        - Only once, before destroying the component
+        - When any of its inputs changes value, including the first time
+        - Every time an output emits
+        - Only if the component uses `OnPush`
+      explanation: |
+        It receives which inputs changed, with their previous and new values.
+    setter:
+      title: A derived value
+      text: |
+        A setter that computes a label.
+      question: "When migrating to `input()`, what computes that label?"
+      options:
+        - Another setter
+        - "`output()`"
+        - "`computed()` from the input"
+        - "`EventEmitter`"
+      explanation: |
+        `label = computed(() => `$${this.price()}`)` updates only when the input changes.

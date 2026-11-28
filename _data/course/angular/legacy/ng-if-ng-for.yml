@@ -1,0 +1,171 @@
+shared:
+  minutes: 10
+  steps:
+    - id: intro
+      kind: read
+    - id: today
+      kind: read
+    - id: star
+      kind: choice
+      answer: 3
+    - id: track-by
+      kind: choice
+      answer: 0
+es:
+  slug: ngif-y-ngfor
+  title: "*ngIf y *ngFor"
+  summary: Las directivas estructurales que se usaban antes de @if y @for.
+  steps:
+    intro:
+      title: Directivas estructurales
+      text: |
+        Antes de `@if`, `@for` y `@switch` (Angular 17), las plantillas usaban **directivas estructurales** de `@angular/common`, que se importan en el componente:
+
+        ```ts
+        import { NgFor, NgIf } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [NgFor, NgIf],
+          template: `
+            <p *ngIf="books.length > 0; else empty">Books:</p>
+            <ng-template #empty><p>No books</p></ng-template>
+            <ul>
+              <li *ngFor="let book of books; trackBy: byId; let i = index">{{ i + 1 }}. {{ book.title }}</li>
+            </ul>
+          `,
+        })
+        export class App {
+          books = [{ id: 1, title: 'Dune' }];
+
+          byId(_: number, book: { id: number }) {
+            return book.id;
+          }
+        }
+        ```
+
+        ```text
+        Books: 1. Dune
+        ```
+
+        El `else` apunta a un `<ng-template>`, y `trackBy` es un método de la clase. `[ngSwitch]` se combina con `*ngSwitchCase` y `*ngSwitchDefault`.
+    today:
+      title: Equivalencias
+      text: |
+        | Antes | Ahora |
+        | --- | --- |
+        | `*ngIf="x; else other"` | `@if (x) { ... } @else { ... }` |
+        | `*ngIf="user$ \| async as user"` | `@if (user$ \| async; as user) { ... }` |
+        | `*ngFor="let a of list; trackBy: byId"` | `@for (a of list; track a.id) { ... }` |
+        | `ngIf` aparte para la lista vacía | `@empty { ... }` |
+        | `[ngSwitch]` y `*ngSwitchCase` | `@switch` y `@case` |
+
+        Estas directivas están **obsoletas** desde Angular 20. La migración automática reescribe las plantillas:
+
+        ```bash
+        ng generate @angular/core:control-flow
+        ```
+    star:
+      title: El asterisco
+      text: |
+        Una abreviatura.
+      question: "¿Qué indica el `*` en `*ngIf`?"
+      options:
+        - Que la directiva es obligatoria
+        - Que el elemento se dibuja varias veces
+        - Que es un enlace de dos vías
+        - Que Angular envuelve el elemento en un `<ng-template>` que la directiva muestra o no
+      explanation: |
+        `<p *ngIf="ready">` equivale a `<ng-template [ngIf]="ready"><p></p></ng-template>`.
+    track-by:
+      title: trackBy
+      text: |
+        La clave de cada elemento.
+      question: "¿Qué reemplaza en `@for` al método `trackBy` de `*ngFor`?"
+      options:
+        - "La expresión de `track`, obligatoria"
+        - "`@empty`"
+        - "`let i = $index`"
+        - Nada, ya no hace falta identificar elementos
+      explanation: |
+        `track` hace lo mismo sin un método aparte, y Angular exige escribirlo.
+en:
+  slug: ngif-and-ngfor
+  title: "*ngIf and *ngFor"
+  summary: The structural directives used before @if and @for.
+  steps:
+    intro:
+      title: Structural directives
+      text: |
+        Before `@if`, `@for`, and `@switch` (Angular 17), templates used **structural directives** from `@angular/common`, imported into the component:
+
+        ```ts
+        import { NgFor, NgIf } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [NgFor, NgIf],
+          template: `
+            <p *ngIf="books.length > 0; else empty">Books:</p>
+            <ng-template #empty><p>No books</p></ng-template>
+            <ul>
+              <li *ngFor="let book of books; trackBy: byId; let i = index">{{ i + 1 }}. {{ book.title }}</li>
+            </ul>
+          `,
+        })
+        export class App {
+          books = [{ id: 1, title: 'Dune' }];
+
+          byId(_: number, book: { id: number }) {
+            return book.id;
+          }
+        }
+        ```
+
+        ```text
+        Books: 1. Dune
+        ```
+
+        `else` points to an `<ng-template>`, and `trackBy` is a class method. `[ngSwitch]` is combined with `*ngSwitchCase` and `*ngSwitchDefault`.
+    today:
+      title: Equivalents
+      text: |
+        | Before | Now |
+        | --- | --- |
+        | `*ngIf="x; else other"` | `@if (x) { ... } @else { ... }` |
+        | `*ngIf="user$ \| async as user"` | `@if (user$ \| async; as user) { ... }` |
+        | `*ngFor="let a of list; trackBy: byId"` | `@for (a of list; track a.id) { ... }` |
+        | A separate `ngIf` for the empty list | `@empty { ... }` |
+        | `[ngSwitch]` and `*ngSwitchCase` | `@switch` and `@case` |
+
+        These directives are **deprecated** since Angular 20. The automatic migration rewrites the templates:
+
+        ```bash
+        ng generate @angular/core:control-flow
+        ```
+    star:
+      title: The asterisk
+      text: |
+        A shorthand.
+      question: "What does the `*` in `*ngIf` mean?"
+      options:
+        - That the directive is required
+        - That the element is drawn several times
+        - That it's a two-way binding
+        - That Angular wraps the element in an `<ng-template>` the directive shows or not
+      explanation: |
+        `<p *ngIf="ready">` is equivalent to `<ng-template [ngIf]="ready"><p></p></ng-template>`.
+    track-by:
+      title: trackBy
+      text: |
+        Each item's key.
+      question: "What replaces `*ngFor`'s `trackBy` method in `@for`?"
+      options:
+        - "The required `track` expression"
+        - "`@empty`"
+        - "`let i = $index`"
+        - Nothing, identifying items is no longer needed
+      explanation: |
+        `track` does the same without a separate method, and Angular requires writing it.
