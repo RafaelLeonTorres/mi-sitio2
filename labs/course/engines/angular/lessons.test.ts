@@ -146,22 +146,29 @@ describe('lecciones de Angular', () => {
 describe.each(lessons)('$name', ({ data }) => {
   const exercises = data.shared.steps.filter((step) => step.kind === 'exercise');
 
-  it.each(exercises.map((step) => [step.id, step] as const))(
-    '%s: la solución pasa',
-    async (_, step) => {
-      const outcome = await attempt(step, solutionOf(step));
-      expect(outcome.passed, JSON.stringify(outcome.why, null, 2)).toBe(true);
-      if (!expectsErrors(step)) expect(outcome.errors).toEqual([]);
-    },
-  );
+  // Una lección de lectura (el apéndice) no tiene ejercicios: se comprueba con sus preguntas.
+  if (exercises.length === 0) {
+    it('es de lectura y trae al menos una pregunta', () => {
+      expect(data.shared.steps.some((step) => step.kind === 'choice')).toBe(true);
+    });
+  } else {
+    it.each(exercises.map((step) => [step.id, step] as const))(
+      '%s: la solución pasa',
+      async (_, step) => {
+        const outcome = await attempt(step, solutionOf(step));
+        expect(outcome.passed, JSON.stringify(outcome.why, null, 2)).toBe(true);
+        if (!expectsErrors(step)) expect(outcome.errors).toEqual([]);
+      },
+    );
 
-  it.each(exercises.map((step) => [step.id, step] as const))(
-    '%s: el código inicial no pasa',
-    async (_, step) => {
-      const outcome = await attempt(step, starterOf(step), 150);
-      expect(outcome.passed, 'el código inicial ya resuelve el paso').toBe(false);
-    },
-  );
+    it.each(exercises.map((step) => [step.id, step] as const))(
+      '%s: el código inicial no pasa',
+      async (_, step) => {
+        const outcome = await attempt(step, starterOf(step), 150);
+        expect(outcome.passed, 'el código inicial ya resuelve el paso').toBe(false);
+      },
+    );
+  }
 
   const found = (['es', 'en'] as const).flatMap((lang) =>
     Object.entries(data[lang].steps).flatMap(([id, texts]) =>
