@@ -1,0 +1,323 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: async-pipe
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { AsyncPipe } from '@angular/common';
+            import { Component } from '@angular/core';
+            import { map, timer } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="status"></p>`,
+            })
+            export class App {
+              status$ = timer(100).pipe(map(() => 'Ready'));
+            }
+          solution: |
+            import { AsyncPipe } from '@angular/common';
+            import { Component } from '@angular/core';
+            import { map, timer } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              imports: [AsyncPipe],
+              template: `<p class="status">{{ status$ | async }}</p>`,
+            })
+            export class App {
+              status$ = timer(100).pipe(map(() => 'Ready'));
+            }
+      checks:
+        - { render: { selector: ".status", text: "Ready" }, within: 2000 }
+      rules:
+        - { kind: template-uses, name: "| async" }
+    - id: once
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          tasks:
+            - { id: 1, title: Write tests }
+            - { id: 2, title: Review code }
+        routes:
+          - { path: /api/tasks, collection: tasks }
+      files:
+        - name: app.ts
+          starter: |
+            import { AsyncPipe } from '@angular/common';
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+
+            interface Task {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [AsyncPipe],
+              template: `
+                <h2>{{ (tasks$ | async)?.length }} tasks</h2>
+                <ul>
+                  @for (task of tasks$ | async; track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              tasks$ = this.http.get<Task[]>('/api/tasks');
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+
+            interface Task {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>{{ tasks().length }} tasks</h2>
+                <ul>
+                  @for (task of tasks(); track task.id) {
+                    <li>{{ task.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              tasks = toSignal(this.http.get<Task[]>('/api/tasks'), { initialValue: [] });
+            }
+      checks:
+        - { render: { selector: "h2", text: "2 tasks" }, within: 2000 }
+        - render: { selector: "li", texts: ["Write tests", "Review code"] }
+        - requests: { url: /api/tasks, count: 1 }
+      rules:
+        - { kind: uses-call, name: toSignal }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          users:
+            - { id: 1, name: Ana }
+            - { id: 2, name: Luis }
+        routes:
+          - { path: /api/users, collection: users }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { switchMap } from 'rxjs';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="first" (click)="selected.set(1)">User 1</button>
+                <button class="second" (click)="selected.set(2)">User 2</button>
+                <p>{{ user()?.name }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              selected = signal(1);
+
+              user = toSignal(this.http.get<User>(`/api/users/${this.selected()}`));
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { switchMap } from 'rxjs';
+
+            interface User {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="first" (click)="selected.set(1)">User 1</button>
+                <button class="second" (click)="selected.set(2)">User 2</button>
+                <p>{{ user()?.name }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              selected = signal(1);
+
+              user = toSignal(
+                toObservable(this.selected).pipe(
+                  switchMap((id) => this.http.get<User>(`/api/users/${id}`)),
+                ),
+              );
+            }
+      checks:
+        - { render: { selector: "p", text: "Ana" }, within: 2000 }
+        - interact: [{ click: ".second" }]
+        - { render: { selector: "p", text: "Luis" }, within: 2000 }
+        - interact: [{ click: ".first" }]
+        - { render: { selector: "p", text: "Ana" }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: toObservable }
+        - { kind: uses-call, name: switchMap }
+es:
+  slug: async-tosignal-y-toobservable
+  title: async, toSignal y toObservable
+  summary: Llevar observables a la plantilla y pasar entre observables y señales.
+  steps:
+    intro:
+      title: Dos mundos
+      text: |
+        Las señales guardan **estado**; los observables describen **flujos** en el tiempo. Angular los conecta:
+
+        | Herramienta | Convierte | Se usa en |
+        | --- | --- | --- |
+        | `\| async` | Observable → valor | La plantilla |
+        | `toSignal()` | Observable → señal | La clase |
+        | `toObservable()` | Señal → observable | La clase |
+
+        `async` y `toSignal` se suscriben por ti y cancelan al destruirse el componente. Cada `| async` es **una suscripción**: dos sobre la misma petición piden dos veces.
+    async-pipe:
+      title: En la plantilla
+      text: |
+        El observable tarda un momento en dar el estado, pero la plantilla no lo muestra.
+      instructions: |
+        Muestra el valor de `status$` en el párrafo con la tubería `async`.
+      hints:
+        - "Importa `AsyncPipe` en el componente."
+        - "`{{ status$ | async }}`"
+        - "`imports: [AsyncPipe]`"
+      explanation: |
+        `async` se suscribe, muestra cada valor y se desuscribe sola.
+      failure: Debe aparecer `Ready`, usando `async`.
+    once:
+      title: Una sola petición
+      text: |
+        La plantilla usa `tasks$ | async` dos veces, así que se piden las tareas dos veces.
+      instructions: |
+        Convierte la petición en una señal con `toSignal` (empieza con un arreglo vacío) y úsala en la plantilla.
+      hints:
+        - "`tasks = toSignal(this.http.get<Task[]>('/api/tasks'), { initialValue: [] });`"
+        - "En la plantilla se lee como `tasks()`."
+        - "Ya no hace falta `AsyncPipe`."
+      explanation: |
+        `toSignal` se suscribe una sola vez y la señal se puede leer cuantas veces quieras.
+      failure: Deben verse las dos tareas y pedirse una sola vez.
+    quiz:
+      title: Al destruirse
+      text: |
+        Piensa en la limpieza.
+      question: "¿Qué pasa con la suscripción de `toSignal` cuando el componente se destruye?"
+      options:
+        - Sigue activa hasta que la canceles a mano.
+        - Se convierte en una promesa.
+        - Se cancela automáticamente.
+        - Lanza un error.
+      explanation: |
+        `toSignal` usa el contexto de inyección para cancelar la suscripción junto con el componente.
+    your-turn:
+      title: "Tu turno: el usuario elegido"
+      text: |
+        La petición solo usa el id inicial.
+      instructions: |
+        Pide el usuario cada vez que cambie `selected`, cancelando la petición anterior.
+      hints:
+        - "Empieza con `toObservable(this.selected)`."
+        - "Usa `switchMap` para la petición."
+        - "Envuelve todo con `toSignal`."
+      explanation: |
+        La señal se vuelve un flujo de ids y cada id, una petición. `httpResource` (del módulo de HTTP) hace lo mismo con menos código.
+      failure: Cada botón debe mostrar su usuario, con `toObservable` y `switchMap`.
+en:
+  slug: async-tosignal-and-toobservable
+  title: async, toSignal, and toObservable
+  summary: Bring observables into the template and move between observables and signals.
+  steps:
+    intro:
+      title: Two worlds
+      text: |
+        Signals hold **state**; observables describe **streams** over time. Angular connects them:
+
+        | Tool | Converts | Used in |
+        | --- | --- | --- |
+        | `\| async` | Observable → value | The template |
+        | `toSignal()` | Observable → signal | The class |
+        | `toObservable()` | Signal → observable | The class |
+
+        `async` and `toSignal` subscribe for you and cancel when the component is destroyed. Each `| async` is **one subscription**: two on the same request make two requests.
+    async-pipe:
+      title: In the template
+      text: |
+        The observable takes a moment to give the status, but the template doesn't show it.
+      instructions: |
+        Show `status$`'s value in the paragraph with the `async` pipe.
+      hints:
+        - "Import `AsyncPipe` in the component."
+        - "`{{ status$ | async }}`"
+        - "`imports: [AsyncPipe]`"
+      explanation: |
+        `async` subscribes, shows each value, and unsubscribes on its own.
+      failure: "`Ready` must appear, using `async`."
+    once:
+      title: A single request
+      text: |
+        The template uses `tasks$ | async` twice, so the tasks are requested twice.
+      instructions: |
+        Turn the request into a signal with `toSignal` (starting with an empty array) and use it in the template.
+      hints:
+        - "`tasks = toSignal(this.http.get<Task[]>('/api/tasks'), { initialValue: [] });`"
+        - "In the template it's read as `tasks()`."
+        - "`AsyncPipe` is no longer needed."
+      explanation: |
+        `toSignal` subscribes only once and the signal can be read as many times as you like.
+      failure: Both tasks must show and be requested only once.
+    quiz:
+      title: On destroy
+      text: |
+        Think about cleanup.
+      question: "What happens to `toSignal`'s subscription when the component is destroyed?"
+      options:
+        - It stays active until you cancel it by hand.
+        - It turns into a promise.
+        - It's canceled automatically.
+        - It throws an error.
+      explanation: |
+        `toSignal` uses the injection context to cancel the subscription along with the component.
+    your-turn:
+      title: "Your turn: the chosen user"
+      text: |
+        The request only uses the initial id.
+      instructions: |
+        Request the user every time `selected` changes, canceling the previous request.
+      hints:
+        - "Start with `toObservable(this.selected)`."
+        - "Use `switchMap` for the request."
+        - "Wrap it all in `toSignal`."
+      explanation: |
+        The signal becomes a stream of ids and each id, a request. `httpResource` (from the HTTP module) does the same with less code.
+      failure: Each button must show its user, with `toObservable` and `switchMap`.

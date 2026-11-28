@@ -1,0 +1,415 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: notify
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Inbox } from './inbox';
+            import { Notifications } from './notifications';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Inbox],
+              template: `
+                <button (click)="notifications.send('Order shipped')">Notify</button>
+                <app-inbox />
+              `,
+            })
+            export class App {
+              notifications = inject(Notifications);
+            }
+        - name: notifications.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+            import { Subject } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Notifications {
+              private messages = new Subject<string>();
+              readonly messages$ = this.messages.asObservable();
+
+              send(text: string) {}
+            }
+          solution: |
+            import { Injectable } from '@angular/core';
+            import { Subject } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Notifications {
+              private messages = new Subject<string>();
+              readonly messages$ = this.messages.asObservable();
+
+              send(text: string) {
+                this.messages.next(text);
+              }
+            }
+        - name: inbox.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+            import { Notifications } from './notifications';
+
+            @Component({
+              selector: 'app-inbox',
+              template: `
+                <ul>
+                  @for (message of messages(); track $index) {
+                    <li>{{ message }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class Inbox {
+              messages = signal<string[]>([]);
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+            import { Notifications } from './notifications';
+
+            @Component({
+              selector: 'app-inbox',
+              template: `
+                <ul>
+                  @for (message of messages(); track $index) {
+                    <li>{{ message }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class Inbox {
+              messages = signal<string[]>([]);
+
+              constructor() {
+                inject(Notifications)
+                  .messages$.pipe(takeUntilDestroyed())
+                  .subscribe((text) => this.messages.update((list) => [...list, text]));
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "li", texts: ["Order shipped", "Order shipped"] }
+      rules:
+        - { kind: uses-call, name: next }
+        - { kind: uses-call, name: subscribe }
+    - id: behavior
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { Panel } from './panel';
+            import { Theme } from './theme';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <button class="dark" (click)="theme.use('dark')">Dark theme</button>
+                <button class="open" (click)="open.set(true)">Open panel</button>
+                @if (open()) {
+                  <app-panel />
+                }
+              `,
+            })
+            export class App {
+              theme = inject(Theme);
+              open = signal(false);
+            }
+        - name: theme.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+            import { BehaviorSubject, Subject } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Theme {
+              private current = new Subject<string>();
+              readonly theme$ = this.current.asObservable();
+
+              use(name: string) {
+                this.current.next(name);
+              }
+            }
+          solution: |
+            import { Injectable } from '@angular/core';
+            import { BehaviorSubject, Subject } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Theme {
+              private current = new BehaviorSubject('light');
+              readonly theme$ = this.current.asObservable();
+
+              use(name: string) {
+                this.current.next(name);
+              }
+            }
+        - name: panel.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Theme } from './theme';
+
+            @Component({
+              selector: 'app-panel',
+              template: `<p>Theme: {{ name() }}</p>`,
+            })
+            export class Panel {
+              name = toSignal(inject(Theme).theme$, { initialValue: '' });
+            }
+      checks:
+        - interact: [{ click: ".dark" }, { click: ".open" }]
+        - render: { selector: "p", text: "Theme: dark" }
+      rules:
+        - { kind: uses-call, name: BehaviorSubject }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { AsyncPipe } from '@angular/common';
+            import { Component, inject } from '@angular/core';
+            import { Cart } from './cart';
+
+            @Component({
+              selector: 'app-root',
+              imports: [AsyncPipe],
+              template: `
+                <button (click)="cart.add('Mug')">Add mug</button>
+                <p>{{ cart.count$ | async }} items</p>
+                <ul>
+                  @for (item of cart.items$ | async; track $index) {
+                    <li>{{ item }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              cart = inject(Cart);
+            }
+        - name: cart.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+            import { BehaviorSubject, map } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Cart {
+              private items = new BehaviorSubject<string[]>([]);
+              readonly items$ = this.items.asObservable();
+              readonly count$ = this.items$.pipe(map(() => 0));
+
+              add(item: string) {}
+            }
+          solution: |
+            import { Injectable } from '@angular/core';
+            import { BehaviorSubject, map } from 'rxjs';
+
+            @Injectable({ providedIn: 'root' })
+            export class Cart {
+              private items = new BehaviorSubject<string[]>([]);
+              readonly items$ = this.items.asObservable();
+              readonly count$ = this.items$.pipe(map((items) => items.length));
+
+              add(item: string) {
+                this.items.next([...this.items.value, item]);
+              }
+            }
+      checks:
+        - render: { selector: "p", text: "0 items" }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: "p", text: "2 items" }
+        - render: { selector: "li", texts: ["Mug", "Mug"] }
+      rules:
+        - { kind: uses-call, name: next }
+es:
+  slug: subjects
+  title: Subjects
+  summary: Observables a los que tú les mandas valores, para avisar y compartir estado.
+  steps:
+    intro:
+      title: Emitir desde fuera
+      text: |
+        Un **`Subject`** es un observable al que le puedes mandar valores con `next`, y todos sus suscriptores los reciben. Sirve para avisar de eventos entre partes de la aplicación.
+
+        - `Subject`: quien se suscribe tarde se pierde lo anterior.
+        - `BehaviorSubject(valorInicial)`: recuerda el último valor, lo entrega a cada suscriptor nuevo y se lee con `.value`.
+
+        La costumbre es guardar el subject como privado y exponer solo `asObservable()`, para que solo el servicio emita.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+        import { Subject } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ received() }}</p>',
+        })
+        export class App {
+          received = signal('');
+
+          constructor() {
+            const events$ = new Subject<string>();
+            events$.next('early ');
+            events$.subscribe((event) => this.received.update((text) => text + event));
+            events$.next('late');
+          }
+        }
+        ```
+
+        ```text
+        late
+        ```
+    notify:
+      title: Avisos entre componentes
+      text: |
+        El botón llama a `send`, pero el aviso no llega a la bandeja.
+      instructions: |
+        Haz que `send` emita el texto y que `Inbox` se suscriba y lo agregue a su lista.
+      hints:
+        - "En el servicio: `this.messages.next(text)`."
+        - "En el constructor de `Inbox`, suscríbete a `messages$` con `takeUntilDestroyed()`."
+        - "`this.messages.update((list) => [...list, text])`"
+      explanation: |
+        El servicio es el punto de encuentro: quien envía no conoce a quien escucha.
+      failure: Cada clic debe agregar un aviso a la bandeja.
+    behavior:
+      title: El que llega tarde
+      text: |
+        Cambias el tema y después abres el panel, que no sabe cuál es.
+      instructions: |
+        Haz que `Theme` recuerde el último tema, empezando con `light`.
+      hints:
+        - Usa un subject que guarde el valor actual.
+        - "`new BehaviorSubject('light')`"
+        - Lo demás no cambia.
+      explanation: |
+        Al suscribirse, el panel recibe de inmediato el último valor del `BehaviorSubject`.
+      failure: "El panel debe mostrar `Theme: dark`."
+    quiz:
+      title: Valor presente
+      text: |
+        Un componente que aparece cuando la aplicación ya lleva rato.
+      question: Necesita saber el último valor emitido en cuanto se suscribe. ¿Qué usas?
+      options:
+        - "`Subject`"
+        - "`BehaviorSubject`"
+        - "`of`"
+        - "`interval`"
+      explanation: |
+        Un `Subject` solo entrega lo que se emita después de suscribirse. Para estado actual, también puedes usar una señal.
+    your-turn:
+      title: "Tu turno: el carrito"
+      text: |
+        Un estado compartido con `BehaviorSubject`.
+      instructions: |
+        Haz que `add` emita una lista nueva con el producto y que `count$` dé la cantidad de productos.
+      hints:
+        - "El valor actual está en `this.items.value`."
+        - "`this.items.next([...this.items.value, item])`"
+        - "`map((items) => items.length)`"
+      explanation: |
+        Emitir un arreglo nuevo (sin modificar el anterior) hace que quien escucha note el cambio.
+      failure: Cada clic debe agregar un producto y actualizar la cuenta.
+en:
+  slug: subjects
+  title: Subjects
+  summary: Observables you send values to, for notifying and sharing state.
+  steps:
+    intro:
+      title: Emitting from outside
+      text: |
+        A **`Subject`** is an observable you can send values to with `next`, and all its subscribers receive them. It's useful for announcing events between parts of the application.
+
+        - `Subject`: whoever subscribes late misses what came before.
+        - `BehaviorSubject(initialValue)`: remembers the latest value, hands it to each new subscriber, and is read with `.value`.
+
+        The habit is keeping the subject private and exposing only `asObservable()`, so only the service emits.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+        import { Subject } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ received() }}</p>',
+        })
+        export class App {
+          received = signal('');
+
+          constructor() {
+            const events$ = new Subject<string>();
+            events$.next('early ');
+            events$.subscribe((event) => this.received.update((text) => text + event));
+            events$.next('late');
+          }
+        }
+        ```
+
+        ```text
+        late
+        ```
+    notify:
+      title: Notices between components
+      text: |
+        The button calls `send`, but the notice doesn't reach the inbox.
+      instructions: |
+        Make `send` emit the text and `Inbox` subscribe and add it to its list.
+      hints:
+        - "In the service: `this.messages.next(text)`."
+        - "In `Inbox`'s constructor, subscribe to `messages$` with `takeUntilDestroyed()`."
+        - "`this.messages.update((list) => [...list, text])`"
+      explanation: |
+        The service is the meeting point: the sender doesn't know who listens.
+      failure: Each click must add a notice to the inbox.
+    behavior:
+      title: The latecomer
+      text: |
+        You change the theme and then open the panel, which doesn't know which one it is.
+      instructions: |
+        Make `Theme` remember the latest theme, starting with `light`.
+      hints:
+        - Use a subject that keeps the current value.
+        - "`new BehaviorSubject('light')`"
+        - Nothing else changes.
+      explanation: |
+        On subscribing, the panel immediately receives the `BehaviorSubject`'s latest value.
+      failure: "The panel must show `Theme: dark`."
+    quiz:
+      title: Current value
+      text: |
+        A component that appears when the application has been running for a while.
+      question: It needs to know the last emitted value as soon as it subscribes. What do you use?
+      options:
+        - "`Subject`"
+        - "`BehaviorSubject`"
+        - "`of`"
+        - "`interval`"
+      explanation: |
+        A `Subject` only delivers what's emitted after subscribing. For current state, you can also use a signal.
+    your-turn:
+      title: "Your turn: the cart"
+      text: |
+        Shared state with a `BehaviorSubject`.
+      instructions: |
+        Make `add` emit a new list with the product and `count$` give the number of products.
+      hints:
+        - "The current value is in `this.items.value`."
+        - "`this.items.next([...this.items.value, item])`"
+        - "`map((items) => items.length)`"
+      explanation: |
+        Emitting a new array (without modifying the previous one) lets listeners notice the change.
+      failure: Each click must add a product and update the count.

@@ -1,0 +1,373 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: latest
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/books/java, delay: 300, body: { title: Effective Java } }
+          - { path: /api/books/javascript, delay: 50, body: { title: Eloquent JavaScript } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { mergeMap, Subject, switchMap } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="typeFast()">Type "java", then "javascript"</button>
+                <p>{{ result()?.title }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              private search$ = new Subject<string>();
+
+              result = toSignal(
+                this.search$.pipe(
+                  mergeMap((term) => this.http.get<{ title: string }>(`/api/books/${term}`)),
+                ),
+              );
+
+              typeFast() {
+                this.search$.next('java');
+                this.search$.next('javascript');
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { mergeMap, Subject, switchMap } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="typeFast()">Type "java", then "javascript"</button>
+                <p>{{ result()?.title }}</p>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              private search$ = new Subject<string>();
+
+              result = toSignal(
+                this.search$.pipe(
+                  switchMap((term) => this.http.get<{ title: string }>(`/api/books/${term}`)),
+                ),
+              );
+
+              typeFast() {
+                this.search$.next('java');
+                this.search$.next('javascript');
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - { render: { selector: "p", text: "Eloquent JavaScript" }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: switchMap }
+    - id: order
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/steps/1, delay: 150, body: { name: Validate } }
+          - { path: /api/steps/2, delay: 30, body: { name: Save } }
+          - { path: /api/steps/3, delay: 60, body: { name: Notify } }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { concatMap, from, mergeMap } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="run()">Run steps</button>
+                <ol>
+                  @for (name of done(); track name) {
+                    <li>{{ name }}</li>
+                  }
+                </ol>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              done = signal<string[]>([]);
+
+              run() {
+                from([1, 2, 3])
+                  .pipe(mergeMap((id) => this.http.get<{ name: string }>(`/api/steps/${id}`)))
+                  .subscribe((step) => this.done.update((list) => [...list, step.name]));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { concatMap, from, mergeMap } from 'rxjs';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="run()">Run steps</button>
+                <ol>
+                  @for (name of done(); track name) {
+                    <li>{{ name }}</li>
+                  }
+                </ol>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              done = signal<string[]>([]);
+
+              run() {
+                from([1, 2, 3])
+                  .pipe(concatMap((id) => this.http.get<{ name: string }>(`/api/steps/${id}`)))
+                  .subscribe((step) => this.done.update((list) => [...list, step.name]));
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - { render: { selector: "li", texts: ["Validate", "Save", "Notify"] }, within: 2000 }
+      rules:
+        - { kind: uses-call, name: concatMap }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          books:
+            - { id: 1, title: Angular in Action }
+            - { id: 2, title: Java Concurrency }
+            - { id: 3, title: Learning TypeScript }
+        routes:
+          - { path: /api/search, collection: books }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { debounceTime, distinctUntilChanged, mergeMap, switchMap } from 'rxjs';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              query = signal('');
+
+              books = toSignal(
+                toObservable(this.query).pipe(
+                  mergeMap((q) => this.http.get<Book[]>('/api/search', { params: { q } })),
+                ),
+                { initialValue: [] },
+              );
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+            import { debounceTime, distinctUntilChanged, mergeMap, switchMap } from 'rxjs';
+
+            interface Book {
+              id: number;
+              title: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box (input)="query.set(box.value)" />
+                <ul>
+                  @for (book of books(); track book.id) {
+                    <li>{{ book.title }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              query = signal('');
+
+              books = toSignal(
+                toObservable(this.query).pipe(
+                  debounceTime(200),
+                  distinctUntilChanged(),
+                  switchMap((q) => this.http.get<Book[]>('/api/search', { params: { q } })),
+                ),
+                { initialValue: [] },
+              );
+            }
+      checks:
+        - interact: [{ type: "input", text: "a" }, { type: "input", text: "an" }, { type: "input", text: "ang" }]
+        - { render: { selector: "li", texts: ["Angular in Action"] }, within: 2000 }
+        - requests: { url: /api/search, params: { q: ang }, count: 1 }
+        - requests: { url: /api/search, params: { q: an }, count: 0 }
+      rules:
+        - { kind: uses-call, name: debounceTime }
+        - { kind: uses-call, name: distinctUntilChanged }
+        - { kind: uses-call, name: switchMap }
+es:
+  slug: switchmap-mergemap-y-concatmap
+  title: switchMap, mergeMap y concatMap
+  summary: Cuando cada valor pide otro observable, decide si cancelar, juntar o formar fila.
+  steps:
+    intro:
+      title: Un observable por cada valor
+      text: |
+        Si cada valor inicia otro observable (cada búsqueda es una petición), hay que decidir qué hacer cuando llega uno nuevo y el anterior no ha terminado:
+
+        | Operador | Qué hace | Úsalo para |
+        | --- | --- | --- |
+        | `switchMap` | Cancela el anterior | Búsquedas: solo importa la última |
+        | `mergeMap` | Los deja correr juntos | Tareas independientes |
+        | `concatMap` | Forma una fila, en orden | Guardar cambios uno tras otro |
+        | `exhaustMap` | Ignora los nuevos mientras hay uno | Un botón «Enviar» |
+
+        Antes de pedir, `debounceTime(ms)` espera a que dejes de escribir y `distinctUntilChanged()` evita repetir el mismo valor.
+    latest:
+      title: La respuesta vieja
+      text: |
+        Al escribir rápido, la búsqueda de `java` tarda más que la de `javascript`, y su respuesta pisa a la correcta.
+      instructions: |
+        Cambia `mergeMap` por el operador que cancela la petición anterior.
+      hints:
+        - Solo importa la búsqueda más reciente.
+        - "El operador es `switchMap`."
+        - La función que recibe es la misma.
+      explanation: |
+        `switchMap` se desuscribe de la petición de `java` cuando llega `javascript`, y `HttpClient` la cancela.
+      failure: Debe quedar el resultado de la última búsqueda, usando `switchMap`.
+    order:
+      title: Uno por uno
+      text: |
+        Los pasos deben ejecutarse en orden, pero el que tarda menos termina primero.
+      instructions: |
+        Haz que cada paso espere a que termine el anterior.
+      hints:
+        - Necesitas el operador que forma fila.
+        - "Es `concatMap`."
+        - La suscripción no cambia.
+      explanation: |
+        `concatMap` suscribe la siguiente petición solo cuando la anterior terminó, así que el orden se respeta.
+      failure: Los pasos deben aparecer como `Validate`, `Save`, `Notify`.
+    quiz:
+      title: Un botón impaciente
+      text: |
+        Alguien da muchos clics seguidos.
+      question: Un botón «Pagar» no debe lanzar otra petición mientras la anterior sigue en curso. ¿Qué operador conviene?
+      options:
+        - "`switchMap`"
+        - "`mergeMap`"
+        - "`concatMap`"
+        - "`exhaustMap`"
+      explanation: |
+        `exhaustMap` ignora los clics que llegan mientras hay una petición en curso; los demás cancelarían, duplicarían o encolarían el pago.
+    your-turn:
+      title: "Tu turno: buscar mientras escribes"
+      text: |
+        Cada letra lanza una petición.
+      instructions: |
+        Espera 200 ms sin escribir, ignora valores repetidos y cancela la petición anterior con el operador adecuado.
+      hints:
+        - "`debounceTime(200)` va primero."
+        - "Después, `distinctUntilChanged()`."
+        - "Cambia `mergeMap` por `switchMap`."
+      explanation: |
+        Así solo se pide `ang`: las letras intermedias no llegan al servidor.
+      failure: Solo debe pedirse la búsqueda final (`ang`), con `debounceTime`, `distinctUntilChanged` y `switchMap`.
+en:
+  slug: switchmap-mergemap-and-concatmap
+  title: switchMap, mergeMap, and concatMap
+  summary: When each value asks for another observable, decide whether to cancel, merge, or queue.
+  steps:
+    intro:
+      title: An observable per value
+      text: |
+        If each value starts another observable (each search is a request), you must decide what to do when a new one arrives and the previous one hasn't finished:
+
+        | Operator | What it does | Use it for |
+        | --- | --- | --- |
+        | `switchMap` | Cancels the previous one | Searches: only the latest matters |
+        | `mergeMap` | Lets them run together | Independent tasks |
+        | `concatMap` | Queues them, in order | Saving changes one after another |
+        | `exhaustMap` | Ignores new ones while one runs | A "Send" button |
+
+        Before requesting, `debounceTime(ms)` waits until you stop typing and `distinctUntilChanged()` avoids repeating the same value.
+    latest:
+      title: The old response
+      text: |
+        When typing fast, the `java` search takes longer than the `javascript` one, and its response overwrites the right one.
+      instructions: |
+        Replace `mergeMap` with the operator that cancels the previous request.
+      hints:
+        - Only the most recent search matters.
+        - "The operator is `switchMap`."
+        - The function it receives is the same.
+      explanation: |
+        `switchMap` unsubscribes from the `java` request when `javascript` arrives, and `HttpClient` cancels it.
+      failure: The last search's result must remain, using `switchMap`.
+    order:
+      title: One by one
+      text: |
+        The steps must run in order, but the quickest one finishes first.
+      instructions: |
+        Make each step wait for the previous one to finish.
+      hints:
+        - You need the operator that queues.
+        - "It's `concatMap`."
+        - The subscription doesn't change.
+      explanation: |
+        `concatMap` subscribes to the next request only when the previous one finished, so the order is kept.
+      failure: The steps must appear as `Validate`, `Save`, `Notify`.
+    quiz:
+      title: An impatient button
+      text: |
+        Someone clicks many times in a row.
+      question: A "Pay" button must not start another request while the previous one is still running. Which operator fits?
+      options:
+        - "`switchMap`"
+        - "`mergeMap`"
+        - "`concatMap`"
+        - "`exhaustMap`"
+      explanation: |
+        `exhaustMap` ignores clicks that arrive while a request is running; the others would cancel, duplicate, or queue the payment.
+    your-turn:
+      title: "Your turn: search as you type"
+      text: |
+        Every letter starts a request.
+      instructions: |
+        Wait 200 ms without typing, ignore repeated values, and cancel the previous request with the right operator.
+      hints:
+        - "`debounceTime(200)` goes first."
+        - "Then `distinctUntilChanged()`."
+        - "Replace `mergeMap` with `switchMap`."
+      explanation: |
+        This way only `ang` is requested: the intermediate letters never reach the server.
+      failure: Only the final search (`ang`) must be requested, with `debounceTime`, `distinctUntilChanged`, and `switchMap`.
