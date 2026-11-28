@@ -1,0 +1,316 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: refactor
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Volume } from './volume';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Volume],
+              template: `
+                <app-volume [(level)]="level" />
+                <p class="level">Level: {{ level() }}</p>
+                <button class="mute" (click)="level.set(0)">Mute</button>
+              `,
+            })
+            export class App {
+              level = signal(5);
+            }
+        - name: volume.ts
+          starter: |
+            import { Component, input, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-volume',
+              template: `
+                <button class="down" (click)="levelChange.emit(level() - 1)">-</button>
+                <span>{{ level() }}</span>
+                <button class="up" (click)="levelChange.emit(level() + 1)">+</button>
+              `,
+            })
+            export class Volume {
+              level = input(0);
+              levelChange = output<number>();
+            }
+          solution: |
+            import { Component, model } from '@angular/core';
+
+            @Component({
+              selector: 'app-volume',
+              template: `
+                <button class="down" (click)="level.update((n) => n - 1)">-</button>
+                <span>{{ level() }}</span>
+                <button class="up" (click)="level.update((n) => n + 1)">+</button>
+              `,
+            })
+            export class Volume {
+              level = model(0);
+            }
+      checks:
+        - render: { selector: "app-volume span", text: "5" }
+        - interact: [{ click: ".up" }]
+        - render: { selector: ".level", text: "Level: 6" }
+        - interact: [{ click: ".mute" }]
+        - render: { selector: "app-volume span", text: "0" }
+      rules:
+        - { kind: uses-call, name: model }
+        - { kind: avoids-call, name: output }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: tabs
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Tabs } from './tabs';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Tabs],
+              template: `
+                <app-tabs />
+                @switch (tab()) {
+                  @case ('docs') {
+                    <p class="content">Read the guide</p>
+                  }
+                  @case ('api') {
+                    <p class="content">Look up the API</p>
+                  }
+                }
+              `,
+            })
+            export class App {
+              tab = signal('docs');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Tabs } from './tabs';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Tabs],
+              template: `
+                <app-tabs [(selected)]="tab" />
+                @switch (tab()) {
+                  @case ('docs') {
+                    <p class="content">Read the guide</p>
+                  }
+                  @case ('api') {
+                    <p class="content">Look up the API</p>
+                  }
+                }
+              `,
+            })
+            export class App {
+              tab = signal('docs');
+            }
+        - name: tabs.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-tabs',
+              template: `
+                @for (name of names; track name) {
+                  <button>{{ name }}</button>
+                }
+              `,
+              styles: `
+                .active {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class Tabs {
+              names = ['docs', 'api'];
+            }
+          solution: |
+            import { Component, model } from '@angular/core';
+
+            @Component({
+              selector: 'app-tabs',
+              template: `
+                @for (name of names; track name) {
+                  <button [class.active]="selected() === name" (click)="selected.set(name)">
+                    {{ name }}
+                  </button>
+                }
+              `,
+              styles: `
+                .active {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class Tabs {
+              names = ['docs', 'api'];
+              selected = model.required<string>();
+            }
+      checks:
+        - render: { selector: ".content", text: "Read the guide" }
+        - render: { selector: "button.active", text: "docs" }
+        - interact: [{ click: "button:nth-of-type(2)" }]
+        - render: { selector: ".content", text: "Look up the API" }
+        - render: { selector: "button.active", text: "api" }
+      rules:
+        - { kind: uses-call, name: model.required }
+es:
+  slug: model
+  title: model()
+  summary: Una entrada que el hijo también puede cambiar, con enlace de dos vías.
+  steps:
+    intro:
+      title: Entrada y salida a la vez
+      text: |
+        `model()` declara una señal que el padre entrega y el hijo puede cambiar. Angular crea la entrada y una salida llamada igual más `Change`, así que el padre puede usar `[(nombre)]`.
+
+        ```ts
+        import { Component, model, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-switch',
+          template: `<button (click)="on.set(!on())">{{ on() ? 'On' : 'Off' }}</button>`,
+        })
+        export class Switch {
+          on = model(false);
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Switch],
+          template: `<app-switch [(on)]="active" />`,
+        })
+        export class App {
+          active = signal(true);
+        }
+        ```
+
+        ```text
+        On
+        ```
+
+        También existe `model.required<T>()` para exigir el valor.
+    refactor:
+      title: Menos código
+      text: |
+        `Volume` ya funciona con dos piezas: la entrada `level` y la salida `levelChange`. Eso es justo lo que hace `model()`.
+      instructions: |
+        Reemplaza en `volume.ts` la entrada y la salida por un solo `model()`. Los botones deben cambiarlo directamente.
+      hints:
+        - "`level = model(0);`"
+        - "Los botones pueden usar `level.update((n) => n + 1)`."
+        - Quita `levelChange` y los imports que sobren.
+      explanation: |
+        El padre no cambia: `[(level)]` sigue funcionando, porque `model()` crea la salida `levelChange` por ti.
+      failure: Debe usar `model()` sin declarar `output()`, y seguir sincronizado con el padre.
+    quiz:
+      title: El nombre de la salida
+      text: |
+        El enlace de dos vías depende de un nombre.
+      question: "Si un hijo declara `value = model(0)`, ¿qué salida escucha el padre con `(...)`?"
+      options:
+        - "`valueChange`"
+        - "`changed`"
+        - "`onValue`"
+        - "`value`"
+      explanation: |
+        La salida es el nombre del modelo seguido de `Change`. `[(value)]` combina `[value]` y `(valueChange)`.
+    tabs:
+      title: Pestañas con model.required
+      text: |
+        Las pestañas deben avisar cuál se eligió, y mostrar la activa.
+      instructions: |
+        En `tabs.ts`, declara `selected` con `model.required<string>()`, marca el botón activo con la clase `active` y cámbialo al hacer clic. En `app.ts`, enlázalo de dos vías con `tab`.
+      hints:
+        - "`selected = model.required<string>();`"
+        - "Cada botón: `[class.active]=\"selected() === name\"` y `(click)=\"selected.set(name)\"`."
+        - "En el padre: `<app-tabs [(selected)]=\"tab\" />`."
+      explanation: |
+        Las pestañas son dueñas de cómo se eligen; el padre, de qué mostrar. El modelo mantiene a los dos de acuerdo.
+      failure: Al elegir una pestaña debe cambiar el contenido y la clase activa, con `model.required`.
+en:
+  slug: model
+  title: model()
+  summary: An input the child can also change, with two-way binding.
+  steps:
+    intro:
+      title: Input and output at once
+      text: |
+        `model()` declares a signal the parent provides and the child can change. Angular creates the input and an output with the same name plus `Change`, so the parent can use `[(name)]`.
+
+        ```ts
+        import { Component, model, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-switch',
+          template: `<button (click)="on.set(!on())">{{ on() ? 'On' : 'Off' }}</button>`,
+        })
+        export class Switch {
+          on = model(false);
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Switch],
+          template: `<app-switch [(on)]="active" />`,
+        })
+        export class App {
+          active = signal(true);
+        }
+        ```
+
+        ```text
+        On
+        ```
+
+        There's also `model.required<T>()` to require the value.
+    refactor:
+      title: Less code
+      text: |
+        `Volume` already works with two pieces: the `level` input and the `levelChange` output. That's exactly what `model()` does.
+      instructions: |
+        Replace the input and output in `volume.ts` with a single `model()`. The buttons must change it directly.
+      hints:
+        - "`level = model(0);`"
+        - "The buttons can use `level.update((n) => n + 1)`."
+        - Remove `levelChange` and the unused imports.
+      explanation: |
+        The parent doesn't change: `[(level)]` still works, because `model()` creates the `levelChange` output for you.
+      failure: It must use `model()` without declaring `output()`, and stay in sync with the parent.
+    quiz:
+      title: The output's name
+      text: |
+        Two-way binding depends on a name.
+      question: "If a child declares `value = model(0)`, which output does the parent listen to with `(...)`?"
+      options:
+        - "`valueChange`"
+        - "`changed`"
+        - "`onValue`"
+        - "`value`"
+      explanation: |
+        The output is the model's name followed by `Change`. `[(value)]` combines `[value]` and `(valueChange)`.
+    tabs:
+      title: Tabs with model.required
+      text: |
+        The tabs must report which one was chosen, and show the active one.
+      instructions: |
+        In `tabs.ts`, declare `selected` with `model.required<string>()`, mark the active button with the `active` class, and change it on click. In `app.ts`, bind it two-way to `tab`.
+      hints:
+        - "`selected = model.required<string>();`"
+        - "Each button: `[class.active]=\"selected() === name\"` and `(click)=\"selected.set(name)\"`."
+        - "In the parent: `<app-tabs [(selected)]=\"tab\" />`."
+      explanation: |
+        The tabs own how they're chosen; the parent owns what to show. The model keeps both in agreement.
+      failure: Choosing a tab must change the content and the active class, with `model.required`.

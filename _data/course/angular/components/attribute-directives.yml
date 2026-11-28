@@ -1,0 +1,326 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: select
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Selectable } from './selectable';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Selectable],
+              template: `
+                <p appSelectable>Basic plan</p>
+                <p appSelectable>Pro plan</p>
+              `,
+              styles: `
+                .selected {
+                  outline: 2px solid seagreen;
+                }
+              `,
+            })
+            export class App {}
+        - name: selectable.ts
+          starter: |
+            import { Directive, signal } from '@angular/core';
+
+            @Directive({
+              selector: '[appSelectable]',
+            })
+            export class Selectable {
+              selected = signal(false);
+            }
+          solution: |
+            import { Directive, signal } from '@angular/core';
+
+            @Directive({
+              selector: '[appSelectable]',
+              host: {
+                '(click)': 'selected.set(!selected())',
+                '[class.selected]': 'selected()',
+              },
+            })
+            export class Selectable {
+              selected = signal(false);
+            }
+      checks:
+        - interact: [{ click: "p:nth-of-type(2)" }]
+        - render: { selector: "p:nth-of-type(2)", class: "selected" }
+        - render: { selector: "p:nth-of-type(1)", noClass: "selected" }
+        - interact: [{ click: "p:nth-of-type(2)" }]
+        - render: { selector: "p:nth-of-type(2)", noClass: "selected" }
+      rules:
+        - { kind: uses-decorator, name: Directive }
+    - id: input
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Highlight } from './highlight';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Highlight],
+              template: `
+                <p appHighlight="gold">Gold member</p>
+                <p appHighlight="lightblue">Silver member</p>
+              `,
+            })
+            export class App {}
+        - name: highlight.ts
+          starter: |
+            import { Directive, input } from '@angular/core';
+
+            @Directive({
+              selector: '[appHighlight]',
+            })
+            export class Highlight {}
+          solution: |
+            import { Directive, input } from '@angular/core';
+
+            @Directive({
+              selector: '[appHighlight]',
+              host: {
+                '[style.backgroundColor]': 'color()',
+              },
+            })
+            export class Highlight {
+              color = input.required<string>({ alias: 'appHighlight' });
+            }
+      checks:
+        - render: { selector: "p:nth-of-type(1)", style: { background-color: "gold" } }
+        - render: { selector: "p:nth-of-type(2)", style: { background-color: "lightblue" } }
+      rules:
+        - { kind: uses-call, name: input.required }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button>Pay</button>
+                <p class="clicks">Payments: {{ payments() }}</p>
+              `,
+            })
+            export class App {
+              payments = signal(0);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Once } from './once';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Once],
+              template: `
+                <button appOnce (click)="payments.update((n) => n + 1)">Pay</button>
+                <p class="clicks">Payments: {{ payments() }}</p>
+              `,
+            })
+            export class App {
+              payments = signal(0);
+            }
+        - name: once.ts
+          starter: |
+            import { Directive, signal } from '@angular/core';
+          solution: |
+            import { Directive, signal } from '@angular/core';
+
+            @Directive({
+              selector: 'button[appOnce]',
+              host: {
+                '(click)': 'used.set(true)',
+                '[disabled]': 'used()',
+              },
+            })
+            export class Once {
+              used = signal(false);
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: "button", disabled: true }
+        - render: { selector: ".clicks", text: "Payments: 1" }
+      rules:
+        - { kind: uses-decorator, name: Directive }
+es:
+  slug: directivas-de-atributo
+  title: Directivas de atributo
+  summary: Agregar comportamiento y aspecto a cualquier elemento con un atributo propio.
+  steps:
+    intro:
+      title: Comportamiento sin plantilla
+      text: |
+        Una **directiva de atributo** es como un componente sin plantilla: se pone como atributo en un elemento y le agrega estilo o comportamiento. `host` enlaza propiedades, clases y eventos de ese elemento.
+
+        ```ts
+        import { Component, Directive } from '@angular/core';
+
+        @Directive({
+          selector: '[appShout]',
+          host: { '[style.textTransform]': "'uppercase'" },
+        })
+        export class Shout {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Shout],
+          template: '<p appShout>Hello</p>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello
+        ```
+
+        El texto sigue siendo `Hello`; el estilo lo muestra en mayúsculas. El selector va entre corchetes porque busca un atributo, y las directivas se importan igual que los componentes.
+    select:
+      title: Seleccionar al hacer clic
+      text: |
+        La directiva guarda si está seleccionada; falta que el elemento reaccione.
+      instructions: |
+        En `host`, alterna `selected` al hacer clic y pon la clase `selected` cuando lo esté.
+      hints:
+        - "`host: { '(click)': '...', '[class.selected]': '...' }`"
+        - "El clic: `'selected.set(!selected())'`."
+        - "La clase: `'selected()'`."
+      explanation: |
+        Cada párrafo tiene su propia instancia de la directiva, así que cada uno se selecciona por separado.
+      failure: Cada clic debe alternar la clase `selected` del párrafo.
+    input:
+      title: Una directiva con valor
+      text: |
+        Si la entrada se llama como el atributo (con `alias`), el valor se pasa directamente: `appHighlight="gold"`.
+      instructions: |
+        Declara la entrada `color` con el alias `appHighlight` y úsala como color de fondo.
+      hints:
+        - "`color = input.required<string>({ alias: 'appHighlight' });`"
+        - "En `host` enlaza `[style.backgroundColor]`."
+        - "`'[style.backgroundColor]': 'color()'`"
+      explanation: |
+        El mismo atributo activa la directiva y entrega su dato. El alias solo cambia el nombre que usa la plantilla.
+      failure: Cada párrafo debe tener el fondo que se le indica.
+    quiz:
+      title: Cómo se usa
+      text: |
+        Una directiva también hay que ponerla a disposición.
+      question: "Escribes `<p appHighlight>` pero no pasa nada. ¿Qué es lo más probable?"
+      options:
+        - Falta importar la directiva en los `imports` del componente.
+        - Las directivas solo funcionan en `div`.
+        - El selector debe escribirse como etiqueta, `<app-highlight>`.
+        - Hay que registrarla en `main.ts`.
+      explanation: |
+        Como los componentes, las directivas standalone se importan donde se usan. Sin el import, el atributo es un atributo cualquiera y no ocurre nada.
+    your-turn:
+      title: "Tu turno: un solo pago"
+      text: |
+        Una directiva evita el doble clic en cualquier botón.
+      instructions: |
+        Crea en `once.ts` la directiva `Once` con el selector `button[appOnce]`, que deshabilite el botón después del primer clic. Úsala en el botón `Pay` y cuenta cada pago.
+      hints:
+        - "`host: { '(click)': 'used.set(true)', '[disabled]': 'used()' }`"
+        - "En la clase: `used = signal(false);`"
+        - "En `app.ts`: importa `Once` y escribe `<button appOnce (click)=\"...\">`."
+      explanation: |
+        El evento de la plantilla sigue funcionando; la directiva solo agrega su propia reacción y deshabilita el botón.
+      failure: El botón debe quedar deshabilitado tras el primer clic y contar un pago.
+en:
+  slug: attribute-directives
+  title: Attribute directives
+  summary: Add behavior and looks to any element with an attribute of your own.
+  steps:
+    intro:
+      title: Behavior without a template
+      text: |
+        An **attribute directive** is like a component without a template: you put it as an attribute on an element and it adds style or behavior. `host` binds that element's properties, classes, and events.
+
+        ```ts
+        import { Component, Directive } from '@angular/core';
+
+        @Directive({
+          selector: '[appShout]',
+          host: { '[style.textTransform]': "'uppercase'" },
+        })
+        export class Shout {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Shout],
+          template: '<p appShout>Hello</p>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello
+        ```
+
+        The text is still `Hello`; the style shows it in uppercase. The selector goes in brackets because it looks for an attribute, and directives are imported just like components.
+    select:
+      title: Select on click
+      text: |
+        The directive stores whether it's selected; the element still needs to react.
+      instructions: |
+        In `host`, toggle `selected` on click and add the `selected` class when it is.
+      hints:
+        - "`host: { '(click)': '...', '[class.selected]': '...' }`"
+        - "The click: `'selected.set(!selected())'`."
+        - "The class: `'selected()'`."
+      explanation: |
+        Each paragraph has its own instance of the directive, so each one is selected separately.
+      failure: Each click must toggle the paragraph's `selected` class.
+    input:
+      title: A directive with a value
+      text: |
+        If the input is named like the attribute (with `alias`), the value is passed directly: `appHighlight="gold"`.
+      instructions: |
+        Declare the `color` input with the `appHighlight` alias and use it as the background color.
+      hints:
+        - "`color = input.required<string>({ alias: 'appHighlight' });`"
+        - "In `host`, bind `[style.backgroundColor]`."
+        - "`'[style.backgroundColor]': 'color()'`"
+      explanation: |
+        The same attribute activates the directive and provides its data. The alias only changes the name the template uses.
+      failure: Each paragraph must have the background it's given.
+    quiz:
+      title: How it's used
+      text: |
+        A directive also has to be made available.
+      question: "You write `<p appHighlight>` but nothing happens. What's most likely?"
+      options:
+        - The directive isn't imported in the component's `imports`.
+        - Directives only work on a `div`.
+        - The selector must be written as a tag, `<app-highlight>`.
+        - It has to be registered in `main.ts`.
+      explanation: |
+        Like components, standalone directives are imported where they're used. Without the import, the attribute is just any attribute and nothing happens.
+    your-turn:
+      title: "Your turn: a single payment"
+      text: |
+        A directive prevents double clicks on any button.
+      instructions: |
+        Create the `Once` directive in `once.ts` with the `button[appOnce]` selector, which disables the button after the first click. Use it on the `Pay` button and count each payment.
+      hints:
+        - "`host: { '(click)': 'used.set(true)', '[disabled]': 'used()' }`"
+        - "In the class: `used = signal(false);`"
+        - "In `app.ts`: import `Once` and write `<button appOnce (click)=\"...\">`."
+      explanation: |
+        The template's event keeps working; the directive only adds its own reaction and disables the button.
+      failure: The button must be disabled after the first click and count one payment.

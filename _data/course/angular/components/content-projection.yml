@@ -1,0 +1,332 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: card
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Card } from './card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Card],
+              template: `
+                <app-card>
+                  <p>Your order is on the way.</p>
+                </app-card>
+              `,
+            })
+            export class App {}
+        - name: card.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-card',
+              template: `<div class="card"></div>`,
+            })
+            export class Card {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-card',
+              template: `<div class="card"><ng-content /></div>`,
+            })
+            export class Card {}
+      checks:
+        - render: { selector: ".card p", text: "Your order is on the way." }
+      rules:
+        - { kind: template-uses, name: "<ng-content" }
+    - id: slots
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Panel } from './panel';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Panel],
+              template: `
+                <app-panel>
+                  <p>Ships in two days.</p>
+                  <h3>Delivery</h3>
+                  <button footer>Track</button>
+                </app-panel>
+              `,
+            })
+            export class App {}
+        - name: panel.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-panel',
+              template: `
+                <header></header>
+                <section><ng-content /></section>
+                <footer></footer>
+              `,
+            })
+            export class Panel {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-panel',
+              template: `
+                <header><ng-content select="h3" /></header>
+                <section><ng-content /></section>
+                <footer><ng-content select="[footer]" /></footer>
+              `,
+            })
+            export class Panel {}
+      checks:
+        - render: { selector: "header h3", text: "Delivery" }
+        - render: { selector: "section p", text: "Ships in two days." }
+        - render: { selector: "footer button", text: "Track" }
+        - render: { selector: "section h3", count: 0 }
+      rules:
+        - { kind: template-uses, name: "select=", min: 2 }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Dialog } from './dialog';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Dialog],
+              template: `
+                <app-dialog title="Delete file">
+                  <p>This can't be undone.</p>
+                  <button actions>Delete</button>
+                </app-dialog>
+                <app-dialog title="Saved">
+                  <p>Your changes are safe.</p>
+                </app-dialog>
+              `,
+            })
+            export class App {}
+        - name: dialog.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-dialog',
+              template: `
+                <h2>{{ title() }}</h2>
+                <ng-content />
+                <div class="actions"></div>
+              `,
+            })
+            export class Dialog {
+              title = input.required<string>();
+            }
+          solution: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-dialog',
+              template: `
+                <h2>{{ title() }}</h2>
+                <ng-content />
+                <div class="actions">
+                  <ng-content select="[actions]">
+                    <button>Close</button>
+                  </ng-content>
+                </div>
+              `,
+            })
+            export class Dialog {
+              title = input.required<string>();
+            }
+      checks:
+        - render: { selector: ".actions button", texts: ["Delete", "Close"] }
+        - render: { selector: "h2", texts: ["Delete file", "Saved"] }
+        - console: { errors: none }
+      rules:
+        - { kind: template-uses, name: "[actions]" }
+es:
+  slug: proyeccion-de-contenido
+  title: Proyección de contenido
+  summary: Componentes que envuelven el contenido que les pasan, con huecos y contenido de reserva.
+  steps:
+    intro:
+      title: El hueco ng-content
+      text: |
+        Algunos componentes son un marco: una tarjeta, un diálogo, un panel. Lo que va **entre sus etiquetas** se muestra donde su plantilla ponga `<ng-content />`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-note',
+          template: '<aside>Note: <ng-content /></aside>',
+        })
+        export class Note {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Note],
+          template: '<app-note>Back up your files.</app-note>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Note: Back up your files.
+        ```
+
+        El contenido proyectado sigue perteneciendo al padre: sus enlaces leen los datos del padre. Con `select` se reparte en varios huecos.
+    card:
+      title: Una tarjeta
+      text: |
+        `App` pone un párrafo dentro de `<app-card>`, pero no se ve: la tarjeta no dice dónde mostrarlo.
+      instructions: |
+        Muestra el contenido dentro del `div` de la tarjeta.
+      hints:
+        - El hueco va en la plantilla de `card.ts`.
+        - "La etiqueta es `<ng-content />`."
+        - "`<div class=\"card\"><ng-content /></div>`"
+      explanation: |
+        Angular mueve el contenido al lugar del hueco. La tarjeta no necesita saber qué le pasan.
+      failure: El párrafo debe verse dentro de la tarjeta, con `ng-content`.
+    slots:
+      title: Varios huecos
+      text: |
+        `select` elige qué contenido va a cada hueco, con un selector de CSS: una etiqueta (`h3`) o un atributo (`[footer]`). El hueco sin `select` recibe lo demás.
+      instructions: |
+        Pon el `h3` en el encabezado y el elemento con el atributo `footer` en el pie.
+      hints:
+        - "`<ng-content select=\"h3\" />`"
+        - "El pie usa `select=\"[footer]\"`."
+        - Deja el hueco sin `select` para el resto.
+      explanation: |
+        El orden en que el padre escribe el contenido no importa: cada parte llega a su hueco.
+      failure: El título, el texto y el botón deben quedar en sus partes, usando `select`.
+    quiz:
+      title: Dónde se evalúa
+      text: |
+        El contenido proyectado tiene dueño.
+      question: "Si el padre proyecta `<p>{{ total }}</p>` dentro de `<app-card>`, ¿de dónde sale `total`?"
+      options:
+        - De la clase `Card`.
+        - De la clase del padre que escribió ese contenido.
+        - De las dos, y gana la del hijo.
+        - De ninguna, porque el contenido proyectado no admite interpolación.
+      explanation: |
+        El contenido se compila en la plantilla del padre y conserva su contexto; el hijo solo decide dónde aparece.
+    your-turn:
+      title: "Tu turno: contenido de reserva"
+      text: |
+        Lo que escribas dentro de un `ng-content` se muestra cuando nadie llena ese hueco.
+      instructions: |
+        En `.actions`, muestra lo que lleve el atributo `actions`; si no hay nada, un botón `Close`.
+      hints:
+        - "El hueco usa `select=\"[actions]\"`."
+        - Ábrelo y ciérralo con contenido dentro.
+        - "`<ng-content select=\"[actions]\"><button>Close</button></ng-content>`"
+      explanation: |
+        El primer diálogo muestra su botón `Delete`; el segundo, que no manda acciones, muestra el de reserva.
+      failure: El primer diálogo debe mostrar `Delete` y el segundo, el botón de reserva `Close`.
+en:
+  slug: content-projection
+  title: Content projection
+  summary: Components that wrap the content they're given, with slots and fallback content.
+  steps:
+    intro:
+      title: The ng-content slot
+      text: |
+        Some components are a frame: a card, a dialog, a panel. What goes **between their tags** shows where their template puts `<ng-content />`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-note',
+          template: '<aside>Note: <ng-content /></aside>',
+        })
+        export class Note {}
+
+        @Component({
+          selector: 'app-root',
+          imports: [Note],
+          template: '<app-note>Back up your files.</app-note>',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Note: Back up your files.
+        ```
+
+        Projected content still belongs to the parent: its bindings read the parent's data. With `select` it's split into several slots.
+    card:
+      title: A card
+      text: |
+        `App` puts a paragraph inside `<app-card>`, but it doesn't show: the card doesn't say where to display it.
+      instructions: |
+        Show the content inside the card's `div`.
+      hints:
+        - The slot goes in the template of `card.ts`.
+        - "The tag is `<ng-content />`."
+        - "`<div class=\"card\"><ng-content /></div>`"
+      explanation: |
+        Angular moves the content to where the slot is. The card doesn't need to know what it's given.
+      failure: The paragraph must show inside the card, with `ng-content`.
+    slots:
+      title: Several slots
+      text: |
+        `select` chooses which content goes to each slot, with a CSS selector: a tag (`h3`) or an attribute (`[footer]`). The slot without `select` receives the rest.
+      instructions: |
+        Put the `h3` in the header and the element with the `footer` attribute in the footer.
+      hints:
+        - "`<ng-content select=\"h3\" />`"
+        - "The footer uses `select=\"[footer]\"`."
+        - Leave the slot without `select` for the rest.
+      explanation: |
+        The order in which the parent writes the content doesn't matter: each part reaches its slot.
+      failure: The title, text, and button must end up in their parts, using `select`.
+    quiz:
+      title: Where it's evaluated
+      text: |
+        Projected content has an owner.
+      question: "If the parent projects `<p>{{ total }}</p>` inside `<app-card>`, where does `total` come from?"
+      options:
+        - From the `Card` class.
+        - From the class of the parent that wrote that content.
+        - From both, and the child's wins.
+        - From neither, because projected content doesn't allow interpolation.
+      explanation: |
+        The content is compiled in the parent's template and keeps its context; the child only decides where it appears.
+    your-turn:
+      title: "Your turn: fallback content"
+      text: |
+        What you write inside an `ng-content` shows when nobody fills that slot.
+      instructions: |
+        In `.actions`, show whatever has the `actions` attribute; if there's nothing, a `Close` button.
+      hints:
+        - "The slot uses `select=\"[actions]\"`."
+        - Open and close it with content inside.
+        - "`<ng-content select=\"[actions]\"><button>Close</button></ng-content>`"
+      explanation: |
+        The first dialog shows its `Delete` button; the second, which sends no actions, shows the fallback.
+      failure: The first dialog must show `Delete` and the second, the fallback `Close` button.

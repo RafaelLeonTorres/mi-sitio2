@@ -1,0 +1,334 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: required
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { Card } from './card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Card],
+              template: `
+                @for (book of books; track book) {
+                  <app-card />
+                }
+              `,
+            })
+            export class App {
+              books = ['Emma', 'Dune'];
+            }
+          solution: |
+            import { Component } from '@angular/core';
+            import { Card } from './card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Card],
+              template: `
+                @for (book of books; track book) {
+                  <app-card [title]="book" />
+                }
+              `,
+            })
+            export class App {
+              books = ['Emma', 'Dune'];
+            }
+        - name: card.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-card',
+              template: `<h3>{{ title }}</h3>`,
+            })
+            export class Card {
+              title = 'Untitled';
+            }
+          solution: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-card',
+              template: `<h3>{{ title() }}</h3>`,
+            })
+            export class Card {
+              title = input.required<string>();
+            }
+      checks:
+        - render: { selector: "h3", texts: ["Emma", "Dune"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: input.required }
+    - id: transform
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { SaveButton } from './save-button';
+
+            @Component({
+              selector: 'app-root',
+              imports: [SaveButton],
+              template: `
+                <app-save-button disabled />
+              `,
+            })
+            export class App {}
+        - name: save-button.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-save-button',
+              template: `<button [disabled]="disabled()">Save</button>`,
+            })
+            export class SaveButton {
+              disabled = input<boolean | string>(false);
+            }
+          solution: |
+            import { booleanAttribute, Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-save-button',
+              template: `<button [disabled]="disabled()">Save</button>`,
+            })
+            export class SaveButton {
+              disabled = input(false, { transform: booleanAttribute });
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+      rules:
+        - { kind: uses-call, name: input }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Price } from './price';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Price],
+              template: `
+                <app-price label="Pen" [amount]="12" [quantity]="3" />
+                <app-price label="Mug" [amount]="150" />
+              `,
+            })
+            export class App {}
+        - name: price.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-price',
+              template: `<p></p>`,
+            })
+            export class Price {}
+          solution: |
+            import { Component, computed, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-price',
+              template: `<p>{{ label() }}: {{ total() }}</p>`,
+            })
+            export class Price {
+              label = input.required<string>();
+              amount = input.required<number>();
+              quantity = input(1);
+              total = computed(() => this.amount() * this.quantity());
+            }
+      checks:
+        - render: { selector: "p", texts: ["Pen: 36", "Mug: 150"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: computed }
+es:
+  slug: input
+  title: input()
+  summary: Pasar datos de un componente padre a un hijo con entradas basadas en señales.
+  steps:
+    intro:
+      title: Datos hacia abajo
+      text: |
+        Una **entrada** es una propiedad que el padre llena desde su plantilla. Se declara con `input()`, y es una señal: se lee con paréntesis y avisa cuando el padre cambia el valor.
+
+        ```ts
+        import { Component, input } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          template: '<p>Hello, {{ name() }}!</p>',
+        })
+        export class Greeting {
+          name = input('friend');
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Greeting],
+          template: '<app-greeting name="Ana" /><app-greeting />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello, Ana! Hello, friend!
+        ```
+
+        - `input('friend')`: opcional, con un valor por omisión.
+        - `input.required<string>()`: el padre debe darlo.
+        - `name="Ana"` pasa un texto fijo; `[name]="user"` pasa una expresión.
+    required:
+      title: Una entrada obligatoria
+      text: |
+        Cada tarjeta debe mostrar el título de su libro, pero todas dicen `Untitled`. Hay dos archivos: la tarjeta recibe y el padre entrega.
+      instructions: |
+        En `card.ts`, haz que `title` sea una entrada obligatoria de texto. En `app.ts`, pásale cada libro.
+      hints:
+        - "`title = input.required<string>();`"
+        - En la plantilla de la tarjeta, la señal se lee con paréntesis.
+        - "`<app-card [title]=\"book\" />`"
+      explanation: |
+        Con `input.required`, olvidar el título es un error. El padre usa corchetes porque pasa una variable.
+      failure: Las tarjetas deben mostrar `Emma` y `Dune`, con una entrada obligatoria.
+    transform:
+      title: Transformar lo que llega
+      text: |
+        Escribir `<app-save-button disabled />` entrega el texto vacío `''`, no `true`. La opción `transform` convierte lo que llega: `booleanAttribute` entiende un atributo presente como verdadero.
+      instructions: |
+        Haz que la entrada `disabled` sea un booleano que acepte el atributo solo, con `booleanAttribute`.
+      hints:
+        - "`booleanAttribute` se importa de `@angular/core`."
+        - "El segundo argumento de `input` es `{ transform: ... }`."
+        - "`disabled = input(false, { transform: booleanAttribute });`"
+      explanation: |
+        El tipo de la entrada es el que devuelve la transformación: dentro del componente, `disabled()` es siempre `boolean`. Existe también `numberAttribute`.
+      failure: El botón debe quedar deshabilitado al escribir solo `disabled`, usando `booleanAttribute`.
+    quiz:
+      title: Quién la cambia
+      text: |
+        Una entrada pertenece a quien la entrega.
+      question: "Dentro de `Greeting`, ¿qué pasa con `this.name.set('Luis')`?"
+      options:
+        - Cambia el nombre y avisa al padre.
+        - Es un error, porque una entrada es de solo lectura para el hijo.
+        - Cambia el nombre solo en la plantilla del hijo.
+        - Crea una segunda entrada.
+      explanation: |
+        Los datos bajan del padre al hijo. Si el hijo también puede cambiar el valor y avisar, se usa `model()`; si necesita una copia editable, `linkedSignal`.
+    your-turn:
+      title: "Tu turno: un precio"
+      text: |
+        Las entradas son señales: puedes derivar valores de ellas.
+      instructions: |
+        En `price.ts`, declara `label` y `amount` obligatorias, y `quantity` con `1` por omisión. Calcula `total` con `computed` y muestra `etiqueta: total` en el párrafo.
+      hints:
+        - "`amount = input.required<number>();` y `quantity = input(1);`"
+        - "`total = computed(() => this.amount() * this.quantity());`"
+        - "La plantilla: `<p>{{ label() }}: {{ total() }}</p>`."
+      explanation: |
+        Si el padre cambia `amount` o `quantity`, `total` se recalcula solo.
+      failure: Deben verse `Pen 36` y `Mug 150`, con el total calculado.
+en:
+  slug: input
+  title: input()
+  summary: Pass data from a parent component to a child with signal-based inputs.
+  steps:
+    intro:
+      title: Data going down
+      text: |
+        An **input** is a property the parent fills from its template. It's declared with `input()`, and it's a signal: it's read with parentheses and notifies when the parent changes the value.
+
+        ```ts
+        import { Component, input } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          template: '<p>Hello, {{ name() }}!</p>',
+        })
+        export class Greeting {
+          name = input('friend');
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Greeting],
+          template: '<app-greeting name="Ana" /><app-greeting />',
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hello, Ana! Hello, friend!
+        ```
+
+        - `input('friend')`: optional, with a default value.
+        - `input.required<string>()`: the parent must provide it.
+        - `name="Ana"` passes a fixed text; `[name]="user"` passes an expression.
+    required:
+      title: A required input
+      text: |
+        Each card must show its book's title, but they all say `Untitled`. There are two files: the card receives and the parent hands over.
+      instructions: |
+        In `card.ts`, make `title` a required text input. In `app.ts`, pass it each book.
+      hints:
+        - "`title = input.required<string>();`"
+        - In the card's template, the signal is read with parentheses.
+        - "`<app-card [title]=\"book\" />`"
+      explanation: |
+        With `input.required`, forgetting the title is an error. The parent uses brackets because it passes a variable.
+      failure: The cards must show `Emma` and `Dune`, with a required input.
+    transform:
+      title: Transforming what arrives
+      text: |
+        Writing `<app-save-button disabled />` passes the empty text `''`, not `true`. The `transform` option converts what arrives: `booleanAttribute` reads a present attribute as true.
+      instructions: |
+        Make the `disabled` input a boolean that accepts the bare attribute, with `booleanAttribute`.
+      hints:
+        - "`booleanAttribute` is imported from `@angular/core`."
+        - "`input`'s second argument is `{ transform: ... }`."
+        - "`disabled = input(false, { transform: booleanAttribute });`"
+      explanation: |
+        The input's type is what the transform returns: inside the component, `disabled()` is always `boolean`. There's also `numberAttribute`.
+      failure: The button must be disabled when writing just `disabled`, using `booleanAttribute`.
+    quiz:
+      title: Who changes it
+      text: |
+        An input belongs to whoever provides it.
+      question: "Inside `Greeting`, what happens with `this.name.set('Luis')`?"
+      options:
+        - It changes the name and tells the parent.
+        - It's an error, because an input is read-only for the child.
+        - It changes the name only in the child's template.
+        - It creates a second input.
+      explanation: |
+        Data flows down from parent to child. If the child can also change the value and report it, use `model()`; if it needs an editable copy, `linkedSignal`.
+    your-turn:
+      title: "Your turn: a price"
+      text: |
+        Inputs are signals: you can derive values from them.
+      instructions: |
+        In `price.ts`, declare `label` and `amount` as required, and `quantity` defaulting to `1`. Compute `total` with `computed` and show `label: total` in the paragraph.
+      hints:
+        - "`amount = input.required<number>();` and `quantity = input(1);`"
+        - "`total = computed(() => this.amount() * this.quantity());`"
+        - "The template: `<p>{{ label() }}: {{ total() }}</p>`."
+      explanation: |
+        If the parent changes `amount` or `quantity`, `total` recalculates by itself.
+      failure: The output must be `Pen 36` and `Mug 150`, with a computed total.

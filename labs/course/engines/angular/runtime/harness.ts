@@ -68,7 +68,24 @@ function resolveFile(from: string, specifier: string): string {
 /** Los temporizadores del programa, para esperar a que terminen y cortarlos al final. */
 function trackTimers(onError: (error: unknown) => void) {
   const pending = new Set<ReturnType<typeof setTimeout>>();
+  const intervals = new Set<ReturnType<typeof setInterval>>();
   return {
+    // Los intervalos no se esperan, pero se cortan al quitar la aplicación.
+    repeat: (callback: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) => {
+      const id = setInterval(() => {
+        try {
+          callback(...args);
+        } catch (error) {
+          onError(error);
+        }
+      }, ms);
+      intervals.add(id);
+      return id;
+    },
+    stop: (id: ReturnType<typeof setInterval>) => {
+      clearInterval(id);
+      intervals.delete(id);
+    },
     set: (callback: (...args: unknown[]) => void, ms = 0, ...args: unknown[]) => {
       const id = setTimeout(
         () => {
@@ -96,6 +113,8 @@ function trackTimers(onError: (error: unknown) => void) {
     dispose() {
       for (const id of pending) clearTimeout(id);
       pending.clear();
+      for (const id of intervals) clearInterval(id);
+      intervals.clear();
     },
   };
 }
@@ -115,6 +134,8 @@ function loader(request: RunRequest, libraries: Libraries, timers: ReturnType<ty
       'module',
       'setTimeout',
       'clearTimeout',
+      'setInterval',
+      'clearInterval',
       `${code}\n//# sourceURL=course/${key}.js`,
     ) as (...args: unknown[]) => void;
     body(
@@ -131,6 +152,8 @@ function loader(request: RunRequest, libraries: Libraries, timers: ReturnType<ty
       module,
       timers.set,
       timers.clear,
+      timers.repeat,
+      timers.stop,
     );
     return module.exports;
   };

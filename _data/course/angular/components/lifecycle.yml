@@ -1,0 +1,349 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: oninit
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Welcome } from './welcome';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Welcome],
+              template: '<app-welcome name="Ada" />',
+            })
+            export class App {}
+        - name: welcome.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-welcome',
+              template: '<p>Welcome</p>',
+            })
+            export class Welcome {
+              name = input.required<string>();
+
+              constructor() {
+                console.log(`Hello ${this.name()}`);
+              }
+            }
+          solution: |
+            import { Component, input, OnInit } from '@angular/core';
+
+            @Component({
+              selector: 'app-welcome',
+              template: '<p>Welcome</p>',
+            })
+            export class Welcome implements OnInit {
+              name = input.required<string>();
+
+              ngOnInit() {
+                console.log(`Hello ${this.name()}`);
+              }
+            }
+      checks:
+        - render: { selector: "p", text: "Welcome" }
+        - console: { logs: ["Hello Ada"] }
+        - console: { errors: none }
+    - id: destroy
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Clock } from './clock';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Clock],
+              template: `
+                @if (visible()) {
+                  <app-clock />
+                }
+                <button (click)="visible.set(false)">Close clock</button>
+              `,
+            })
+            export class App {
+              visible = signal(true);
+            }
+        - name: clock.ts
+          starter: |
+            import { Component, DestroyRef, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-clock',
+              template: '<p>Ticks: {{ ticks() }}</p>',
+            })
+            export class Clock {
+              ticks = signal(0);
+
+              constructor() {
+                setInterval(() => this.ticks.update((n) => n + 1), 1000);
+              }
+            }
+          solution: |
+            import { Component, DestroyRef, inject, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-clock',
+              template: '<p>Ticks: {{ ticks() }}</p>',
+            })
+            export class Clock {
+              ticks = signal(0);
+
+              constructor() {
+                const timer = setInterval(() => this.ticks.update((n) => n + 1), 1000);
+                inject(DestroyRef).onDestroy(() => {
+                  clearInterval(timer);
+                  console.log('Clock stopped');
+                });
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: "app-clock", count: 0 }
+        - console: { logs: ["Clock stopped"] }
+      rules:
+        - { kind: uses-call, name: clearInterval }
+        - { kind: uses-call, name: onDestroy }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { afterNextRender, Component, ElementRef, signal, viewChild } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul #list>
+                  <li>Read</li>
+                  <li>Write</li>
+                  <li>Test</li>
+                  <li>Ship</li>
+                </ul>
+                <p class="count">{{ count() }} items rendered</p>
+              `,
+            })
+            export class App {
+              count = signal(0);
+            }
+          solution: |
+            import { afterNextRender, Component, ElementRef, signal, viewChild } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul #list>
+                  <li>Read</li>
+                  <li>Write</li>
+                  <li>Test</li>
+                  <li>Ship</li>
+                </ul>
+                <p class="count">{{ count() }} items rendered</p>
+              `,
+            })
+            export class App {
+              count = signal(0);
+              list = viewChild.required<ElementRef<HTMLUListElement>>('list');
+
+              constructor() {
+                afterNextRender(() => {
+                  this.count.set(this.list().nativeElement.children.length);
+                });
+              }
+            }
+      checks:
+        - render: { selector: ".count", text: "4 items rendered" }
+      rules:
+        - { kind: uses-call, name: afterNextRender }
+        - { kind: uses-call, name: viewChild.required }
+es:
+  slug: ciclo-de-vida
+  title: Ciclo de vida y afterNextRender
+  summary: Cuándo se crea, se dibuja y se destruye un componente, y cómo limpiar lo que dejó encendido.
+  steps:
+    intro:
+      title: Los momentos de un componente
+      text: |
+        Un componente pasa por momentos fijos:
+
+        - El **constructor** crea la instancia. Las entradas aún no tienen valor.
+        - `ngOnInit()` corre una vez, cuando las entradas ya llegaron.
+        - `afterNextRender(fn)` corre después de que la pantalla se dibuja: aquí se puede medir el DOM.
+        - Al destruirse (por ejemplo, un `@if` que se cierra), `inject(DestroyRef).onDestroy(fn)` o `ngOnDestroy()` limpian temporizadores y suscripciones.
+
+        ```ts
+        import { afterNextRender, Component, OnInit } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>Open the console</p>',
+        })
+        export class App implements OnInit {
+          constructor() {
+            console.log('1. constructor');
+            afterNextRender(() => console.log('3. rendered'));
+          }
+
+          ngOnInit() {
+            console.log('2. ngOnInit');
+          }
+        }
+        ```
+
+        ```text
+        Open the console
+        ```
+    oninit:
+      title: Demasiado pronto
+      text: |
+        Ejecuta: el constructor lee una entrada que aún no llegó y Angular lanza `NG0950`.
+      instructions: |
+        Mueve el saludo al momento en que la entrada ya tiene valor.
+      hints:
+        - Las entradas llegan después del constructor.
+        - "El método es `ngOnInit()` y la clase puede declarar `implements OnInit`."
+        - "`ngOnInit() { console.log(`Hello ${this.name()}`); }`"
+      explanation: |
+        En el constructor la entrada obligatoria todavía no existe. En `ngOnInit` ya la entregó el padre. Para reaccionar a cada cambio posterior se usa `computed` o `effect`.
+      failure: La consola debe mostrar `Hello Ada` sin errores.
+    destroy:
+      title: Apagar el temporizador
+      text: |
+        El reloj sigue contando aunque su componente ya no exista: nadie detiene el `setInterval`. `DestroyRef` avisa cuando el componente se destruye.
+      instructions: |
+        Al destruirse el reloj, detén el intervalo y escribe `Clock stopped` en la consola.
+      hints:
+        - Guarda el identificador que devuelve `setInterval`.
+        - "`inject(DestroyRef).onDestroy(() => { ... });`"
+        - "Dentro: `clearInterval(timer)` y el `console.log`."
+      explanation: |
+        Sin la limpieza, cada reloj creado dejaría un temporizador corriendo para siempre: una fuga de memoria.
+      failure: Al cerrar el reloj debe detenerse el intervalo y verse `Clock stopped`.
+    quiz:
+      title: Medir la pantalla
+      text: |
+        Hay trabajo que necesita los elementos ya dibujados.
+      question: ¿Cuál es el momento adecuado para leer el alto de un elemento?
+      options:
+        - En el constructor.
+        - En la declaración de un campo.
+        - Antes de `ngOnInit`.
+        - En `afterNextRender`.
+      explanation: |
+        Solo después de dibujar la pantalla los elementos tienen su tamaño real. Además, `afterNextRender` no corre en el servidor.
+    your-turn:
+      title: "Tu turno: contar lo dibujado"
+      text: |
+        Cuenta cuántos elementos quedaron en la lista, mirando el DOM.
+      instructions: |
+        Con `viewChild.required` y `afterNextRender`, guarda en `count` cuántos hijos tiene la lista.
+      hints:
+        - "`list = viewChild.required<ElementRef<HTMLUListElement>>('list');`"
+        - "La consulta va en el constructor: `afterNextRender(() => { ... });`"
+        - "`this.list().nativeElement.children.length`"
+      explanation: |
+        Dentro de `afterNextRender` la lista ya está en la página. Cambiar la señal ahí actualiza el texto.
+      failure: Debe decir `4 items rendered`, con `afterNextRender`.
+en:
+  slug: lifecycle
+  title: Lifecycle and afterNextRender
+  summary: When a component is created, drawn, and destroyed, and how to clean up what it left running.
+  steps:
+    intro:
+      title: A component's moments
+      text: |
+        A component goes through fixed moments:
+
+        - The **constructor** creates the instance. Inputs don't have values yet.
+        - `ngOnInit()` runs once, when the inputs have arrived.
+        - `afterNextRender(fn)` runs after the screen is drawn: here you can measure the DOM.
+        - When destroyed (for example, an `@if` that closes), `inject(DestroyRef).onDestroy(fn)` or `ngOnDestroy()` clean up timers and subscriptions.
+
+        ```ts
+        import { afterNextRender, Component, OnInit } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>Open the console</p>',
+        })
+        export class App implements OnInit {
+          constructor() {
+            console.log('1. constructor');
+            afterNextRender(() => console.log('3. rendered'));
+          }
+
+          ngOnInit() {
+            console.log('2. ngOnInit');
+          }
+        }
+        ```
+
+        ```text
+        Open the console
+        ```
+    oninit:
+      title: Too early
+      text: |
+        Run it: the constructor reads an input that hasn't arrived yet and Angular throws `NG0950`.
+      instructions: |
+        Move the greeting to the moment when the input already has a value.
+      hints:
+        - Inputs arrive after the constructor.
+        - "The method is `ngOnInit()` and the class can declare `implements OnInit`."
+        - "`ngOnInit() { console.log(`Hello ${this.name()}`); }`"
+      explanation: |
+        In the constructor the required input doesn't exist yet. In `ngOnInit` the parent has already provided it. To react to every later change, use `computed` or `effect`.
+      failure: The console must show `Hello Ada` without errors.
+    destroy:
+      title: Switching off the timer
+      text: |
+        The clock keeps counting even though its component no longer exists: nobody stops the `setInterval`. `DestroyRef` tells you when the component is destroyed.
+      instructions: |
+        When the clock is destroyed, stop the interval and write `Clock stopped` to the console.
+      hints:
+        - Keep the identifier `setInterval` returns.
+        - "`inject(DestroyRef).onDestroy(() => { ... });`"
+        - "Inside: `clearInterval(timer)` and the `console.log`."
+      explanation: |
+        Without the cleanup, every clock created would leave a timer running forever: a memory leak.
+      failure: Closing the clock must stop the interval and show `Clock stopped`.
+    quiz:
+      title: Measuring the screen
+      text: |
+        Some work needs the elements already drawn.
+      question: What's the right moment to read an element's height?
+      options:
+        - In the constructor.
+        - In a field declaration.
+        - Before `ngOnInit`.
+        - In `afterNextRender`.
+      explanation: |
+        Only after the screen is drawn do elements have their real size. Also, `afterNextRender` doesn't run on the server.
+    your-turn:
+      title: "Your turn: counting what was drawn"
+      text: |
+        Count how many elements ended up in the list, by looking at the DOM.
+      instructions: |
+        With `viewChild.required` and `afterNextRender`, store in `count` how many children the list has.
+      hints:
+        - "`list = viewChild.required<ElementRef<HTMLUListElement>>('list');`"
+        - "The query goes in the constructor: `afterNextRender(() => { ... });`"
+        - "`this.list().nativeElement.children.length`"
+      explanation: |
+        Inside `afterNextRender` the list is already on the page. Changing the signal there updates the text.
+      failure: It must say `4 items rendered`, with `afterNextRender`.

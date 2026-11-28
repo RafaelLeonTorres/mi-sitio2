@@ -25,6 +25,19 @@ export class App {
 
 export const ERROR_PROGRAMS: Readonly<Record<string, ErrorProgram>> = {
   NG0304: component('<app-missing></app-missing>'),
+  NG0950: {
+    mode: 'component',
+    code: `import { Component, input } from '@angular/core';
+@Component({ selector: 'app-child', template: '' })
+export class Child {
+  name = input.required<string>();
+  constructor() {
+    this.name();
+  }
+}
+@Component({ selector: 'app-root', imports: [Child], template: '<app-child name="x" />' })
+export class App {}`,
+  },
   TS2304: typescript('console.log(missing);'),
   TS2322: typescript("const id: number = '42';"),
   TS2339: typescript("const user = { name: 'Ana' };\nconsole.log(user.age);"),
