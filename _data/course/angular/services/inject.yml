@@ -1,0 +1,328 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: move
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (product of products; track product) {
+                    <li>{{ product }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              products = ['Mug', 'Poster', 'Sticker'];
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { ProductService } from './product.service';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (product of products; track product) {
+                    <li>{{ product }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private service = inject(ProductService);
+              products = this.service.list();
+            }
+        - name: product.service.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            export class ProductService {}
+          solution: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class ProductService {
+              list(): string[] {
+                return ['Mug', 'Poster', 'Sticker'];
+              }
+            }
+      checks:
+        - render: { selector: "li", texts: ["Mug", "Poster", "Sticker"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: inject }
+        - { kind: uses-decorator, name: Injectable }
+    - id: format
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="price">{{ amount }}</p>`,
+            })
+            export class App {
+              amount = 12.5;
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { PriceService } from './price.service';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="price">{{ prices.format(amount) }}</p>`,
+            })
+            export class App {
+              prices = inject(PriceService);
+              amount = 12.5;
+            }
+        - name: price.service.ts
+          readonly: true
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class PriceService {
+              format(amount: number): string {
+                return `$${amount.toFixed(2)}`;
+              }
+            }
+      checks:
+        - render: { selector: ".price", text: "$12.50" }
+      rules:
+        - { kind: uses-call, name: inject }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<button>Save</button>`,
+            })
+            export class App {}
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { Logger } from './logger';
+
+            @Component({
+              selector: 'app-root',
+              template: `<button (click)="save()">Save</button>`,
+            })
+            export class App {
+              private logger = inject(Logger);
+
+              save() {
+                this.logger.log('Saved');
+              }
+            }
+        - name: logger.ts
+          starter: |
+            import { Injectable } from '@angular/core';
+          solution: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Logger {
+              log(message: string) {
+                console.log(`[log] ${message}`);
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - console: { logs: ["[log] Saved"] }
+      rules:
+        - { kind: uses-call, name: inject }
+es:
+  slug: servicios-con-inject
+  title: Servicios con inject()
+  summary: Sacar la lógica de los componentes a clases que Angular crea y entrega donde se piden.
+  steps:
+    intro:
+      title: Una clase para la lógica
+      text: |
+        Un **servicio** es una clase con la lógica que no es de ninguna pantalla en particular: pedir datos, calcular, registrar. Angular lo crea y lo entrega a quien lo pida con `inject()`: eso es la **inyección de dependencias**.
+
+        ```ts
+        import { Component, inject, Injectable } from '@angular/core';
+
+        @Injectable({ providedIn: 'root' })
+        export class Greeter {
+          greet(name: string) {
+            return `Hello, ${name}`;
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ message }}</p>',
+        })
+        export class App {
+          private greeter = inject(Greeter);
+          message = this.greeter.greet('Ana');
+        }
+        ```
+
+        ```text
+        Hello, Ana
+        ```
+
+        - `@Injectable({ providedIn: 'root' })` marca la clase y dice que hay **una sola instancia** para toda la aplicación.
+        - `inject(Greeter)` la pide; no se usa `new`.
+    move:
+      title: Mover los datos
+      text: |
+        La lista de productos vive en el componente. Si otra pantalla la necesita, habría que copiarla.
+      instructions: |
+        En `product.service.ts`, convierte `ProductService` en un servicio con el método `list()` que devuelva los tres productos. En `app.ts`, pídelo con `inject()` y usa su lista.
+      hints:
+        - "La clase lleva `@Injectable({ providedIn: 'root' })`."
+        - "En el componente: `private service = inject(ProductService);`."
+        - "`products = this.service.list();`"
+      explanation: |
+        El componente ya no sabe de dónde salen los productos: mañana el servicio puede pedirlos a un servidor sin tocar la pantalla.
+      failure: El componente debe usar el servicio con `inject()` y mostrar los tres productos.
+    format:
+      title: Usar un servicio listo
+      text: |
+        `PriceService` (de solo lectura) ya sabe dar formato a precios.
+      instructions: |
+        Pide `PriceService` con `inject()` y úsalo en la plantilla para mostrar el precio como `$12.50`.
+      hints:
+        - Impórtalo desde `./price.service`.
+        - "El campo debe ser público para usarlo en la plantilla: `prices = inject(PriceService);`."
+        - "`{{ prices.format(amount) }}`"
+      explanation: |
+        La plantilla puede llamar a miembros públicos y protegidos de la clase, incluido un servicio guardado en un campo.
+      failure: Debe verse `$12.50`, usando el servicio.
+    quiz:
+      title: Dónde llamar a inject
+      text: |
+        `inject()` solo funciona en un contexto de inyección.
+      question: ¿Dónde puedes llamar a `inject()`?
+      options:
+        - En cualquier parte, incluso dentro de un `setTimeout`.
+        - Solo dentro de `ngOnInit`.
+        - Al declarar un campo o en el constructor de la clase.
+        - Solo en `main.ts`.
+      explanation: |
+        Mientras Angular crea la clase hay un contexto de inyección: campos y constructor. Dentro de un método llamado después, o de un temporizador, `inject()` falla.
+    your-turn:
+      title: "Tu turno: un registro"
+      text: |
+        Un servicio de registro centraliza cómo se escriben los mensajes.
+      instructions: |
+        Crea en `logger.ts` el servicio `Logger` con `log(message)`, que escriba `[log] ` y el mensaje. Al pulsar `Save`, el componente debe registrar `Saved`.
+      hints:
+        - "`export class Logger { log(message: string) { ... } }` con `@Injectable`."
+        - "`console.log(`[log] ${message}`);`"
+        - "En `app.ts`, un método `save()` llama a `this.logger.log('Saved')`."
+      explanation: |
+        Cambiar el formato de todos los registros ahora es editar un solo archivo.
+      failure: "Al pulsar el botón, la consola debe mostrar `[log] Saved`."
+en:
+  slug: services-with-inject
+  title: Services with inject()
+  summary: Move logic out of components into classes that Angular creates and hands to whoever asks.
+  steps:
+    intro:
+      title: A class for the logic
+      text: |
+        A **service** is a class with logic that doesn't belong to any particular screen: fetching data, calculating, logging. Angular creates it and hands it to whoever asks with `inject()`: that's **dependency injection**.
+
+        ```ts
+        import { Component, inject, Injectable } from '@angular/core';
+
+        @Injectable({ providedIn: 'root' })
+        export class Greeter {
+          greet(name: string) {
+            return `Hello, ${name}`;
+          }
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ message }}</p>',
+        })
+        export class App {
+          private greeter = inject(Greeter);
+          message = this.greeter.greet('Ana');
+        }
+        ```
+
+        ```text
+        Hello, Ana
+        ```
+
+        - `@Injectable({ providedIn: 'root' })` marks the class and says there's **a single instance** for the whole application.
+        - `inject(Greeter)` asks for it; you don't use `new`.
+    move:
+      title: Moving the data
+      text: |
+        The product list lives in the component. If another screen needs it, you'd have to copy it.
+      instructions: |
+        In `product.service.ts`, turn `ProductService` into a service with a `list()` method that returns the three products. In `app.ts`, ask for it with `inject()` and use its list.
+      hints:
+        - "The class takes `@Injectable({ providedIn: 'root' })`."
+        - "In the component: `private service = inject(ProductService);`."
+        - "`products = this.service.list();`"
+      explanation: |
+        The component no longer knows where the products come from: tomorrow the service can fetch them from a server without touching the screen.
+      failure: The component must use the service with `inject()` and show the three products.
+    format:
+      title: Using a ready-made service
+      text: |
+        `PriceService` (read only) already knows how to format prices.
+      instructions: |
+        Ask for `PriceService` with `inject()` and use it in the template to show the price as `$12.50`.
+      hints:
+        - Import it from `./price.service`.
+        - "The field must be public to use it in the template: `prices = inject(PriceService);`."
+        - "`{{ prices.format(amount) }}`"
+      explanation: |
+        The template can call public and protected members of the class, including a service stored in a field.
+      failure: It must show `$12.50`, using the service.
+    quiz:
+      title: Where to call inject
+      text: |
+        `inject()` only works in an injection context.
+      question: Where can you call `inject()`?
+      options:
+        - Anywhere, even inside a `setTimeout`.
+        - Only inside `ngOnInit`.
+        - When declaring a field or in the class constructor.
+        - Only in `main.ts`.
+      explanation: |
+        While Angular creates the class there's an injection context: fields and constructor. Inside a method called later, or a timer, `inject()` fails.
+    your-turn:
+      title: "Your turn: a log"
+      text: |
+        A logging service centralizes how messages are written.
+      instructions: |
+        Create the `Logger` service in `logger.ts` with `log(message)`, which writes `[log] ` and the message. When `Save` is pressed, the component must log `Saved`.
+      hints:
+        - "`export class Logger { log(message: string) { ... } }` with `@Injectable`."
+        - "`console.log(`[log] ${message}`);`"
+        - "In `app.ts`, a `save()` method calls `this.logger.log('Saved')`."
+      explanation: |
+        Changing the format of every log is now editing a single file.
+      failure: "Pressing the button, the console must show `[log] Saved`."

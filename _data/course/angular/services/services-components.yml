@@ -1,0 +1,372 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: presentational
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { UserCard } from './user-card';
+            import { Users } from './users';
+
+            @Component({
+              selector: 'app-root',
+              imports: [UserCard],
+              template: `
+                @for (user of users.all; track user) {
+                  <app-user-card />
+                }
+                <p class="selected">Selected: {{ selected() }}</p>
+              `,
+            })
+            export class App {
+              users = inject(Users);
+              selected = signal('none');
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { UserCard } from './user-card';
+            import { Users } from './users';
+
+            @Component({
+              selector: 'app-root',
+              imports: [UserCard],
+              template: `
+                @for (user of users.all; track user) {
+                  <app-user-card [name]="user" (pick)="selected.set(user)" />
+                }
+                <p class="selected">Selected: {{ selected() }}</p>
+              `,
+            })
+            export class App {
+              users = inject(Users);
+              selected = signal('none');
+            }
+        - name: user-card.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Users } from './users';
+
+            @Component({
+              selector: 'app-user-card',
+              template: `<button>{{ users.all[0] }}</button>`,
+            })
+            export class UserCard {
+              users = inject(Users);
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-user-card',
+              template: `<button (click)="pick.emit()">{{ name() }}</button>`,
+            })
+            export class UserCard {
+              name = input.required<string>();
+              pick = output<void>();
+            }
+        - name: users.ts
+          readonly: true
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Users {
+              readonly all = ['Ada', 'Grace', 'Linus'];
+            }
+      checks:
+        - render: { selector: "app-user-card button", texts: ["Ada", "Grace", "Linus"] }
+        - interact: [{ click: "app-user-card:nth-of-type(2) button" }]
+        - render: { selector: ".selected", text: "Selected: Grace" }
+      rules:
+        - { kind: uses-call, name: input.required }
+        - { kind: avoids-call, name: inject, file: user-card.ts }
+    - id: composition
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Report } from './report';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="total">{{ report.total([10, 20]) }}</p>`,
+            })
+            export class App {
+              report = inject(Report);
+            }
+        - name: report.ts
+          starter: |
+            import { inject, Injectable } from '@angular/core';
+            import { Money } from './money';
+
+            @Injectable({ providedIn: 'root' })
+            export class Report {
+              total(prices: number[]): string {
+                return '';
+              }
+            }
+          solution: |
+            import { inject, Injectable } from '@angular/core';
+            import { Money } from './money';
+
+            @Injectable({ providedIn: 'root' })
+            export class Report {
+              private readonly money = inject(Money);
+
+              total(prices: number[]): string {
+                const sum = prices.reduce((total, price) => total + price, 0);
+                return this.money.format(sum);
+              }
+            }
+        - name: money.ts
+          readonly: true
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Money {
+              format(amount: number): string {
+                return `Total: $${amount.toFixed(2)}`;
+              }
+            }
+      checks:
+        - render: { selector: ".total", text: "Total: $30.00" }
+      rules:
+        - { kind: uses-call, name: inject, file: report.ts }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Theme } from './theme';
+            import { ThemeToggle } from './theme-toggle';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ThemeToggle],
+              template: `
+                <app-theme-toggle />
+                <section [class.dark]="theme.dark()">Content</section>
+              `,
+              styles: `
+                .dark {
+                  background-color: black;
+                  color: white;
+                }
+              `,
+            })
+            export class App {
+              theme = inject(Theme);
+            }
+        - name: theme-toggle.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-theme-toggle',
+              template: `<button>Dark mode</button>`,
+            })
+            export class ThemeToggle {}
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { Theme } from './theme';
+
+            @Component({
+              selector: 'app-theme-toggle',
+              template: `<button (click)="theme.toggle()" [attr.aria-pressed]="theme.dark()">Dark mode</button>`,
+            })
+            export class ThemeToggle {
+              theme = inject(Theme);
+            }
+        - name: theme.ts
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Theme {
+              readonly dark = signal(false);
+
+              toggle() {}
+            }
+          solution: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Theme {
+              readonly dark = signal(false);
+
+              toggle() {
+                this.dark.update((value) => !value);
+              }
+            }
+      checks:
+        - render: { selector: "button", attr: { aria-pressed: "false" } }
+        - interact: [{ click: "button" }]
+        - render: { selector: "section", class: "dark" }
+        - render: { selector: "button", attr: { aria-pressed: "true" } }
+es:
+  slug: servicios-y-componentes
+  title: Servicios y componentes
+  summary: Qué va en cada uno, componentes que solo presentan y servicios que usan otros servicios.
+  steps:
+    intro:
+      title: Cada cosa en su lugar
+      text: |
+        Una buena regla para repartir el código:
+
+        - **Servicios**: datos, reglas del negocio, peticiones, estado compartido.
+        - **Componentes contenedores**: piden los servicios y deciden qué mostrar.
+        - **Componentes de presentación**: reciben datos con entradas y avisan con salidas. No saben de dónde vienen los datos, así que se reutilizan y se prueban fácilmente.
+
+        ```ts
+        // Presentation: only inputs and outputs
+        @Component({
+          selector: 'app-product',
+          template: '<button (click)="buy.emit()">{{ name() }}</button>',
+        })
+        export class Product {
+          name = input.required<string>();
+          buy = output<void>();
+        }
+        ```
+    presentational:
+      title: Una tarjeta que no sabe
+      text: |
+        `UserCard` pide el servicio y muestra siempre al primer usuario. Debe limitarse a mostrar lo que le den.
+      instructions: |
+        Convierte `UserCard` en un componente de presentación: la entrada `name` y la salida `pick`, sin `inject()`. En `app.ts`, pásale cada usuario y guarda el elegido.
+      hints:
+        - "En la tarjeta: `name = input.required<string>();` y `pick = output<void>();`."
+        - "El botón emite `pick`."
+        - "`<app-user-card [name]=\"user\" (pick)=\"selected.set(user)\" />`"
+      explanation: |
+        La tarjeta ahora sirve para cualquier lista de nombres, y la lógica de selección vive en el contenedor.
+      failure: Cada tarjeta debe mostrar su usuario y avisar al elegirlo, sin inyectar servicios.
+    composition:
+      title: Un servicio que usa otro
+      text: |
+        Los servicios también pueden pedir otros servicios.
+      instructions: |
+        Haz que `Report.total` sume los precios y use `Money` para darles formato.
+      hints:
+        - "`private readonly money = inject(Money);`"
+        - Suma con `reduce`.
+        - "Devuelve `this.money.format(sum)`."
+      explanation: |
+        Cada servicio hace una cosa; `Report` compone el resultado sin repetir cómo se formatea.
+      failure: Debe verse `Total $30.00`, usando el servicio `Money`.
+    quiz:
+      title: Qué va en un servicio
+      text: |
+        Piensa en lo que no depende de una pantalla.
+      question: ¿Cuál de estas cosas conviene poner en un servicio?
+      options:
+        - El HTML de una tabla.
+        - Los estilos de un botón.
+        - El orden de las columnas de una pantalla concreta.
+        - El cálculo de impuestos que usan varias pantallas.
+      explanation: |
+        La regla del negocio compartida no pertenece a ninguna pantalla; así se prueba una vez y se usa en todas.
+    your-turn:
+      title: "Tu turno: el tema"
+      text: |
+        Un botón en un componente cambia el aspecto de otro, a través de un servicio.
+      instructions: |
+        Completa `Theme.toggle()`. En `ThemeToggle`, alterna el tema al pulsar y marca el botón con `aria-pressed`.
+      hints:
+        - "`this.dark.update((value) => !value);`"
+        - "En el componente: `theme = inject(Theme);`."
+        - "`[attr.aria-pressed]=\"theme.dark()\"`"
+      explanation: |
+        El botón no sabe qué pantallas cambian: solo cambia el estado compartido. `aria-pressed` le dice al lector de pantalla que es un interruptor.
+      failure: El botón debe alternar el tema y su `aria-pressed`.
+en:
+  slug: services-and-components
+  title: Services and components
+  summary: What goes in each, components that only present, and services that use other services.
+  steps:
+    intro:
+      title: Everything in its place
+      text: |
+        A good rule for splitting code:
+
+        - **Services**: data, business rules, requests, shared state.
+        - **Container components**: ask for services and decide what to show.
+        - **Presentational components**: receive data with inputs and report with outputs. They don't know where the data comes from, so they're easy to reuse and test.
+
+        ```ts
+        // Presentation: only inputs and outputs
+        @Component({
+          selector: 'app-product',
+          template: '<button (click)="buy.emit()">{{ name() }}</button>',
+        })
+        export class Product {
+          name = input.required<string>();
+          buy = output<void>();
+        }
+        ```
+    presentational:
+      title: A card that doesn't know
+      text: |
+        `UserCard` asks for the service and always shows the first user. It should just show what it's given.
+      instructions: |
+        Turn `UserCard` into a presentational component: a `name` input and a `pick` output, without `inject()`. In `app.ts`, pass it each user and store the picked one.
+      hints:
+        - "In the card: `name = input.required<string>();` and `pick = output<void>();`."
+        - "The button emits `pick`."
+        - "`<app-user-card [name]=\"user\" (pick)=\"selected.set(user)\" />`"
+      explanation: |
+        The card now works for any list of names, and the selection logic lives in the container.
+      failure: Each card must show its user and report when picked, without injecting services.
+    composition:
+      title: A service using another
+      text: |
+        Services can ask for other services too.
+      instructions: |
+        Make `Report.total` add up the prices and use `Money` to format them.
+      hints:
+        - "`private readonly money = inject(Money);`"
+        - Add them up with `reduce`.
+        - "Return `this.money.format(sum)`."
+      explanation: |
+        Each service does one thing; `Report` composes the result without repeating how to format.
+      failure: It must show `Total $30.00`, using the `Money` service.
+    quiz:
+      title: What goes in a service
+      text: |
+        Think about what doesn't depend on a screen.
+      question: Which of these belongs in a service?
+      options:
+        - A table's HTML.
+        - A button's styles.
+        - The column order of a specific screen.
+        - A tax calculation used by several screens.
+      explanation: |
+        A shared business rule doesn't belong to any screen; that way it's tested once and used everywhere.
+    your-turn:
+      title: "Your turn: the theme"
+      text: |
+        A button in one component changes the look of another, through a service.
+      instructions: |
+        Complete `Theme.toggle()`. In `ThemeToggle`, switch the theme on click and mark the button with `aria-pressed`.
+      hints:
+        - "`this.dark.update((value) => !value);`"
+        - "In the component: `theme = inject(Theme);`."
+        - "`[attr.aria-pressed]=\"theme.dark()\"`"
+      explanation: |
+        The button doesn't know which screens change: it only changes the shared state. `aria-pressed` tells screen readers it's a toggle.
+      failure: The button must switch the theme and its `aria-pressed`.

@@ -1,0 +1,364 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: own
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { CounterCard } from './counter-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CounterCard],
+              template: `
+                <app-counter-card />
+                <app-counter-card />
+              `,
+            })
+            export class App {}
+        - name: counter-card.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { CounterStore } from './counter.store';
+
+            @Component({
+              selector: 'app-counter-card',
+              template: `<button (click)="store.add()">Count: {{ store.count() }}</button>`,
+            })
+            export class CounterCard {
+              store = inject(CounterStore);
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { CounterStore } from './counter.store';
+
+            @Component({
+              selector: 'app-counter-card',
+              providers: [CounterStore],
+              template: `<button (click)="store.add()">Count: {{ store.count() }}</button>`,
+            })
+            export class CounterCard {
+              store = inject(CounterStore);
+            }
+        - name: counter.store.ts
+          readonly: true
+          starter: |
+            import { Injectable, signal } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class CounterStore {
+              count = signal(0);
+
+              add() {
+                this.count.update((n) => n + 1);
+              }
+            }
+      checks:
+        - interact: [{ click: "app-counter-card:nth-of-type(1) button" }]
+        - render: { selector: "button", texts: ["Count: 1", "Count: 0"] }
+    - id: group
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Member, Team } from './team';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Team, Member],
+              template: `
+                <app-team name="Red"><app-member /><app-member /></app-team>
+                <app-team name="Blue"><app-member /></app-team>
+              `,
+            })
+            export class App {}
+        - name: team.ts
+          starter: |
+            import { Component, inject, Injectable, input, signal } from '@angular/core';
+
+            @Injectable()
+            export class Score {
+              points = signal(0);
+            }
+
+            @Component({
+              selector: 'app-team',
+              template: `<h3>{{ name() }}: {{ score.points() }}</h3> <ng-content />`,
+            })
+            export class Team {
+              name = input.required<string>();
+              score = inject(Score);
+            }
+
+            @Component({
+              selector: 'app-member',
+              template: `<button (click)="score.points.update(add)">+1</button>`,
+            })
+            export class Member {
+              score = inject(Score);
+              add = (n: number) => n + 1;
+            }
+          solution: |
+            import { Component, inject, Injectable, input, signal } from '@angular/core';
+
+            @Injectable()
+            export class Score {
+              points = signal(0);
+            }
+
+            @Component({
+              selector: 'app-team',
+              providers: [Score],
+              template: `<h3>{{ name() }}: {{ score.points() }}</h3> <ng-content />`,
+            })
+            export class Team {
+              name = input.required<string>();
+              score = inject(Score);
+            }
+
+            @Component({
+              selector: 'app-member',
+              template: `<button (click)="score.points.update(add)">+1</button>`,
+            })
+            export class Member {
+              score = inject(Score);
+              add = (n: number) => n + 1;
+            }
+      checks:
+        - interact: [{ click: "app-team:nth-of-type(1) app-member:nth-of-type(1) button" }, { click: "app-team:nth-of-type(1) app-member:nth-of-type(2) button" }]
+        - render: { selector: "h3", texts: ["Red: 2", "Blue: 0"] }
+        - console: { errors: none }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { Greeter } from './greeter';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ greeter.greet('Ana') }}</p>`,
+            })
+            export class App {
+              greeter = inject(Greeter);
+            }
+        - name: greeter.ts
+          readonly: true
+          starter: |
+            import { Injectable } from '@angular/core';
+
+            @Injectable({ providedIn: 'root' })
+            export class Greeter {
+              greet(name: string): string {
+                return `Hi, ${name}`;
+              }
+            }
+
+            export class FormalGreeter extends Greeter {
+              override greet(name: string): string {
+                return `Good morning, ${name}`;
+              }
+            }
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { FormalGreeter, Greeter } from './greeter';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [{ provide: Greeter, useClass: FormalGreeter }],
+            };
+      checks:
+        - render: { selector: "p", text: "Good morning, Ana" }
+es:
+  slug: alcance-de-proveedores
+  title: Alcance de los proveedores
+  summary: Instancias por componente, compartidas con sus hijos, y cómo cambiar una implementación.
+  steps:
+    intro:
+      title: Dónde se busca
+      text: |
+        Cada componente puede **proveer** sus propios servicios en `providers`. Quien llame a `inject()` busca de abajo hacia arriba: primero su componente, luego sus padres, y al final la aplicación.
+
+        ```ts
+        import { Component, inject, Injectable, signal } from '@angular/core';
+
+        @Injectable()
+        export class Form {
+          dirty = signal(false);
+        }
+
+        @Component({
+          selector: 'app-root',
+          providers: [Form],
+          template: '<p>Dirty: {{ form.dirty() }}</p>',
+        })
+        export class App {
+          form = inject(Form);
+        }
+        ```
+
+        ```text
+        Dirty: false
+        ```
+
+        - `providers: [Servicio]` en un componente: una instancia por cada componente, compartida con sus hijos.
+        - En `appConfig`: una para toda la aplicación.
+        - `{ provide: A, useClass: B }` entrega `B` donde se pida `A`.
+    own:
+      title: Un contador por tarjeta
+      text: |
+        Las dos tarjetas comparten el contador de la raíz: al sumar en una, cambian las dos.
+      instructions: |
+        Haz que cada tarjeta tenga su propia instancia de `CounterStore`.
+      hints:
+        - El cambio va en el decorador de la tarjeta.
+        - "La propiedad es `providers`."
+        - "`providers: [CounterStore],`"
+      explanation: |
+        Con el servicio en `providers`, cada tarjeta crea su instancia y esa tapa a la de la raíz para ella y sus hijos.
+      failure: Cada tarjeta debe llevar su propia cuenta.
+    group:
+      title: Equipos con su marcador
+      text: |
+        Ejecuta: `Score` no tiene proveedor (`NG0201`). Cada equipo necesita un marcador compartido con sus miembros, pero distinto del de otro equipo.
+      instructions: |
+        Provee `Score` en el componente `Team`.
+      hints:
+        - Los miembros están dentro del equipo.
+        - "El proveedor va en `@Component` de `Team`."
+        - "`providers: [Score],`"
+      explanation: |
+        Los miembros buscan `Score` hacia arriba y encuentran el de su equipo, aunque se escribieron como contenido proyectado.
+      failure: Los miembros de un equipo deben sumar a su marcador, sin afectar al otro.
+    quiz:
+      title: Quién gana
+      text: |
+        Un servicio provisto en dos niveles.
+      question: "`Theme` está en `appConfig` y también en los `providers` de `Sidebar`. ¿Qué recibe un hijo de `Sidebar`?"
+      options:
+        - La instancia de `appConfig`, porque es la primera que se creó.
+        - La instancia de `Sidebar`, porque es la más cercana.
+        - Una instancia nueva para él.
+        - Un error por tener dos proveedores.
+      explanation: |
+        La búsqueda sube por el árbol y se detiene en el primer proveedor que encuentra.
+    your-turn:
+      title: "Tu turno: otra implementación"
+      text: |
+        Cambiar cómo funciona un servicio sin tocar a quien lo usa.
+      instructions: |
+        En `app.config.ts`, haz que al pedir `Greeter` se entregue un `FormalGreeter`.
+      hints:
+        - Es un proveedor con `provide` y `useClass`.
+        - Importa las dos clases desde `./greeter`.
+        - "`{ provide: Greeter, useClass: FormalGreeter }`"
+      explanation: |
+        El componente sigue pidiendo `Greeter`; la configuración decide qué clase cumple ese papel. Así se cambian implementaciones en pruebas o por entorno.
+      failure: El saludo debe ser `Good morning, Ana` sin cambiar el componente.
+en:
+  slug: provider-scope
+  title: Provider scope
+  summary: Instances per component, shared with their children, and how to swap an implementation.
+  steps:
+    intro:
+      title: Where it's looked up
+      text: |
+        Each component can **provide** its own services in `providers`. Whoever calls `inject()` searches from the bottom up: first its component, then its parents, and finally the application.
+
+        ```ts
+        import { Component, inject, Injectable, signal } from '@angular/core';
+
+        @Injectable()
+        export class Form {
+          dirty = signal(false);
+        }
+
+        @Component({
+          selector: 'app-root',
+          providers: [Form],
+          template: '<p>Dirty: {{ form.dirty() }}</p>',
+        })
+        export class App {
+          form = inject(Form);
+        }
+        ```
+
+        ```text
+        Dirty: false
+        ```
+
+        - `providers: [Service]` on a component: one instance per component, shared with its children.
+        - In `appConfig`: one for the whole application.
+        - `{ provide: A, useClass: B }` hands out `B` wherever `A` is requested.
+    own:
+      title: One counter per card
+      text: |
+        Both cards share the root counter: adding in one changes both.
+      instructions: |
+        Make each card have its own `CounterStore` instance.
+      hints:
+        - The change goes in the card's decorator.
+        - "The property is `providers`."
+        - "`providers: [CounterStore],`"
+      explanation: |
+        With the service in `providers`, each card creates its instance, which shadows the root one for itself and its children.
+      failure: Each card must keep its own count.
+    group:
+      title: Teams with their scoreboard
+      text: |
+        Run it: `Score` has no provider (`NG0201`). Each team needs a scoreboard shared with its members, but different from another team's.
+      instructions: |
+        Provide `Score` in the `Team` component.
+      hints:
+        - The members are inside the team.
+        - "The provider goes in `Team`'s `@Component`."
+        - "`providers: [Score],`"
+      explanation: |
+        The members search for `Score` upward and find their team's, even though they were written as projected content.
+      failure: A team's members must add to its scoreboard, without affecting the other.
+    quiz:
+      title: Who wins
+      text: |
+        A service provided at two levels.
+      question: "`Theme` is in `appConfig` and also in `Sidebar`'s `providers`. What does a child of `Sidebar` receive?"
+      options:
+        - The `appConfig` instance, because it was created first.
+        - The `Sidebar` instance, because it's the closest.
+        - A new instance of its own.
+        - An error for having two providers.
+      explanation: |
+        The search climbs the tree and stops at the first provider it finds.
+    your-turn:
+      title: "Your turn: another implementation"
+      text: |
+        Change how a service works without touching whoever uses it.
+      instructions: |
+        In `app.config.ts`, make requests for `Greeter` deliver a `FormalGreeter`.
+      hints:
+        - It's a provider with `provide` and `useClass`.
+        - Import both classes from `./greeter`.
+        - "`{ provide: Greeter, useClass: FormalGreeter }`"
+      explanation: |
+        The component keeps asking for `Greeter`; the configuration decides which class plays that role. That's how implementations are swapped in tests or per environment.
+      failure: The greeting must be `Good morning, Ana` without changing the component.

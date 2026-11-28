@@ -24,6 +24,16 @@ export class App {
 });
 
 export const ERROR_PROGRAMS: Readonly<Record<string, ErrorProgram>> = {
+  NG0201: {
+    mode: 'component',
+    code: `import { Component, inject, Injectable } from '@angular/core';
+@Injectable()
+export class Missing {}
+@Component({ selector: 'app-root', template: '' })
+export class App {
+  missing = inject(Missing);
+}`,
+  },
   NG0304: component('<app-missing></app-missing>'),
   NG0950: {
     mode: 'component',
