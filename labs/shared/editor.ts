@@ -103,7 +103,8 @@ const theme = EditorView.theme({
   },
   // Los números de renglón traen 3px de cada lado; con un poco más no se pegan al código.
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 0.65rem 0 0.75rem' },
-  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 6%, transparent)' },
+  // Con más de 3 % los textos y números del tema claro bajan de 4.5:1 en la línea activa.
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 3%, transparent)' },
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ink)' },
   '.cm-error-line': { backgroundColor: 'color-mix(in srgb, var(--bad) 14%, transparent)' },
   '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {

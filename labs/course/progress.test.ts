@@ -70,6 +70,29 @@ describe('progreso del curso', () => {
     expect(progress.code('m/l', 'a')).toHaveLength(MAX_CODE);
   });
 
+  it('guarda los archivos de un paso, hasta el tope sumado, y los exporta', () => {
+    const progress = createCourseProgress(memoryStorage());
+    const files = { 'app.ts': 'export class App {}', 'user.ts': 'export class User {}' };
+    progress.mark('m/l', 'a', 'done', files);
+    expect(progress.code('m/l', 'a')).toEqual(files);
+    // Juntos pasan del tope: se queda lo que ya estaba.
+    progress.saveCode('m/l', 'a', { 'app.ts': 'x'.repeat(MAX_CODE), 'user.ts': 'y' });
+    expect(progress.code('m/l', 'a')).toEqual(files);
+    const other = createCourseProgress(memoryStorage());
+    expect(other.importJson(progress.exportJson())).toBe(true);
+    expect(other.code('m/l', 'a')).toEqual(files);
+    expect(other.status('m/l', 'a')).toBe('done');
+  });
+
+  it('descarta archivos con otra forma y deja el resto del paso', () => {
+    for (const files of ['x', [], {}, { 'app.ts': 3 }]) {
+      const raw = JSON.stringify({ lessons: { 'm/l': { a: { status: 'done', files } } } });
+      const progress = createCourseProgress(memoryStorage({ [STORAGE_KEY]: raw }));
+      expect(progress.status('m/l', 'a')).toBe('done');
+      expect(progress.code('m/l', 'a')).toBeUndefined();
+    }
+  });
+
   it('ignora datos corruptos o con otra forma', () => {
     for (const raw of ['no es json', '[]', '{"lessons": 5}', '{"lessons": {"m/l": {"a": 3}}}']) {
       const progress = createCourseProgress(memoryStorage({ [STORAGE_KEY]: raw }));
