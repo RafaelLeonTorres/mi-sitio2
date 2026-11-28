@@ -1,0 +1,266 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: color
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<h1>Styled title</h1>',
+              styles: ``,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<h1>Styled title</h1>',
+              styles: `
+                h1 {
+                  color: crimson;
+                }
+              `,
+            })
+            export class App {}
+      checks:
+        - render: { selector: "h1", style: { color: "crimson" } }
+    - id: host
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: '<p>The component itself has a box.</p>',
+              styleUrl: './app.css',
+            })
+            export class App {}
+        - name: app.css
+          starter: |
+            p {
+              margin: 0;
+            }
+          solution: |
+            :host {
+              display: block;
+              padding-top: 16px;
+              background-color: lavender;
+            }
+
+            p {
+              margin: 0;
+            }
+      checks:
+        - render: { selector: "app-root", style: { display: "block", padding-top: "16px", background-color: "lavender" } }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>Release <span class="badge">New</span></h2>
+              `,
+            })
+            export class App {}
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2>Release <span class="badge">New</span></h2>
+              `,
+              styles: `
+                .badge {
+                  background-color: darkgreen;
+                  color: white;
+                  border-radius: 8px;
+                }
+              `,
+            })
+            export class App {}
+      checks:
+        - render: { selector: ".badge", style: { background-color: "darkgreen", color: "white" } }
+        - render: { selector: "h2", text: "Release New" }
+es:
+  slug: estilos-del-componente
+  title: Estilos del componente
+  summary: CSS que solo afecta al componente, el selector :host y los archivos de estilos.
+  steps:
+    intro:
+      title: Cada componente, sus estilos
+      text: |
+        Un componente puede traer su propio CSS en `styles` (en línea) o en un archivo con `styleUrl`. Angular lo **encapsula**: esas reglas solo se aplican a los elementos de la plantilla de ese componente, no a los de otros.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p class="note">Only this paragraph is italic.</p>',
+          styles: `
+            .note {
+              font-style: italic;
+            }
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Only this paragraph is italic.
+        ```
+
+        Así puedes usar nombres de clase cortos sin miedo a chocar con los de otra pantalla.
+    color:
+      title: Un color propio
+      text: |
+        Los estilos en línea van en la propiedad `styles` del decorador, entre comillas invertidas.
+      instructions: |
+        Haz que el encabezado sea de color `crimson`.
+      hints:
+        - "La regla es `h1 { color: crimson; }`."
+        - Escríbela dentro de las comillas invertidas de `styles`.
+        - "`styles: ` y entre las comillas la regla para `h1`."
+      explanation: |
+        Aunque la regla dice `h1`, solo afecta a los `h1` de este componente.
+      failure: El `h1` debe verse en color `crimson`.
+    host:
+      title: El propio componente
+      text: |
+        El elemento del componente (aquí `<app-root>`) se estiliza con el selector `:host`. Por omisión se comporta como un elemento en línea, como un `span`. Cambia a la pestaña `app.css`.
+      instructions: |
+        En `app.css`, dale al componente `display: block`, un `padding-top` de `16px` y un fondo `lavender`.
+      hints:
+        - "Empieza la regla con `:host {`."
+        - Las tres propiedades van dentro de esa regla.
+        - "`:host { display: block; padding-top: 16px; background-color: lavender; }`"
+      explanation: |
+        `:host` apunta al elemento que Angular crea para el componente. Es el lugar para decidir cómo ocupa su espacio.
+      failure: "El componente debe tener `display: block`, `padding-top: 16px` y fondo `lavender`."
+    quiz:
+      title: Hasta dónde llega un estilo
+      text: |
+        Un componente `Card` usa dentro un componente `Price`, que tiene un párrafo.
+      question: "Si `Card` define `p { color: red; }`, ¿qué pasa con el párrafo de `Price`?"
+      options:
+        - Se pone rojo, porque está dentro de `Card`.
+        - No cambia, porque los estilos de `Card` solo afectan a su propia plantilla.
+        - Angular muestra un error.
+        - Se pone rojo solo si `Price` no tiene estilos.
+      explanation: |
+        La encapsulación aplica cada estilo a los elementos de la plantilla que lo declara. Para estilos de toda la aplicación existe `styles.css`.
+    your-turn:
+      title: "Tu turno: una etiqueta"
+      text: |
+        Con una clase y un par de propiedades ya tienes una etiqueta visible.
+      instructions: |
+        Dale a `.badge` un fondo `darkgreen` y texto `white`. Agrega la propiedad `styles` al decorador.
+      hints:
+        - "La propiedad es `styles` y su valor va entre comillas invertidas."
+        - "La regla usa el selector `.badge`."
+        - "`.badge { background-color: darkgreen; color: white; }`"
+      explanation: |
+        El selector de clase afecta al `span` sin tocar el resto del encabezado.
+      failure: "`.badge` debe tener fondo `darkgreen` y texto `white`."
+en:
+  slug: component-styles
+  title: Component styles
+  summary: CSS that only affects the component, the :host selector, and style files.
+  steps:
+    intro:
+      title: Every component, its styles
+      text: |
+        A component can bring its own CSS in `styles` (inline) or in a file with `styleUrl`. Angular **encapsulates** it: those rules only apply to the elements of that component's template, not to other components'.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p class="note">Only this paragraph is italic.</p>',
+          styles: `
+            .note {
+              font-style: italic;
+            }
+          `,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Only this paragraph is italic.
+        ```
+
+        That way you can use short class names without fear of clashing with another screen's.
+    color:
+      title: A color of its own
+      text: |
+        Inline styles go in the decorator's `styles` property, between backticks.
+      instructions: |
+        Make the heading `crimson`.
+      hints:
+        - "The rule is `h1 { color: crimson; }`."
+        - Write it inside the backticks of `styles`.
+        - "`styles: ` and between the backticks the rule for `h1`."
+      explanation: |
+        Even though the rule says `h1`, it only affects this component's `h1` elements.
+      failure: The `h1` must be `crimson`.
+    host:
+      title: The component itself
+      text: |
+        The component's element (here `<app-root>`) is styled with the `:host` selector. By default it behaves as an inline element, like a `span`. Switch to the `app.css` tab.
+      instructions: |
+        In `app.css`, give the component `display: block`, a `padding-top` of `16px`, and a `lavender` background.
+      hints:
+        - "Start the rule with `:host {`."
+        - The three properties go inside that rule.
+        - "`:host { display: block; padding-top: 16px; background-color: lavender; }`"
+      explanation: |
+        `:host` points to the element Angular creates for the component. It's the place to decide how it takes up its space.
+      failure: "The component must have `display: block`, `padding-top: 16px`, and a `lavender` background."
+    quiz:
+      title: How far a style reaches
+      text: |
+        A `Card` component uses a `Price` component inside, which has a paragraph.
+      question: "If `Card` defines `p { color: red; }`, what happens to `Price`'s paragraph?"
+      options:
+        - It turns red, because it's inside `Card`.
+        - It doesn't change, because `Card`'s styles only affect its own template.
+        - Angular shows an error.
+        - It turns red only if `Price` has no styles.
+      explanation: |
+        Encapsulation applies each style to the elements of the template that declares it. For application-wide styles there's `styles.css`.
+    your-turn:
+      title: "Your turn: a badge"
+      text: |
+        With a class and a couple of properties you already have a visible badge.
+      instructions: |
+        Give `.badge` a `darkgreen` background and `white` text. Add the `styles` property to the decorator.
+      hints:
+        - "The property is `styles` and its value goes between backticks."
+        - "The rule uses the `.badge` selector."
+        - "`.badge { background-color: darkgreen; color: white; }`"
+      explanation: |
+        The class selector affects the `span` without touching the rest of the heading.
+      failure: "`.badge` must have a `darkgreen` background and `white` text."

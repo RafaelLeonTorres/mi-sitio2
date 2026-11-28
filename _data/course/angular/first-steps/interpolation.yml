@@ -1,0 +1,288 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: method
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="total">Total: 0</p>
+              `,
+            })
+            export class App {
+              prices = [10, 25, 5];
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="total">Total: {{ total() }}</p>
+              `,
+            })
+            export class App {
+              prices = [10, 25, 5];
+
+              total(): number {
+                return this.prices.reduce((sum, price) => sum + price, 0);
+              }
+            }
+      checks:
+        - render: { selector: ".total", text: "Total: 40" }
+      rules:
+        - { kind: template-uses, name: "total()" }
+    - id: conditional
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="stock">{{ stock }}</p>
+              `,
+            })
+            export class App {
+              stock = 0;
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="stock">{{ stock > 0 ? 'In stock: ' + stock : 'Sold out' }}</p>
+              `,
+            })
+            export class App {
+              stock = 0;
+            }
+      checks:
+        - render: { selector: ".stock", text: "Sold out" }
+      rules:
+        - { kind: template-uses, name: "?" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2 class="full-name"></h2>
+                <p class="age"></p>
+              `,
+            })
+            export class App {
+              firstName = 'Ada';
+              lastName = 'Lovelace';
+              birthYear = 1815;
+              year = 2026;
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2 class="full-name">{{ firstName }} {{ lastName }}</h2>
+                <p class="age">{{ year - birthYear }} years ago</p>
+              `,
+            })
+            export class App {
+              firstName = 'Ada';
+              lastName = 'Lovelace';
+              birthYear = 1815;
+              year = 2026;
+            }
+      checks:
+        - render: { selector: ".full-name", text: "Ada Lovelace" }
+        - render: { selector: ".age", text: "211 years ago" }
+      rules:
+        - { kind: template-uses, name: "birthYear" }
+es:
+  slug: interpolacion-y-expresiones
+  title: Interpolación y expresiones
+  summary: Mostrar valores calculados en la plantilla y qué puede ir entre las dobles llaves.
+  steps:
+    intro:
+      title: Expresiones en la plantilla
+      text: |
+        Entre `{{ }}` va una **expresión de plantilla**: una propiedad, una operación, una llamada a un método o una condición con `?:`. Angular calcula su valor, lo convierte en texto y lo pone en la pantalla.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <p>{{ price }} x {{ quantity }} = {{ price * quantity }}</p>
+            <p>{{ name.toUpperCase() }}</p>
+            <p>{{ quantity > 1 ? 'items' : 'item' }}</p>
+          `,
+        })
+        export class App {
+          name = 'Pen';
+          price = 15;
+          quantity = 3;
+        }
+        ```
+
+        ```text
+        15 x 3 = 45 PEN items
+        ```
+
+        Lo que pongas se muestra como **texto**, aunque contenga HTML: Angular lo escapa para que nadie pueda inyectar código en tu página.
+    method:
+      title: Llamar a un método
+      text: |
+        Cuando la cuenta es larga, escríbela como un método de la clase y llámalo desde la plantilla. La plantilla queda corta y la lógica, donde se puede probar.
+      instructions: |
+        Escribe el método `total()`, que sume los precios, y muéstralo después de `Total: `.
+      hints:
+        - "`reduce` suma un arreglo: `this.prices.reduce((sum, price) => sum + price, 0)`."
+        - El método se declara dentro de la clase.
+        - "En la plantilla: `Total: {{ total() }}`."
+      explanation: |
+        Angular llama a `total()` cada vez que revisa la plantilla. Para cálculos pesados verás las señales `computed`, que solo recalculan cuando hace falta.
+      failure: "La plantilla debe llamar a `total()` y mostrar `Total: 40`."
+    conditional:
+      title: Una condición corta
+      text: |
+        El operador `condición ? a : b` elige entre dos valores. Sirve para textos cortos; para mostrar u ocultar bloques usarás `@if`.
+      instructions: |
+        Cuando `stock` sea `0`, muestra `Sold out`; si hay unidades, `In stock: ` y el número. Usa el operador `?:`.
+      hints:
+        - La condición es `stock > 0`.
+        - "El primer valor es `'In stock: ' + stock`."
+        - "`{{ stock > 0 ? 'In stock: ' + stock : 'Sold out' }}`"
+      explanation: |
+        Las expresiones de plantilla pueden juntar textos con `+` igual que en TypeScript.
+      failure: Con `stock` en `0` debe decir `Sold out`, usando el operador `?:`.
+    quiz:
+      title: Lo que no se permite
+      text: |
+        Las expresiones de la plantilla solo muestran datos: no los cambian.
+      question: ¿Cuál de estas interpolaciones da error?
+      options:
+        - "`{{ price * 2 }}`"
+        - "`{{ name.length }}`"
+        - "`{{ count = 0 }}`"
+        - "`{{ ok ? 'yes' : 'no' }}`"
+      explanation: |
+        Una interpolación no puede asignar valores: Angular revisa las plantillas muchas veces, y cambiar datos ahí causaría resultados impredecibles. Los cambios se hacen en métodos que responden a eventos.
+    your-turn:
+      title: "Tu turno: una ficha"
+      text: |
+        Varias interpolaciones pueden ir en el mismo elemento, mezcladas con texto.
+      instructions: |
+        En `.full-name` muestra el nombre y el apellido separados por un espacio. En `.age` muestra cuántos años han pasado desde `birthYear` hasta `year`, seguido de `years ago`.
+      hints:
+        - "El nombre completo: `{{ firstName }} {{ lastName }}`."
+        - La resta se puede hacer en la plantilla.
+        - "`{{ year - birthYear }} years ago`"
+      explanation: |
+        La plantilla combina propiedades y operaciones. Si cambias `year`, el texto se actualiza solo en la siguiente revisión.
+      failure: Deben salir `Ada Lovelace` y `211 years ago`, calculados desde las propiedades.
+en:
+  slug: interpolation-and-expressions
+  title: Interpolation and expressions
+  summary: Show computed values in the template and what can go between the double curly braces.
+  steps:
+    intro:
+      title: Expressions in the template
+      text: |
+        Between `{{ }}` goes a **template expression**: a property, an operation, a method call, or a `?:` condition. Angular computes its value, turns it into text, and puts it on the screen.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <p>{{ price }} x {{ quantity }} = {{ price * quantity }}</p>
+            <p>{{ name.toUpperCase() }}</p>
+            <p>{{ quantity > 1 ? 'items' : 'item' }}</p>
+          `,
+        })
+        export class App {
+          name = 'Pen';
+          price = 15;
+          quantity = 3;
+        }
+        ```
+
+        ```text
+        15 x 3 = 45 PEN items
+        ```
+
+        What you put there is shown as **text**, even if it contains HTML: Angular escapes it so nobody can inject code into your page.
+    method:
+      title: Calling a method
+      text: |
+        When the calculation is long, write it as a class method and call it from the template. The template stays short and the logic lives where it can be tested.
+      instructions: |
+        Write the `total()` method, which adds up the prices, and show it after `Total: `.
+      hints:
+        - "`reduce` adds up an array: `this.prices.reduce((sum, price) => sum + price, 0)`."
+        - The method is declared inside the class.
+        - "In the template: `Total: {{ total() }}`."
+      explanation: |
+        Angular calls `total()` every time it checks the template. For heavy calculations you'll see `computed` signals, which only recalculate when needed.
+      failure: "The template must call `total()` and show `Total: 40`."
+    conditional:
+      title: A short condition
+      text: |
+        The `condition ? a : b` operator picks between two values. It's good for short texts; to show or hide blocks you'll use `@if`.
+      instructions: |
+        When `stock` is `0`, show `Sold out`; if there are units, `In stock: ` and the number. Use the `?:` operator.
+      hints:
+        - The condition is `stock > 0`.
+        - "The first value is `'In stock: ' + stock`."
+        - "`{{ stock > 0 ? 'In stock: ' + stock : 'Sold out' }}`"
+      explanation: |
+        Template expressions can join text with `+`, just like in TypeScript.
+      failure: With `stock` at `0` it must say `Sold out`, using the `?:` operator.
+    quiz:
+      title: What isn't allowed
+      text: |
+        Template expressions only show data: they don't change it.
+      question: Which of these interpolations fails?
+      options:
+        - "`{{ price * 2 }}`"
+        - "`{{ name.length }}`"
+        - "`{{ count = 0 }}`"
+        - "`{{ ok ? 'yes' : 'no' }}`"
+      explanation: |
+        An interpolation can't assign values: Angular checks templates many times, and changing data there would cause unpredictable results. Changes happen in methods that respond to events.
+    your-turn:
+      title: "Your turn: a record"
+      text: |
+        Several interpolations can go in the same element, mixed with text.
+      instructions: |
+        In `.full-name` show the first and last name separated by a space. In `.age` show how many years have passed from `birthYear` to `year`, followed by `years ago`.
+      hints:
+        - "The full name: `{{ firstName }} {{ lastName }}`."
+        - The subtraction can be done in the template.
+        - "`{{ year - birthYear }} years ago`"
+      explanation: |
+        The template combines properties and operations. If you change `year`, the text updates on its own at the next check.
+      failure: The output must be `Ada Lovelace` and `211 years ago`, computed from the properties.

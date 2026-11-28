@@ -12,7 +12,19 @@ export interface ErrorProgram {
 
 const typescript = (code: string): ErrorProgram => ({ mode: 'typescript', code });
 
+/** Un componente raíz con esa plantilla (y, si hace falta, el cuerpo de la clase). */
+const component = (template: string, body = '', imports = ''): ErrorProgram => ({
+  mode: 'component',
+  code: `import { Component } from '@angular/core';
+${imports}
+@Component({ selector: 'app-root', template: \`${template}\` })
+export class App {
+  ${body}
+}`,
+});
+
 export const ERROR_PROGRAMS: Readonly<Record<string, ErrorProgram>> = {
+  NG0304: component('<app-missing></app-missing>'),
   TS2304: typescript('console.log(missing);'),
   TS2322: typescript("const id: number = '42';"),
   TS2339: typescript("const user = { name: 'Ana' };\nconsole.log(user.age);"),
