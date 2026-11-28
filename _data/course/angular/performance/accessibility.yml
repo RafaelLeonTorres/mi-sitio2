@@ -1,0 +1,307 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: names
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="query" #box />
+                <div class="go" (click)="search(box.value)">🔍</div>
+                <p>{{ last() }}</p>
+              `,
+            })
+            export class App {
+              last = signal('');
+
+              search(text: string) {
+                this.last.set(`Searching ${text}`);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <label for="query">Search</label>
+                <input id="query" #box />
+                <button class="go" aria-label="Search" (click)="search(box.value)">🔍</button>
+                <p>{{ last() }}</p>
+              `,
+            })
+            export class App {
+              last = signal('');
+
+              search(text: string) {
+                this.last.set(`Searching ${text}`);
+              }
+            }
+      checks:
+        - render: { selector: "label[for=query]", count: 1 }
+        - render: { selector: "button.go", attr: { aria-label: Search } }
+        - interact: [{ type: "#query", text: "mugs" }, { click: ".go" }]
+        - render: { selector: "p", text: "Searching mugs" }
+    - id: status
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="saved.set(true)">Save</button>
+                @if (saved()) {
+                  <p>Saved!</p>
+                }
+              `,
+            })
+            export class App {
+              saved = signal(false);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="saved.set(true)">Save</button>
+                <p role="status">{{ saved() ? 'Saved!' : '' }}</p>
+              `,
+            })
+            export class App {
+              saved = signal(false);
+            }
+      checks:
+        - render: { selector: "[role=status]", count: 1 }
+        - interact: [{ click: "button" }]
+        - render: { selector: "[role=status]", text: "Saved!" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { Toggle } from './toggle';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Toggle],
+              template: `<app-toggle label="Dark mode" />`,
+            })
+            export class App {}
+        - name: toggle.ts
+          starter: |
+            import { Component, input, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-toggle',
+              template: `<button (click)="on.update((value) => !value)">{{ label() }}</button>`,
+              styles: `
+                :host.on button {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class Toggle {
+              readonly label = input.required<string>();
+              protected readonly on = signal(false);
+            }
+          solution: |
+            import { Component, input, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-toggle',
+              host: { '[class.on]': 'on()' },
+              template: `
+                <button [attr.aria-pressed]="on()" (click)="on.update((value) => !value)">
+                  {{ label() }}
+                </button>
+              `,
+              styles: `
+                :host.on button {
+                  font-weight: bold;
+                }
+              `,
+            })
+            export class Toggle {
+              readonly label = input.required<string>();
+              protected readonly on = signal(false);
+            }
+      checks:
+        - render: { selector: "button", attr: { aria-pressed: "false" } }
+        - interact: [{ click: "button" }]
+        - render: { selector: "button", attr: { aria-pressed: "true" } }
+        - render: { selector: "app-toggle", class: "on" }
+es:
+  slug: accesibilidad-y-guia-de-estilo
+  title: Accesibilidad y guía de estilo
+  summary: Interfaces que cualquiera puede usar y código que sigue las convenciones de Angular.
+  steps:
+    intro:
+      title: Para todas las personas
+      text: |
+        Mucha gente navega con teclado o con un lector de pantalla. Lo básico:
+
+        - Usa el **elemento correcto**: `<button>` para acciones, `<a>` para ir a otra parte.
+        - Todo control necesita un **nombre**: `<label for="...">`, texto visible o `aria-label`.
+        - Anuncia los cambios importantes con `role="status"` (o `aria-live`).
+        - Refleja el estado en atributos: `aria-pressed`, `aria-expanded`, `disabled`.
+
+        Y la **guía de estilo** de Angular: nombres de archivo con guiones (`user-profile.ts`), `inject()` para dependencias, `readonly` en entradas y salidas, `protected` en lo que solo usa la plantilla y el objeto `host` en lugar de `@HostBinding`.
+
+        ```ts
+        @Component({
+          selector: 'app-menu',
+          host: { '[class.open]': 'open()' },
+          template: '<button [attr.aria-expanded]="open()">Menu</button>',
+        })
+        export class Menu {
+          protected readonly open = signal(false);
+        }
+        ```
+    names:
+      title: Que se entienda sin verlo
+      text: |
+        El campo no tiene nombre y el «botón» es un `div`: con teclado no se puede usar.
+      instructions: |
+        Agrega una etiqueta `Search` unida al campo y convierte el `div` en un botón con nombre accesible `Search`.
+      hints:
+        - "`<label for=\"query\">Search</label>`"
+        - "Cambia el `div` por `<button>` y conserva la clase `go`."
+        - "Como el botón solo tiene un icono, ponle `aria-label=\"Search\"`."
+      explanation: |
+        Un botón recibe foco y responde a Enter y espacio sin código extra, y la etiqueta nombra el campo.
+      failure: El campo necesita su etiqueta y el botón, ser un `button` con `aria-label`.
+    status:
+      title: Avisar el resultado
+      text: |
+        `Saved!` aparece, pero un lector de pantalla no lo anuncia.
+      instructions: |
+        Deja siempre en la página un párrafo con `role="status"` y cambia su texto al guardar.
+      hints:
+        - La región debe existir antes de que cambie.
+        - "Quita el `@if`."
+        - "`<p role=\"status\">{{ saved() ? 'Saved!' : '' }}</p>`"
+      explanation: |
+        Los lectores anuncian lo que cambia dentro de una región que ya existía.
+      failure: Debe haber una región `status` desde el principio que muestre `Saved!`.
+    quiz:
+      title: El elemento correcto
+      text: |
+        Algo que ejecuta una acción.
+      question: ¿Qué elemento conviene para «Agregar al carrito»?
+      options:
+        - "Un `<div>` con `(click)`"
+        - "Un `<a>` sin `href`"
+        - "Un `<button>`"
+        - "Un `<span role=\"link\">`"
+      explanation: |
+        `<button>` es accesible por sí mismo: foco, teclado y el rol correcto.
+    your-turn:
+      title: "Tu turno: el interruptor"
+      text: |
+        El botón activa un modo, pero no dice en qué estado está.
+      instructions: |
+        Refleja el estado con `aria-pressed` en el botón y con la clase `on` en el propio componente (`host`).
+      hints:
+        - "`[attr.aria-pressed]=\"on()\"`"
+        - "En el decorador: `host: { ... }`."
+        - "`host: { '[class.on]': 'on()' }`"
+      explanation: |
+        El estilo y la tecnología de asistencia leen el mismo estado.
+      failure: El botón debe tener `aria-pressed` y el componente, la clase `on` al activarse.
+en:
+  slug: accessibility-and-style-guide
+  title: Accessibility and the style guide
+  summary: Interfaces anyone can use and code that follows Angular's conventions.
+  steps:
+    intro:
+      title: For everyone
+      text: |
+        Many people navigate with a keyboard or a screen reader. The basics:
+
+        - Use the **right element**: `<button>` for actions, `<a>` to go somewhere.
+        - Every control needs a **name**: `<label for="...">`, visible text, or `aria-label`.
+        - Announce important changes with `role="status"` (or `aria-live`).
+        - Reflect state in attributes: `aria-pressed`, `aria-expanded`, `disabled`.
+
+        And Angular's **style guide**: hyphenated file names (`user-profile.ts`), `inject()` for dependencies, `readonly` on inputs and outputs, `protected` for what only the template uses, and the `host` object instead of `@HostBinding`.
+
+        ```ts
+        @Component({
+          selector: 'app-menu',
+          host: { '[class.open]': 'open()' },
+          template: '<button [attr.aria-expanded]="open()">Menu</button>',
+        })
+        export class Menu {
+          protected readonly open = signal(false);
+        }
+        ```
+    names:
+      title: Understandable without seeing it
+      text: |
+        The field has no name and the "button" is a `div`: it can't be used with a keyboard.
+      instructions: |
+        Add a `Search` label linked to the field and turn the `div` into a button with the accessible name `Search`.
+      hints:
+        - "`<label for=\"query\">Search</label>`"
+        - "Replace the `div` with `<button>` and keep the `go` class."
+        - "Since the button only has an icon, give it `aria-label=\"Search\"`."
+      explanation: |
+        A button gets focus and responds to Enter and space without extra code, and the label names the field.
+      failure: The field needs its label and the button must be a `button` with `aria-label`.
+    status:
+      title: Announce the result
+      text: |
+        `Saved!` appears, but a screen reader doesn't announce it.
+      instructions: |
+        Keep a paragraph with `role="status"` on the page at all times and change its text on save.
+      hints:
+        - The region must exist before it changes.
+        - "Remove the `@if`."
+        - "`<p role=\"status\">{{ saved() ? 'Saved!' : '' }}</p>`"
+      explanation: |
+        Readers announce what changes inside a region that already existed.
+      failure: There must be a `status` region from the start that shows `Saved!`.
+    quiz:
+      title: The right element
+      text: |
+        Something that performs an action.
+      question: Which element fits "Add to cart"?
+      options:
+        - "A `<div>` with `(click)`"
+        - "An `<a>` without `href`"
+        - "A `<button>`"
+        - "A `<span role=\"link\">`"
+      explanation: |
+        `<button>` is accessible by itself: focus, keyboard, and the right role.
+    your-turn:
+      title: "Your turn: the switch"
+      text: |
+        The button turns a mode on, but doesn't say what state it's in.
+      instructions: |
+        Reflect the state with `aria-pressed` on the button and with the `on` class on the component itself (`host`).
+      hints:
+        - "`[attr.aria-pressed]=\"on()\"`"
+        - "In the decorator: `host: { ... }`."
+        - "`host: { '[class.on]': 'on()' }`"
+      explanation: |
+        Styles and assistive technology read the same state.
+      failure: The button must have `aria-pressed` and the component the `on` class when active.

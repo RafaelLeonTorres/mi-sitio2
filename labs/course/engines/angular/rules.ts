@@ -12,6 +12,7 @@ export const RULE_KINDS = [
   'avoids-call',
   'uses-decorator',
   'avoids-decorator',
+  'avoids-import',
   'template-uses',
   'template-avoids',
 ] as const;
@@ -89,6 +90,16 @@ function countDecorators(source: ts.SourceFile, name: string): number {
   return count;
 }
 
+/** Cuántas veces se importa ese nombre (`import { Nombre }` o `import Nombre`). */
+function countImports(source: ts.SourceFile, name: string): number {
+  let count = 0;
+  walk(source, (node) => {
+    if (ts.isImportSpecifier(node) && (node.propertyName ?? node.name).text === name) count++;
+    else if (ts.isImportClause(node) && node.name?.text === name) count++;
+  });
+  return count;
+}
+
 /** Las plantillas escritas en `@Component({ template: ... })`. */
 function inlineTemplates(source: ts.SourceFile): string[] {
   const templates: string[] = [];
@@ -139,6 +150,7 @@ export function checkRules(
         if (rule.kind.endsWith('-syntax')) count += countSyntax(source, name);
         else if (rule.kind.endsWith('-call')) count += countCalls(source, name);
         else if (rule.kind.endsWith('-decorator')) count += countDecorators(source, name);
+        else if (rule.kind.endsWith('-import')) count += countImports(source, name);
       }
       // Una llamada también puede estar en la plantilla, como (click)="count.update(...)".
       if (rule.kind.endsWith('-call')) {

@@ -501,10 +501,12 @@ describe('componentes', () => {
           { kind: 'template-avoids', name: '*ngIf' },
           { kind: 'avoids-decorator', name: 'Input' },
           { kind: 'uses-syntax', name: 'ConstKeyword' },
+          { kind: 'avoids-import', name: 'CommonModule' },
+          { kind: 'avoids-import', name: 'signal' },
         ],
       },
     );
-    expect(rules.map((rule) => rule.passed)).toEqual([true, true, true, true, false]);
+    expect(rules.map((rule) => rule.passed)).toEqual([true, true, true, true, false, true, false]);
   });
 });
 

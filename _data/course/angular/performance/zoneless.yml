@@ -1,0 +1,324 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: timer
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ message }}</p>`,
+            })
+            export class App {
+              message = 'Waiting...';
+
+              constructor() {
+                setTimeout(() => (this.message = 'Ready'), 100);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>{{ message() }}</p>`,
+            })
+            export class App {
+              message = signal('Waiting...');
+
+              constructor() {
+                setTimeout(() => this.message.set('Ready'), 100);
+              }
+            }
+      checks:
+        - { render: { selector: "p", text: "Ready" }, within: 1500 }
+      rules:
+        - { kind: uses-call, name: signal }
+    - id: library
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { ChangeDetectorRef, Component, inject } from '@angular/core';
+            import { startDownloads } from './downloader';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>Downloads: {{ downloads }}</p>`,
+            })
+            export class App {
+              downloads = 0;
+
+              constructor() {
+                startDownloads(() => {
+                  this.downloads++;
+                });
+              }
+            }
+          solution: |
+            import { ChangeDetectorRef, Component, inject } from '@angular/core';
+            import { startDownloads } from './downloader';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p>Downloads: {{ downloads }}</p>`,
+            })
+            export class App {
+              private changes = inject(ChangeDetectorRef);
+              downloads = 0;
+
+              constructor() {
+                startDownloads(() => {
+                  this.downloads++;
+                  this.changes.markForCheck();
+                });
+              }
+            }
+        - name: downloader.ts
+          readonly: true
+          starter: |
+            export function startDownloads(onDone: () => void): void {
+              setTimeout(onDone, 80);
+              setTimeout(onDone, 160);
+            }
+      checks:
+        - { render: { selector: "p", text: "Downloads: 2" }, within: 1500 }
+      rules:
+        - { kind: uses-call, name: markForCheck }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="start()">Start</button>
+                <p>{{ count > 0 ? count : 'Liftoff' }}</p>
+              `,
+            })
+            export class App {
+              count = 3;
+
+              start() {
+                const id = setInterval(() => {
+                  this.count--;
+                  if (this.count === 0) clearInterval(id);
+                }, 40);
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="start()">Start</button>
+                <p>{{ count() > 0 ? count() : 'Liftoff' }}</p>
+              `,
+            })
+            export class App {
+              count = signal(3);
+
+              start() {
+                const id = setInterval(() => {
+                  this.count.update((value) => value - 1);
+                  if (this.count() === 0) clearInterval(id);
+                }, 40);
+              }
+            }
+      checks:
+        - render: { selector: "p", text: "3" }
+        - interact: [{ click: "button" }]
+        - { render: { selector: "p", text: "Liftoff" }, within: 1500 }
+      rules:
+        - { kind: uses-call, name: signal }
+es:
+  slug: deteccion-de-cambios-sin-zone-js
+  title: Detección de cambios sin zone.js
+  summary: Qué le avisa a Angular que la pantalla cambió y por qué las señales bastan.
+  steps:
+    intro:
+      title: Quién avisa
+      text: |
+        Para actualizar la pantalla, Angular necesita enterarse de que algo cambió. Las versiones anteriores usaban **zone.js**, que interceptaba temporizadores, peticiones y eventos para revisar todo después. Desde Angular 21, las aplicaciones nuevas van **sin zone.js** (*zoneless*), y se revisa solo cuando hay un aviso:
+
+        - cambia una **señal** que la plantilla lee;
+        - ocurre un **evento** enlazado en una plantilla, como `(click)`;
+        - llega un valor a `| async`;
+        - cambia una entrada (`input`) de un componente;
+        - alguien llama a `markForCheck()`.
+
+        Un `setTimeout` que solo cambia una propiedad normal **no avisa**: la pantalla se queda igual.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ greeting() }}</p>',
+        })
+        export class App {
+          greeting = signal('Hello');
+
+          constructor() {
+            this.greeting.update((text) => `${text}, signals`);
+          }
+        }
+        ```
+
+        ```text
+        Hello, signals
+        ```
+    timer:
+      title: El aviso que no llega
+      text: |
+        El mensaje cambia a los 100 ms, pero la pantalla sigue en `Waiting...`.
+      instructions: |
+        Convierte `message` en una señal y cámbiala con `set`.
+      hints:
+        - "`message = signal('Waiting...');`"
+        - "En la plantilla se lee `message()`."
+        - "En el temporizador: `this.message.set('Ready')`."
+      explanation: |
+        Al cambiar la señal, Angular sabe qué plantilla la lee y la actualiza.
+      failure: La pantalla debe mostrar `Ready`, usando una señal.
+    library:
+      title: Código que no controlas
+      text: |
+        `startDownloads` es de una biblioteca: llama a tu función cuando termina cada descarga. No quieres cambiar la propiedad por una señal.
+      instructions: |
+        Después de sumar, avisa a Angular con `markForCheck()` del `ChangeDetectorRef`.
+      hints:
+        - "`private changes = inject(ChangeDetectorRef);`"
+        - La llamada va dentro de la función, después de sumar.
+        - "`this.changes.markForCheck();`"
+      explanation: |
+        `markForCheck` marca el componente para revisarlo y programa la actualización. Con una señal no haría falta.
+      failure: Deben contarse las dos descargas en la pantalla, con `markForCheck`.
+    quiz:
+      title: Lo que no avisa
+      text: |
+        Piensa en una aplicación sin zone.js.
+      question: ¿Cuál de estos cambios NO actualiza la pantalla por sí solo?
+      options:
+        - Cambiar una señal que la plantilla lee.
+        - Cambiar un dato dentro de un manejador de `(click)` de la plantilla.
+        - Cambiar una propiedad normal dentro de un `setTimeout`.
+        - Recibir un valor nuevo en `| async`.
+      explanation: |
+        El evento de la plantilla, la señal y `async` avisan a Angular; el temporizador por sí solo, no.
+    your-turn:
+      title: "Tu turno: la cuenta regresiva"
+      text: |
+        El botón inicia la cuenta, pero la pantalla se queda en `3`.
+      instructions: |
+        Haz que la cuenta se vea bajar hasta `Liftoff`.
+      hints:
+        - "`count = signal(3);`"
+        - "`this.count.update((value) => value - 1)`"
+        - "Compara con `this.count() === 0` y lee `count()` en la plantilla."
+      explanation: |
+        Cada cambio de la señal actualiza la pantalla, aunque venga de un intervalo.
+      failure: La cuenta debe bajar hasta `Liftoff`, con una señal.
+en:
+  slug: zoneless-change-detection
+  title: Zoneless change detection
+  summary: What tells Angular the screen changed, and why signals are enough.
+  steps:
+    intro:
+      title: Who tells it
+      text: |
+        To update the screen, Angular needs to find out something changed. Earlier versions used **zone.js**, which intercepted timers, requests, and events to check everything afterwards. Since Angular 21, new applications run **zoneless**, and checks happen only when there's a notice:
+
+        - a **signal** the template reads changes;
+        - an **event** bound in a template happens, like `(click)`;
+        - a value arrives at `| async`;
+        - a component input (`input`) changes;
+        - someone calls `markForCheck()`.
+
+        A `setTimeout` that only changes a regular property **doesn't notify**: the screen stays the same.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: '<p>{{ greeting() }}</p>',
+        })
+        export class App {
+          greeting = signal('Hello');
+
+          constructor() {
+            this.greeting.update((text) => `${text}, signals`);
+          }
+        }
+        ```
+
+        ```text
+        Hello, signals
+        ```
+    timer:
+      title: The notice that never arrives
+      text: |
+        The message changes after 100 ms, but the screen stays at `Waiting...`.
+      instructions: |
+        Turn `message` into a signal and change it with `set`.
+      hints:
+        - "`message = signal('Waiting...');`"
+        - "In the template it's read as `message()`."
+        - "In the timer: `this.message.set('Ready')`."
+      explanation: |
+        When the signal changes, Angular knows which template reads it and updates it.
+      failure: The screen must show `Ready`, using a signal.
+    library:
+      title: Code you don't control
+      text: |
+        `startDownloads` belongs to a library: it calls your function when each download finishes. You don't want to turn the property into a signal.
+      instructions: |
+        After adding, notify Angular with the `ChangeDetectorRef`'s `markForCheck()`.
+      hints:
+        - "`private changes = inject(ChangeDetectorRef);`"
+        - The call goes inside the function, after adding.
+        - "`this.changes.markForCheck();`"
+      explanation: |
+        `markForCheck` marks the component to be checked and schedules the update. With a signal it wouldn't be needed.
+      failure: Both downloads must be counted on screen, with `markForCheck`.
+    quiz:
+      title: What doesn't notify
+      text: |
+        Think about a zoneless application.
+      question: Which of these changes does NOT update the screen on its own?
+      options:
+        - Changing a signal the template reads.
+        - Changing data inside a template `(click)` handler.
+        - Changing a regular property inside a `setTimeout`.
+        - Receiving a new value in `| async`.
+      explanation: |
+        The template event, the signal, and `async` notify Angular; the timer alone doesn't.
+    your-turn:
+      title: "Your turn: the countdown"
+      text: |
+        The button starts the count, but the screen stays at `3`.
+      instructions: |
+        Make the count visibly go down to `Liftoff`.
+      hints:
+        - "`count = signal(3);`"
+        - "`this.count.update((value) => value - 1)`"
+        - "Compare with `this.count() === 0` and read `count()` in the template."
+      explanation: |
+        Each signal change updates the screen, even if it comes from an interval.
+      failure: The count must go down to `Liftoff`, with a signal.
