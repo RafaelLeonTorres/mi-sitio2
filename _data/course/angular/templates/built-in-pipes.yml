@@ -1,0 +1,292 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: currency
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `<p class="price">{{ price }}</p>`,
+            })
+            export class App {
+              price = 129.9;
+            }
+          solution: |
+            import { CurrencyPipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CurrencyPipe],
+              template: `<p class="price">{{ price | currency: 'MXN' }}</p>`,
+            })
+            export class App {
+              price = 129.9;
+            }
+      checks:
+        - render: { selector: ".price", text: "MX$129.90" }
+      rules:
+        - { kind: template-uses, name: "currency" }
+    - id: date-percent
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { DatePipe, PercentPipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [DatePipe, PercentPipe],
+              template: `
+                <p class="day">{{ day }}</p>
+                <p class="share">{{ share }}</p>
+              `,
+            })
+            export class App {
+              day = new Date(2026, 4, 15);
+              share = 0.42;
+            }
+          solution: |
+            import { DatePipe, PercentPipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [DatePipe, PercentPipe],
+              template: `
+                <p class="day">{{ day | date: 'yyyy-MM-dd' }}</p>
+                <p class="share">{{ share | percent }}</p>
+              `,
+            })
+            export class App {
+              day = new Date(2026, 4, 15);
+              share = 0.42;
+            }
+      checks:
+        - render: { selector: ".day", text: "2026-05-15" }
+        - render: { selector: ".share", text: "42%" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <h2 class="title">{{ title }}</h2>
+                <p class="total">{{ total }}</p>
+              `,
+            })
+            export class App {
+              title = 'coffee order';
+              total = 1234.5;
+            }
+          solution: |
+            import { DecimalPipe, TitleCasePipe } from '@angular/common';
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [DecimalPipe, TitleCasePipe],
+              template: `
+                <h2 class="title">{{ title | titlecase }}</h2>
+                <p class="total">{{ total | number: '1.2-2' }}</p>
+              `,
+            })
+            export class App {
+              title = 'coffee order';
+              total = 1234.5;
+            }
+      checks:
+        - render: { selector: ".title", text: "Coffee Order" }
+        - render: { selector: ".total", text: "1,234.50" }
+      rules:
+        - { kind: template-uses, name: "titlecase" }
+        - { kind: template-uses, name: "number" }
+es:
+  slug: pipes-integrados
+  title: Pipes integrados
+  summary: Dar formato a textos, números, monedas y fechas sin cambiar los datos.
+  steps:
+    intro:
+      title: El símbolo |
+      text: |
+        Un **pipe** transforma un valor para mostrarlo: `{{ valor | nombre }}`. Los datos no cambian, solo cómo se ven. Los pipes integrados se importan de `@angular/common`, como cualquier otra pieza de la plantilla.
+
+        ```ts
+        import { CurrencyPipe, DatePipe, UpperCasePipe } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [CurrencyPipe, DatePipe, UpperCasePipe],
+          template: `
+            <p>{{ name | uppercase }}</p>
+            <p>{{ price | currency }}</p>
+            <p>{{ day | date: 'mediumDate' }}</p>
+          `,
+        })
+        export class App {
+          name = 'mug';
+          price = 129.9;
+          day = new Date(2026, 4, 15);
+        }
+        ```
+
+        ```text
+        MUG $129.90 May 15, 2026
+        ```
+
+        Los parámetros van después de dos puntos: `date: 'mediumDate'`. Por omisión los formatos son los de `en-US`.
+    currency:
+      title: Una moneda
+      text: |
+        `currency` recibe el código de la moneda como parámetro.
+      instructions: |
+        Muestra el precio en pesos mexicanos (`MXN`).
+      hints:
+        - "Importa `CurrencyPipe` y agrégalo a `imports`."
+        - "En la plantilla: `{{ price | currency: ... }}`."
+        - "`{{ price | currency: 'MXN' }}`"
+      explanation: |
+        El pipe agrega el símbolo, los separadores y dos decimales. El número sigue siendo `129.9`.
+      failure: El precio debe verse como `MX$129.90`.
+    date-percent:
+      title: Fechas y porcentajes
+      text: |
+        `date` acepta un formato como `'yyyy-MM-dd'`. `percent` multiplica por cien y agrega `%`.
+      instructions: |
+        Muestra la fecha como `2026-05-15` y `share` como porcentaje.
+      hints:
+        - "La fecha usa `date: 'yyyy-MM-dd'`."
+        - "El porcentaje usa `percent`."
+        - "`{{ day | date: 'yyyy-MM-dd' }}` y `{{ share | percent }}`"
+      explanation: |
+        `yyyy` es el año, `MM` el mes con dos cifras y `dd` el día. `0.42` se muestra como `42%`.
+      failure: Deben verse `2026-05-15` y `42%`.
+    quiz:
+      title: Pipes en cadena
+      text: |
+        La salida de un pipe puede ser la entrada de otro.
+      question: "Con `name = 'angular'`, ¿qué muestra `{{ name | slice: 0 : 3 | uppercase }}`?"
+      options:
+        - "`angular`"
+        - "`ang`"
+        - "`ANG`"
+        - "`ANGULAR`"
+      explanation: |
+        Se aplican de izquierda a derecha: `slice` toma los tres primeros caracteres y `uppercase` los pone en mayúsculas.
+    your-turn:
+      title: "Tu turno: un pedido"
+      text: |
+        `titlecase` pone en mayúscula la primera letra de cada palabra. `number` recibe un formato de dígitos: `'1.2-2'` es al menos un entero y exactamente dos decimales.
+      instructions: |
+        Muestra el título con `titlecase` y el total con separador de miles y dos decimales.
+      hints:
+        - "Los pipes son `TitleCasePipe` y `DecimalPipe`."
+        - El pipe de números se llama `number`.
+        - "`{{ total | number: '1.2-2' }}`"
+      explanation: |
+        El mismo dato se puede mostrar de formas distintas en cada pantalla sin convertirlo en el componente.
+      failure: Deben verse `Coffee Order` y `1,234.50`, con pipes.
+en:
+  slug: built-in-pipes
+  title: Built-in pipes
+  summary: Format text, numbers, currencies, and dates without changing the data.
+  steps:
+    intro:
+      title: The | symbol
+      text: |
+        A **pipe** transforms a value to show it: `{{ value | name }}`. The data doesn't change, only how it looks. Built-in pipes are imported from `@angular/common`, like any other piece of the template.
+
+        ```ts
+        import { CurrencyPipe, DatePipe, UpperCasePipe } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [CurrencyPipe, DatePipe, UpperCasePipe],
+          template: `
+            <p>{{ name | uppercase }}</p>
+            <p>{{ price | currency }}</p>
+            <p>{{ day | date: 'mediumDate' }}</p>
+          `,
+        })
+        export class App {
+          name = 'mug';
+          price = 129.9;
+          day = new Date(2026, 4, 15);
+        }
+        ```
+
+        ```text
+        MUG $129.90 May 15, 2026
+        ```
+
+        Parameters go after a colon: `date: 'mediumDate'`. By default the formats are the `en-US` ones.
+    currency:
+      title: A currency
+      text: |
+        `currency` receives the currency code as a parameter.
+      instructions: |
+        Show the price in Mexican pesos (`MXN`).
+      hints:
+        - "Import `CurrencyPipe` and add it to `imports`."
+        - "In the template: `{{ price | currency: ... }}`."
+        - "`{{ price | currency: 'MXN' }}`"
+      explanation: |
+        The pipe adds the symbol, the separators, and two decimals. The number is still `129.9`.
+      failure: The price must show as `MX$129.90`.
+    date-percent:
+      title: Dates and percentages
+      text: |
+        `date` accepts a format like `'yyyy-MM-dd'`. `percent` multiplies by a hundred and adds `%`.
+      instructions: |
+        Show the date as `2026-05-15` and `share` as a percentage.
+      hints:
+        - "The date uses `date: 'yyyy-MM-dd'`."
+        - "The percentage uses `percent`."
+        - "`{{ day | date: 'yyyy-MM-dd' }}` and `{{ share | percent }}`"
+      explanation: |
+        `yyyy` is the year, `MM` the two-digit month, and `dd` the day. `0.42` shows as `42%`.
+      failure: The output must be `2026-05-15` and `42%`.
+    quiz:
+      title: Chained pipes
+      text: |
+        A pipe's output can be another's input.
+      question: "With `name = 'angular'`, what does `{{ name | slice: 0 : 3 | uppercase }}` show?"
+      options:
+        - "`angular`"
+        - "`ang`"
+        - "`ANG`"
+        - "`ANGULAR`"
+      explanation: |
+        They apply from left to right: `slice` takes the first three characters and `uppercase` capitalizes them.
+    your-turn:
+      title: "Your turn: an order"
+      text: |
+        `titlecase` capitalizes the first letter of each word. `number` takes a digit format: `'1.2-2'` is at least one integer digit and exactly two decimals.
+      instructions: |
+        Show the title with `titlecase` and the total with a thousands separator and two decimals.
+      hints:
+        - "The pipes are `TitleCasePipe` and `DecimalPipe`."
+        - The number pipe is called `number`.
+        - "`{{ total | number: '1.2-2' }}`"
+      explanation: |
+        The same data can be shown in different ways on each screen without converting it in the component.
+      failure: The output must be `Coffee Order` and `1,234.50`, with pipes.

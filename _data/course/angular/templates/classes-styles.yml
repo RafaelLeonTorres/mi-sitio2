@@ -1,0 +1,357 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: toggle
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="on.set(!on())">Toggle</button>
+                <p class="lamp">Lamp</p>
+              `,
+              styles: `
+                .on {
+                  background-color: gold;
+                }
+              `,
+            })
+            export class App {
+              on = signal(false);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button (click)="on.set(!on())">Toggle</button>
+                <p class="lamp" [class.on]="on()">Lamp</p>
+              `,
+              styles: `
+                .on {
+                  background-color: gold;
+                }
+              `,
+            })
+            export class App {
+              on = signal(false);
+            }
+      checks:
+        - render: { selector: ".lamp", noClass: "on" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".lamp", class: "on" }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".lamp", noClass: "on" }
+    - id: width
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <div class="track"><div class="bar"></div></div>
+                <button (click)="advance()">Advance</button>
+              `,
+              styles: `
+                .track {
+                  width: 100%;
+                  background-color: lightgray;
+                }
+
+                .bar {
+                  height: 12px;
+                  background-color: seagreen;
+                }
+              `,
+            })
+            export class App {
+              progress = signal(20);
+
+              advance() {
+                this.progress.update((value) => Math.min(value + 20, 100));
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <div class="track"><div class="bar" [style.width.%]="progress()"></div></div>
+                <button (click)="advance()">Advance</button>
+              `,
+              styles: `
+                .track {
+                  width: 100%;
+                  background-color: lightgray;
+                }
+
+                .bar {
+                  height: 12px;
+                  background-color: seagreen;
+                }
+              `,
+            })
+            export class App {
+              progress = signal(20);
+
+              advance() {
+                this.progress.update((value) => Math.min(value + 20, 100));
+              }
+            }
+      checks:
+        - render: { selector: ".bar", style: { width: "20%" } }
+        - interact: [{ click: "button" }, { click: "button" }]
+        - render: { selector: ".bar", style: { width: "60%" } }
+      rules:
+        - { kind: template-uses, name: "[style.width" }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="badge">{{ status() }}</p>
+                <button (click)="fail()">Fail</button>
+              `,
+              styles: `
+                .ok {
+                  color: darkgreen;
+                }
+
+                .error {
+                  color: darkred;
+                }
+              `,
+            })
+            export class App {
+              status = signal<'ok' | 'error'>('ok');
+
+              fail() {
+                this.status.set('error');
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p
+                  class="badge"
+                  [class.ok]="status() === 'ok'"
+                  [class.error]="status() === 'error'"
+                >
+                  {{ status() }}
+                </p>
+                <button (click)="fail()">Fail</button>
+              `,
+              styles: `
+                .ok {
+                  color: darkgreen;
+                }
+
+                .error {
+                  color: darkred;
+                }
+              `,
+            })
+            export class App {
+              status = signal<'ok' | 'error'>('ok');
+
+              fail() {
+                this.status.set('error');
+              }
+            }
+      checks:
+        - render: { selector: ".badge", class: "ok", noClass: "error", style: { color: "darkgreen" } }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".badge", text: "error", class: "error", noClass: "ok", style: { color: "darkred" } }
+es:
+  slug: clases-y-estilos
+  title: Clases y estilos
+  summary: Poner y quitar clases y estilos según los datos, con [class] y [style].
+  steps:
+    intro:
+      title: Enlaces para el aspecto
+      text: |
+        `[class.nombre]="condición"` pone la clase cuando la condición es verdadera y la quita cuando no. `[style.propiedad]="valor"` escribe un estilo en el elemento, con la unidad opcional: `[style.width.px]`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p [class.done]="done" [style.color]="color">Task</p>`,
+          styles: `
+            .done {
+              text-decoration: line-through;
+            }
+          `,
+        })
+        export class App {
+          done = true;
+          color = 'gray';
+        }
+        ```
+
+        ```text
+        Task
+        ```
+
+        Las clases fijas se siguen escribiendo con `class`, y los enlaces se suman a ellas.
+    toggle:
+      title: Una clase que va y viene
+      text: |
+        El botón cambia la señal `on`. Falta que el párrafo lo muestre.
+      instructions: |
+        Pon la clase `on` en el párrafo cuando `on` sea verdadero.
+      hints:
+        - "El enlace es `[class.on]`."
+        - La señal se lee con paréntesis.
+        - "`<p class=\"lamp\" [class.on]=\"on()\">`"
+      explanation: |
+        La clase fija `lamp` se queda, y `on` aparece o desaparece según la señal.
+      failure: El párrafo debe tener la clase `on` solo cuando está encendido.
+    width:
+      title: Una barra de avance
+      text: |
+        Para un valor numérico con unidad, `[style.width.%]` toma el número y le agrega `%`.
+      instructions: |
+        Haz que el ancho de `.bar` sea el valor de `progress`, en porcentaje.
+      hints:
+        - "El enlace va en el `div` con la clase `bar`."
+        - "Usa `[style.width.%]`."
+        - "`<div class=\"bar\" [style.width.%]=\"progress()\">`"
+      explanation: |
+        Cada vez que `progress` cambia, Angular escribe el nuevo ancho. El CSS del componente se encarga del resto del aspecto.
+      failure: El ancho de la barra debe seguir a `progress`, en porcentaje.
+    quiz:
+      title: Varias clases a la vez
+      text: |
+        También se puede enlazar un objeto a `[class]`.
+      question: "¿Qué hace `[class]=\"{ active: true, hidden: false }\"`?"
+      options:
+        - Agrega la clase `active` y no la clase `hidden`.
+        - Agrega las dos clases.
+        - Escribe el texto `true` como clase.
+        - Da un error, porque `[class]` solo admite texto.
+      explanation: |
+        Cada clave es una clase y su valor decide si se pone. También se puede enlazar un texto con varias clases separadas por espacios.
+    your-turn:
+      title: "Tu turno: un estado"
+      text: |
+        Dos clases que se excluyen, según el valor de una señal.
+      instructions: |
+        La etiqueta `.badge` debe tener la clase `ok` cuando el estado sea `ok`, y la clase `error` cuando sea `error`.
+      hints:
+        - Necesitas dos enlaces de clase.
+        - "La condición compara `status()` con un texto."
+        - "`[class.ok]=\"status() === 'ok'\"` y su pareja para `error`."
+      explanation: |
+        Los dos enlaces usan la misma señal con condiciones opuestas: nunca están las dos clases a la vez.
+      failure: La clase y el color deben cambiar de `ok` a `error` al pulsar el botón.
+en:
+  slug: classes-and-styles
+  title: Classes and styles
+  summary: Add and remove classes and styles based on the data, with [class] and [style].
+  steps:
+    intro:
+      title: Bindings for the look
+      text: |
+        `[class.name]="condition"` adds the class when the condition is true and removes it when it isn't. `[style.property]="value"` writes a style on the element, with an optional unit: `[style.width.px]`.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p [class.done]="done" [style.color]="color">Task</p>`,
+          styles: `
+            .done {
+              text-decoration: line-through;
+            }
+          `,
+        })
+        export class App {
+          done = true;
+          color = 'gray';
+        }
+        ```
+
+        ```text
+        Task
+        ```
+
+        Fixed classes are still written with `class`, and the bindings add to them.
+    toggle:
+      title: A class that comes and goes
+      text: |
+        The button changes the `on` signal. The paragraph still needs to show it.
+      instructions: |
+        Add the `on` class to the paragraph when `on` is true.
+      hints:
+        - "The binding is `[class.on]`."
+        - A signal is read with parentheses.
+        - "`<p class=\"lamp\" [class.on]=\"on()\">`"
+      explanation: |
+        The fixed `lamp` class stays, and `on` appears or disappears with the signal.
+      failure: The paragraph must have the `on` class only when it's on.
+    width:
+      title: A progress bar
+      text: |
+        For a numeric value with a unit, `[style.width.%]` takes the number and adds `%`.
+      instructions: |
+        Make the width of `.bar` the value of `progress`, as a percentage.
+      hints:
+        - "The binding goes on the `div` with the `bar` class."
+        - "Use `[style.width.%]`."
+        - "`<div class=\"bar\" [style.width.%]=\"progress()\">`"
+      explanation: |
+        Each time `progress` changes, Angular writes the new width. The component's CSS takes care of the rest of the look.
+      failure: The bar's width must follow `progress`, as a percentage.
+    quiz:
+      title: Several classes at once
+      text: |
+        You can also bind an object to `[class]`.
+      question: "What does `[class]=\"{ active: true, hidden: false }\"` do?"
+      options:
+        - It adds the `active` class and not the `hidden` class.
+        - It adds both classes.
+        - It writes the text `true` as a class.
+        - It fails, because `[class]` only accepts text.
+      explanation: |
+        Each key is a class and its value decides whether it's added. You can also bind a string with several space-separated classes.
+    your-turn:
+      title: "Your turn: a status"
+      text: |
+        Two classes that exclude each other, based on a signal's value.
+      instructions: |
+        The `.badge` label must have the `ok` class when the status is `ok`, and the `error` class when it's `error`.
+      hints:
+        - You need two class bindings.
+        - "The condition compares `status()` with a string."
+        - "`[class.ok]=\"status() === 'ok'\"` and its partner for `error`."
+      explanation: |
+        Both bindings use the same signal with opposite conditions: the two classes are never there at once.
+      failure: The class and color must change from `ok` to `error` when pressing the button.

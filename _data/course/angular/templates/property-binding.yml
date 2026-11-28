@@ -1,0 +1,295 @@
+shared:
+  minutes: 12
+  steps:
+    - id: intro
+      kind: read
+    - id: disabled
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button>Add to cart</button>
+                <p>In stock: {{ stock }}</p>
+              `,
+            })
+            export class App {
+              stock = 0;
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button [disabled]="stock === 0">Add to cart</button>
+                <p>In stock: {{ stock }}</p>
+              `,
+            })
+            export class App {
+              stock = 0;
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+      rules:
+        - { kind: template-uses, name: "[disabled]" }
+    - id: attributes
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <progress></progress>
+                <button>✕</button>
+              `,
+            })
+            export class App {
+              done = 3;
+              total = 5;
+              fileName = 'report.pdf';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <progress [value]="done" [max]="total"></progress>
+                <button [attr.aria-label]="'Delete ' + fileName">✕</button>
+              `,
+            })
+            export class App {
+              done = 3;
+              total = 5;
+              fileName = 'report.pdf';
+            }
+      checks:
+        - render: { selector: "progress", attr: { value: "3", max: "5" } }
+        - render: { selector: "button", attr: { aria-label: "Delete report.pdf" } }
+      rules:
+        - { kind: template-uses, name: "[attr.aria-label]" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <a>Profile</a>
+                <input type="search" />
+                <button>Search</button>
+              `,
+            })
+            export class App {
+              profileUrl = 'https://example.com/ada';
+              hint = 'Search authors';
+              query = '';
+            }
+          solution: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <a [href]="profileUrl">Profile</a>
+                <input type="search" [placeholder]="hint" />
+                <button [disabled]="query === ''">Search</button>
+              `,
+            })
+            export class App {
+              profileUrl = 'https://example.com/ada';
+              hint = 'Search authors';
+              query = '';
+            }
+      checks:
+        - render: { selector: "a", attr: { href: "https://example.com/ada" } }
+        - render: { selector: "input", attr: { placeholder: "Search authors" } }
+        - render: { selector: "button", disabled: true }
+      rules:
+        - { kind: template-uses, name: "[href]" }
+        - { kind: template-uses, name: "[placeholder]" }
+es:
+  slug: enlace-de-propiedades
+  title: Enlace de propiedades
+  summary: Pasar datos del componente a las propiedades y atributos de los elementos con corchetes.
+  steps:
+    intro:
+      title: Los corchetes
+      text: |
+        Con `[propiedad]="expresión"` la plantilla escribe una **propiedad** de un elemento con el valor de una expresión del componente. Si el dato cambia, la propiedad cambia sola.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <button [disabled]="busy">Save</button>
+            <a [href]="docs">Docs</a>
+            <p [title]="hint">Hover me</p>
+          `,
+        })
+        export class App {
+          busy = true;
+          docs = 'https://angular.dev';
+          hint = 'A tooltip';
+        }
+        ```
+
+        ```text
+        Save Docs Hover me
+        ```
+
+        Sin corchetes, `disabled="busy"` sería el texto `busy`. Con corchetes, lo que está entre comillas es código.
+    disabled:
+      title: Un botón que se deshabilita
+      text: |
+        La propiedad `disabled` de un botón es un booleano: perfecta para enlazarla con una condición.
+      instructions: |
+        Deshabilita el botón cuando `stock` sea `0`.
+      hints:
+        - "El enlace es `[disabled]=\"...\"`."
+        - La condición compara `stock` con cero.
+        - "`<button [disabled]=\"stock === 0\">`"
+      explanation: |
+        `stock === 0` da `true` o `false`, y Angular escribe ese valor en la propiedad del botón. Si llegaran unidades, el botón se habilitaría sin tocar nada más.
+      failure: El botón debe estar deshabilitado porque no hay unidades, con un enlace a `[disabled]`.
+    attributes:
+      title: Propiedades y atributos
+      text: |
+        La mayoría de los enlaces escriben propiedades del DOM (`value`, `max`). Algunos nombres, como `aria-label`, son solo **atributos**: se enlazan con `[attr.nombre]`.
+      instructions: |
+        Haz que la barra muestre `done` de un total de `total`, y que el botón tenga la etiqueta accesible `Delete ` seguida del nombre del archivo.
+      hints:
+        - "La barra usa `[value]` y `[max]`."
+        - "El botón usa `[attr.aria-label]`."
+        - "`[attr.aria-label]=\"'Delete ' + fileName\"`"
+      explanation: |
+        El `aria-label` es lo que un lector de pantalla dice del botón `✕`. Como el nombre cambia con los datos, se enlaza como atributo.
+      failure: Enlaza `value` y `max` de la barra y el `aria-label` del botón.
+    quiz:
+      title: Cuál queda habilitado
+      text: |
+        Ojo con las comillas: no es lo mismo texto que código.
+      question: ¿Cuál de estos botones queda habilitado?
+      options:
+        - "`<button disabled=\"false\">`"
+        - "`<button disabled>`"
+        - "`<button [disabled]=\"false\">`"
+        - "`<button [disabled]=\"'false'\">`"
+      explanation: |
+        En HTML, que exista el atributo `disabled` ya deshabilita, aunque diga `\"false\"`. Y el texto `'false'` es verdadero para JavaScript. Solo `[disabled]=\"false\"` escribe el booleano `false`.
+    your-turn:
+      title: "Tu turno: un buscador"
+      text: |
+        Enlaces de propiedades en tres elementos distintos.
+      instructions: |
+        El enlace debe apuntar a `profileUrl`; el campo, mostrar `hint` como texto de ayuda (`placeholder`); y el botón, quedar deshabilitado mientras `query` esté vacío.
+      hints:
+        - "El enlace usa `[href]`."
+        - "El texto de ayuda es la propiedad `placeholder`."
+        - "`[disabled]=\"query === ''\"`"
+      explanation: |
+        Cada elemento recibe su dato con un enlace. Cuando el visitante escriba (en la lección siguiente), el botón podrá habilitarse solo.
+      failure: Enlaza `href`, `placeholder` y `disabled` con los datos del componente.
+en:
+  slug: property-binding
+  title: Property binding
+  summary: Pass data from the component to elements' properties and attributes with square brackets.
+  steps:
+    intro:
+      title: The square brackets
+      text: |
+        With `[property]="expression"` the template writes an element's **property** with the value of a component expression. If the data changes, the property changes by itself.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <button [disabled]="busy">Save</button>
+            <a [href]="docs">Docs</a>
+            <p [title]="hint">Hover me</p>
+          `,
+        })
+        export class App {
+          busy = true;
+          docs = 'https://angular.dev';
+          hint = 'A tooltip';
+        }
+        ```
+
+        ```text
+        Save Docs Hover me
+        ```
+
+        Without brackets, `disabled="busy"` would be the text `busy`. With brackets, what's between the quotes is code.
+    disabled:
+      title: A button that disables itself
+      text: |
+        A button's `disabled` property is a boolean: perfect for binding it to a condition.
+      instructions: |
+        Disable the button when `stock` is `0`.
+      hints:
+        - "The binding is `[disabled]=\"...\"`."
+        - The condition compares `stock` with zero.
+        - "`<button [disabled]=\"stock === 0\">`"
+      explanation: |
+        `stock === 0` gives `true` or `false`, and Angular writes that value into the button's property. If units arrived, the button would enable itself without touching anything else.
+      failure: The button must be disabled because there are no units, with a binding to `[disabled]`.
+    attributes:
+      title: Properties and attributes
+      text: |
+        Most bindings write DOM properties (`value`, `max`). Some names, like `aria-label`, are only **attributes**: they're bound with `[attr.name]`.
+      instructions: |
+        Make the bar show `done` out of a total of `total`, and give the button the accessible label `Delete ` followed by the file name.
+      hints:
+        - "The bar uses `[value]` and `[max]`."
+        - "The button uses `[attr.aria-label]`."
+        - "`[attr.aria-label]=\"'Delete ' + fileName\"`"
+      explanation: |
+        The `aria-label` is what a screen reader says about the `✕` button. Since the name changes with the data, it's bound as an attribute.
+      failure: Bind the bar's `value` and `max` and the button's `aria-label`.
+    quiz:
+      title: Which one stays enabled
+      text: |
+        Watch the quotes: text isn't the same as code.
+      question: Which of these buttons stays enabled?
+      options:
+        - "`<button disabled=\"false\">`"
+        - "`<button disabled>`"
+        - "`<button [disabled]=\"false\">`"
+        - "`<button [disabled]=\"'false'\">`"
+      explanation: |
+        In HTML, the mere presence of the `disabled` attribute disables, even if it says `\"false\"`. And the text `'false'` is truthy for JavaScript. Only `[disabled]=\"false\"` writes the boolean `false`.
+    your-turn:
+      title: "Your turn: a search box"
+      text: |
+        Property bindings on three different elements.
+      instructions: |
+        The link must point to `profileUrl`; the field must show `hint` as placeholder text; and the button must stay disabled while `query` is empty.
+      hints:
+        - "The link uses `[href]`."
+        - "The help text is the `placeholder` property."
+        - "`[disabled]=\"query === ''\"`"
+      explanation: |
+        Each element receives its data through a binding. When the visitor types (in the next lesson), the button will be able to enable itself.
+      failure: Bind `href`, `placeholder`, and `disabled` to the component's data.

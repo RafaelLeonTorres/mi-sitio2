@@ -57,7 +57,8 @@ export function elements(root: ParentNode, selector: string): Element[] {
 function valueOf(element: Element): string {
   if (element instanceof HTMLSelectElement && element.multiple)
     return [...element.selectedOptions].map((option) => option.value).join(',');
-  return (element as HTMLInputElement).value ?? '';
+  // En un <progress> o un <meter>, `value` es un número.
+  return String((element as HTMLInputElement).value ?? '');
 }
 
 /** El valor de una propiedad de estilo tal como lo calcula el navegador, para comparar `red` con `rgb(...)`. */
@@ -148,6 +149,8 @@ export function evaluateRender(doc: Document, check: RenderCheck): Failure | nul
     if (element.classList.contains(name))
       return fail('noClass', name, element.getAttribute('class') ?? '');
   for (const [property, expected] of Object.entries(check.style ?? {})) {
+    // Vale el estilo escrito en el elemento (un enlace como [style.width.%]) o el calculado.
+    if ((element as HTMLElement).style?.getPropertyValue(property) === expected) continue;
     const style = doc.defaultView!.getComputedStyle(element);
     const actual = style.getPropertyValue(property);
     if (actual !== computedForm(doc, property, expected) && actual !== expected)

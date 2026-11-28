@@ -1,0 +1,312 @@
+shared:
+  minutes: 14
+  steps:
+    - id: intro
+      kind: read
+    - id: counter
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p id="count">{{ count() }}</p>
+                <button id="inc">+1</button>
+              `,
+            })
+            export class App {
+              count = signal(0);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p id="count">{{ count() }}</p>
+                <button id="inc" (click)="count.update((n) => n + 1)">+1</button>
+              `,
+            })
+            export class App {
+              count = signal(0);
+            }
+      checks:
+        - render: { selector: "#count", text: "0" }
+        - interact: [{ click: "#inc" }, { click: "#inc" }]
+        - render: { selector: "#count", text: "2" }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: update }
+    - id: input
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="search" />
+                <p class="query">Searching: {{ query() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="search" (input)="onInput($event)" />
+                <p class="query">Searching: {{ query() }}</p>
+              `,
+            })
+            export class App {
+              query = signal('');
+
+              onInput(event: Event) {
+                this.query.set((event.target as HTMLInputElement).value);
+              }
+            }
+      checks:
+        - interact: [{ type: "#search", text: "ng" }]
+        - render: { selector: ".query", text: "Searching: ng" }
+      rules:
+        - { kind: template-uses, name: "(input)" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input id="item" placeholder="Item" />
+                <p class="last">Added: {{ last() }} ({{ total() }})</p>
+              `,
+            })
+            export class App {
+              last = signal('');
+              total = signal(0);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input
+                  id="item"
+                  placeholder="Item"
+                  (keydown.enter)="add($event)"
+                  (keydown.escape)="clear($event)"
+                />
+                <p class="last">Added: {{ last() }} ({{ total() }})</p>
+              `,
+            })
+            export class App {
+              last = signal('');
+              total = signal(0);
+
+              add(event: Event) {
+                const field = event.target as HTMLInputElement;
+                this.last.set(field.value);
+                this.total.update((n) => n + 1);
+                field.value = '';
+              }
+
+              clear(event: Event) {
+                (event.target as HTMLInputElement).value = '';
+              }
+            }
+      checks:
+        - interact: [{ type: "#item", text: "Milk" }, { press: "#item", key: "Enter" }]
+        - render: { selector: ".last", text: "Added: Milk (1)" }
+        - render: { selector: "#item", value: "" }
+        - interact: [{ type: "#item", text: "xx" }, { press: "#item", key: "Escape" }]
+        - render: { selector: "#item", value: "" }
+        - render: { selector: ".last", text: "Added: Milk (1)" }
+es:
+  slug: eventos
+  title: Eventos
+  summary: Reaccionar a un clic, a lo que se escribe o a una tecla con paréntesis.
+  steps:
+    intro:
+      title: Los paréntesis
+      text: |
+        Con `(evento)="instrucción"` la plantilla ejecuta código cuando ocurre un evento del DOM: `(click)`, `(input)`, `(change)`, `(submit)`...
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <button (click)="greet()">Greet</button>
+            <p>{{ message }}</p>
+          `,
+        })
+        export class App {
+          message = 'Click the button';
+
+          greet() {
+            this.message = 'Hello!';
+          }
+        }
+        ```
+
+        ```text
+        Greet Click the button
+        ```
+
+        Al hacer clic, Angular llama a `greet()` y vuelve a dibujar lo que cambió. En `$event` queda el objeto del evento.
+    counter:
+      title: Un contador
+      text: |
+        Para un dato que cambia con el tiempo, Angular usa las **señales**: `signal(0)` crea una, `count()` la lee y `count.update(n => n + 1)` la cambia a partir de su valor. Las verás a fondo en su módulo.
+      instructions: |
+        Haz que cada clic en `+1` sume uno al contador.
+      hints:
+        - "El evento se escribe `(click)=\"...\"` en el botón."
+        - "Usa `update` para sumar a partir del valor actual."
+        - "`(click)=\"count.update((n) => n + 1)\"`"
+      explanation: |
+        La función de `update` recibe el valor actual y devuelve el nuevo. Angular sabe que la señal cambió y actualiza el párrafo.
+      failure: Cada clic debe sumar uno, usando `update`.
+    input:
+      title: Lo que escribe el visitante
+      text: |
+        El evento `input` ocurre con cada tecla. `event.target` es el elemento, y como TypeScript solo sabe que es un `EventTarget`, se le dice que es un campo con `as HTMLInputElement`.
+      instructions: |
+        Cuando el visitante escriba, guarda el texto del campo en `query`.
+      hints:
+        - "En el campo: `(input)=\"onInput($event)\"`."
+        - "En el método: `(event.target as HTMLInputElement).value`."
+        - "Guárdalo con `this.query.set(...)`."
+      explanation: |
+        `set` reemplaza el valor de la señal. El párrafo muestra siempre lo último que se escribió.
+      failure: Al escribir, el párrafo debe decir `Searching:` seguido del texto.
+    quiz:
+      title: Teclas
+      text: |
+        Angular puede filtrar eventos de teclado por tecla.
+      question: "¿Cuándo se ejecuta `(keydown.enter)=\"save()\"`?"
+      options:
+        - Con cualquier tecla.
+        - Solo cuando se pulsa Enter en ese elemento.
+        - Cuando el campo pierde el foco.
+        - Cuando se pulsa Enter en cualquier parte de la página.
+      explanation: |
+        El sufijo `.enter` filtra el evento: solo llega cuando la tecla es Enter y el foco está en ese elemento. Hay otros, como `.escape` o `.space`.
+    your-turn:
+      title: "Tu turno: agregar con Enter"
+      text: |
+        Combina dos eventos de teclado sobre el mismo campo.
+      instructions: |
+        Con **Enter**, guarda el texto del campo en `last`, suma uno a `total` y vacía el campo. Con **Escape**, solo vacía el campo.
+      hints:
+        - "Usa `(keydown.enter)` y `(keydown.escape)` en el campo."
+        - Pasa `$event` a cada método para llegar al campo.
+        - Para vaciarlo, asigna `''` a su `value`.
+      explanation: |
+        Cada tecla tiene su método. Leer el valor del evento evita guardar en el componente lo que el visitante aún está escribiendo.
+      failure: Enter debe agregar el texto y vaciar el campo; Escape, solo vaciarlo.
+en:
+  slug: events
+  title: Events
+  summary: React to a click, to what's typed, or to a key with parentheses.
+  steps:
+    intro:
+      title: The parentheses
+      text: |
+        With `(event)="statement"` the template runs code when a DOM event happens: `(click)`, `(input)`, `(change)`, `(submit)`...
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            <button (click)="greet()">Greet</button>
+            <p>{{ message }}</p>
+          `,
+        })
+        export class App {
+          message = 'Click the button';
+
+          greet() {
+            this.message = 'Hello!';
+          }
+        }
+        ```
+
+        ```text
+        Greet Click the button
+        ```
+
+        On click, Angular calls `greet()` and redraws what changed. `$event` holds the event object.
+    counter:
+      title: A counter
+      text: |
+        For data that changes over time, Angular uses **signals**: `signal(0)` creates one, `count()` reads it, and `count.update(n => n + 1)` changes it from its value. You'll see them in depth in their module.
+      instructions: |
+        Make each click on `+1` add one to the counter.
+      hints:
+        - "The event is written `(click)=\"...\"` on the button."
+        - "Use `update` to add to the current value."
+        - "`(click)=\"count.update((n) => n + 1)\"`"
+      explanation: |
+        `update`'s function receives the current value and returns the new one. Angular knows the signal changed and updates the paragraph.
+      failure: Each click must add one, using `update`.
+    input:
+      title: What the visitor types
+      text: |
+        The `input` event happens with every key. `event.target` is the element, and since TypeScript only knows it's an `EventTarget`, you tell it it's a field with `as HTMLInputElement`.
+      instructions: |
+        When the visitor types, store the field's text in `query`.
+      hints:
+        - "On the field: `(input)=\"onInput($event)\"`."
+        - "In the method: `(event.target as HTMLInputElement).value`."
+        - "Store it with `this.query.set(...)`."
+      explanation: |
+        `set` replaces the signal's value. The paragraph always shows the latest thing typed.
+      failure: When typing, the paragraph must say `Searching:` followed by the text.
+    quiz:
+      title: Keys
+      text: |
+        Angular can filter keyboard events by key.
+      question: "When does `(keydown.enter)=\"save()\"` run?"
+      options:
+        - With any key.
+        - Only when Enter is pressed on that element.
+        - When the field loses focus.
+        - When Enter is pressed anywhere on the page.
+      explanation: |
+        The `.enter` suffix filters the event: it only arrives when the key is Enter and the focus is on that element. There are others, like `.escape` or `.space`.
+    your-turn:
+      title: "Your turn: add with Enter"
+      text: |
+        Combine two keyboard events on the same field.
+      instructions: |
+        On **Enter**, store the field's text in `last`, add one to `total`, and empty the field. On **Escape**, only empty the field.
+      hints:
+        - "Use `(keydown.enter)` and `(keydown.escape)` on the field."
+        - Pass `$event` to each method to reach the field.
+        - To empty it, assign `''` to its `value`.
+      explanation: |
+        Each key has its method. Reading the value from the event avoids storing in the component what the visitor is still typing.
+      failure: Enter must add the text and empty the field; Escape, only empty it.

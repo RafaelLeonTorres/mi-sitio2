@@ -125,19 +125,26 @@ export function checkRules(
     const name = rule.name ?? '';
     const selected = [...sources].filter(([file]) => !rule.file || file === rule.file);
     let count = 0;
-    if (rule.kind.startsWith('template-')) {
-      const templates = [
+    const templates = () =>
+      [
         ...selected.flatMap(([, source]) => inlineTemplates(source)),
         ...Object.entries(resources)
           .filter(([file]) => file.endsWith('.html') && (!rule.file || file === rule.file))
           .map(([, text]) => text),
       ].map((text) => squeeze(text.replace(/<!--[\s\S]*?-->/g, '')));
-      for (const text of templates) count += countOccurrences(text, squeeze(name));
+    if (rule.kind.startsWith('template-')) {
+      for (const text of templates()) count += countOccurrences(text, squeeze(name));
     } else {
       for (const [, source] of selected) {
         if (rule.kind.endsWith('-syntax')) count += countSyntax(source, name);
         else if (rule.kind.endsWith('-call')) count += countCalls(source, name);
         else if (rule.kind.endsWith('-decorator')) count += countDecorators(source, name);
+      }
+      // Una llamada también puede estar en la plantilla, como (click)="count.update(...)".
+      if (rule.kind.endsWith('-call')) {
+        const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const call = new RegExp(`(?<![\\w$])${escaped}\\s*\\(`, 'g');
+        for (const text of templates()) count += [...text.matchAll(call)].length;
       }
     }
     const avoids = rule.kind.includes('avoids');
