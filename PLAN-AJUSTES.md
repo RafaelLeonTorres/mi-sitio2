@@ -54,7 +54,7 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 - [x] Años de experiencia calculados en "Sobre mí" y en la introducción de Experiencia. La descripción de la portada (que no pasa por Liquid) dice "desde 2018".
 - [x] Habilidades al día: C# 15, .NET 11, EF Core 11 y Angular 22, y GitHub Actions, Testcontainers, Vitest, QuestPDF y Open XML SDK. La experiencia en EMA conserva .NET 9.
 - [x] A 1024 px, el bloque de código del hero sin barra de desplazamiento y el menú a la vista: entre 1024 y 1200 px muestra seis enlaces (sin Sobre mí, Experiencia y Habilidades, que están justo debajo del hero) y el menú del botón queda para menos de 1024 px.
-- [ ] Revisión en el navegador a 320, 375, 768, 1024 y 1280 px, en los dos temas y en los dos idiomas (se hace con la etapa A completa).
+- [x] Revisión en el navegador a 320, 375, 768, 1024 y 1280 px, en los dos temas y en los dos idiomas, con la etapa A completa: la portada, el blog, artículos de cada tipo, los cursos, el laboratorio y la entrevista. Ninguna página se desborda, el contraste pasa en los dos temas y el foco del teclado se ve (el enlace para saltar al contenido, los botones del hero y las tarjetas). Salieron dos cosas, ya corregidas: en el índice del blog los títulos de las publicaciones pasaban de h1 a h3 (ahora son h2; en la portada siguen en h3, bajo "Publicaciones") y la descripción del simulador de arquitecturas pasaba de 155 caracteres. Las migas de pan miden menos de 24 px de alto, pero cumplen por el espacio que las separa (WCAG 2.5.8); las casillas nativas de los ejercicios ya estaban así.
 
 ### Fase 2. Artículos
 
@@ -100,9 +100,10 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 Claude deja todo escrito (anexo A); tú lo aplicas.
 
-- [ ] Textos del perfil (nombre, bio, sitio y ubicación) y de cada repositorio (descripción, temas y sitio web).
-- [ ] README de perfil en un repositorio local `F:\Respaldo\Respaldo\Cursos\RafaelLeonTorres`, listo para subir.
-- [ ] Notas de la versión `v1.0.0` de cada proyecto.
+- [x] Textos del perfil (nombre, bio, sitio y ubicación) y de cada repositorio (descripción, temas y sitio web): anexo A.1 y A.2.
+- [x] README de perfil en un repositorio local `F:\Respaldo\Respaldo\Cursos\RafaelLeonTorres`, listo para subir (un commit en `main`; cómo subirlo, en el anexo A.1).
+- [x] Notas de la versión `v1.0.0` de cada proyecto: anexo A.4, con los comandos de las etiquetas.
+- [ ] **(tú)** Antes de las etiquetas: unir la rama `fase-6-portafolio` de Mediateca, que tiene el README completo, y poner al día el "Estado" de los README de Mediateca y Comprobante (anexo A.3).
 - [ ] **(tú)** Aplicar los textos en GitHub, fijar los cinco proyectos y el sitio, y archivar o volver privados los repositorios de práctica.
 - [ ] **(tú)** `mi-sitio2`: el sitio web a la raíz (sin `index.html`) y la descripción.
 - [ ] **(tú)** Crear el repositorio `RafaelLeonTorres` en GitHub y subir el README de perfil.
@@ -149,8 +150,255 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ## Anexo A. Textos para GitHub
 
-Se llena en la fase 6.
+Todo esto lo aplicas tú en GitHub. Los textos van en español, como los README; si prefieres el perfil en inglés, cada uno trae su versión.
+
+### A.1 Perfil (github.com/settings/profile)
+
+| Campo | Texto |
+|---|---|
+| Name | Rafael León Torres |
+| Bio (máximo 160) | Ingeniero de software: C#/.NET, Angular, SQL Server y PostgreSQL. Escribo proyectos con pruebas y cursos interactivos. |
+| Bio en inglés | Software engineer: C#/.NET, Angular, SQL Server, and PostgreSQL. I build tested projects and write interactive courses. |
+| URL | `https://rafaelleontorres.github.io/mi-sitio2/` |
+| Location | Tu ciudad y "México" (el sitio no dice la ciudad, así que no la invento). |
+| Social accounts | `https://www.linkedin.com/in/rafael-leon-torres-75410999/` |
+
+La bio no dice "Senior" a propósito: eso depende de la decisión 10. **Fijados** (Customize your pins), en este orden: `mediateca`, `comprobante`, `reporteador`, `cronista`, `homoclave` y `mi-sitio2`.
+
+**README de perfil:** está listo en `F:\Respaldo\Respaldo\Cursos\RafaelLeonTorres` (un commit en `main`). Crea en GitHub un repositorio público llamado exactamente `RafaelLeonTorres`, vacío (sin README ni licencia), y desde esa carpeta:
+
+```powershell
+git remote add origin https://github.com/RafaelLeonTorres/RafaelLeonTorres.git
+```
+
+```powershell
+git push -u origin main
+```
+
+### A.2 Repositorios (engrane de "About": Description, Website y Topics)
+
+| Repositorio | Description | Website |
+|---|---|---|
+| `mediateca` | Gestor multimedia: escanea tus carpetas, completa los metadatos y reproduce en el navegador, con permisos por usuario. .NET 11, Angular 22 y PostgreSQL. | `https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-mediateca/` |
+| `comprobante` | Genera y valida CFDI 4.0 con las reglas del SAT (esquemas, matriz de errores y sello) y dibuja su PDF, sin timbrado. .NET 11, Angular 22 y PostgreSQL. | `https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-comprobante/` |
+| `reporteador` | Reportes en PDF y Excel desde un mismo motor: columnas, filtros, grupos, totales y gráficas, con vista previa. .NET 11, Angular 22 y PostgreSQL. | `https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-reporteador/` |
+| `cronista` | Tareas programadas con reintentos y un panel en vivo; varios trabajadores sobre PostgreSQL sin ejecutar nada dos veces. .NET 11 y Angular 22. | `https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-cronista/` |
+| `homoclave` | Librería .NET para la CURP y el RFC de México: valida, explica cada error, lee los datos y calcula la clave. Sin dependencias, compatible con AOT. | `https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-homoclave/` (cuando esté en nuget.org, su página ahí) |
+| `mi-sitio2` | Mi sitio: portafolio, blog, cursos interactivos de C#, SQL Server, PostgreSQL y Angular, laboratorio y simulador de entrevistas. Jekyll en GitHub Pages. | `https://rafaelleontorres.github.io/mi-sitio2/` (la raíz, sin `index.html`) |
+
+En inglés, si las prefieres:
+
+- `mediateca`: Media library manager: scans your folders, fills in metadata, and streams in the browser, with per-user permissions. .NET 11, Angular 22, PostgreSQL.
+- `comprobante`: Builds and validates Mexican CFDI 4.0 e-invoices against the SAT rules (schemas, error matrix, and seal) and renders them as PDF. .NET 11, Angular 22, PostgreSQL.
+- `reporteador`: PDF and Excel reports from a single engine: columns, filters, groups, totals, and charts, with a live preview. .NET 11, Angular 22, PostgreSQL.
+- `cronista`: Scheduled jobs with retries and a live dashboard; multiple workers on PostgreSQL without running anything twice. .NET 11, Angular 22.
+- `homoclave`: .NET library for Mexico's CURP and RFC: validates them, explains each error, reads their data, and computes the key. No dependencies, AOT-compatible.
+- `mi-sitio2`: My website: portfolio, blog, interactive C#, SQL Server, PostgreSQL, and Angular courses, a lab, and an interview simulator. Jekyll on GitHub Pages.
+
+Topics:
+
+- `mediateca`: `dotnet` `csharp` `aspnet-core` `entity-framework-core` `angular` `postgresql` `docker` `ffmpeg` `media-library` `self-hosted` `video-streaming`
+- `comprobante`: `dotnet` `csharp` `aspnet-core` `angular` `postgresql` `cfdi` `cfdi-40` `sat` `factura-electronica` `e-invoicing` `xml` `xsd` `questpdf` `docker`
+- `reporteador`: `dotnet` `csharp` `aspnet-core` `angular` `postgresql` `reporting` `pdf` `excel` `questpdf` `openxml` `docker`
+- `cronista`: `dotnet` `csharp` `aspnet-core` `angular` `postgresql` `job-scheduler` `cron` `background-jobs` `retry` `server-sent-events` `testcontainers` `docker`
+- `homoclave`: `dotnet` `csharp` `nuget` `curp` `rfc` `mexico` `validation` `aspnet-core` `aot`
+- `mi-sitio2`: `jekyll` `github-pages` `portfolio` `blog` `csharp` `sql-server` `postgresql` `angular` `webassembly` `roslyn` `pglite` `interactive-tutorial`
+
+**Repositorios de práctica:** archiva (Settings → Danger Zone → Archive this repository) o vuelve privados `PeliculasAngular`, `PeliculasReact`, `ApiPeliculas`, `CRUD_Angular_NET_SQL` y `WorkerServiceNet`. `ValidadorCurp` mejor privado: hace lo mismo que Homoclave.
+
+**En cada repositorio**, Settings → General → Pull Requests → *Automatically delete head branches*: así las ramas se borran solas al unir cada pull request.
+
+### A.3 Antes de la versión 1.0.0
+
+- **Mediateca.** La rama `fase-6-portafolio` tiene dos commits que no están en `main`: el README con la descripción, el diagrama y las decisiones técnicas, y el reconocimiento de videos `.mov`. Abre su pull request y únelo antes de la etiqueta. Antes de unirlo, cambia el "Estado" de ese README, que todavía dice que falta la fase 6, por algo como: "Las fases 0 a 5c están terminadas, y de la fase 6 este README y el [artículo en mi sitio](https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-mediateca/). Faltan los datos de demostración con películas libres, probarlo con un lector de pantalla (lo tiene que hacer una persona) y decidir si habrá demo pública." En el PLAN.md de Mediateca, la casilla del sitio (`url` y `status: done`) ya se puede marcar.
+- **Comprobante.** El "Estado" del README dice que falta la fase 8, ponerlo en el sitio, y ya está. Cambia "La fase 7 (el cierre para el portafolio) tiene hecho este README y le falta decidir si habrá una demo pública. Faltan además la fase 8, ponerlo en [mi sitio](https://rafaelleontorres.github.io/mi-sitio2/) como Mediateca, y probar la interfaz y los PDF con un lector de pantalla, que tiene que hacer una persona." por "La fase 7 (el cierre para el portafolio) tiene hecho este README, y la fase 8 lo puso en [mi sitio](https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-comprobante/). Falta decidir si habrá una demo pública y probar la interfaz y los PDF con un lector de pantalla, que tiene que hacer una persona."
+- **Homoclave.** La etiqueta `v1.0.0` dispara `publicar.yml`, que publica en nuget.org: antes configura Trusted Publishing y el secreto `NUGET_USER` (los pasos están al principio de ese archivo). Cuando el paquete esté publicado: la fecha en `CHANGELOG.md` en lugar de "(sin publicar)", el "Estado" del README, la insignia de NuGet en el README y, en el sitio, quitar "Publicar el paquete en nuget.org" del cierre del artículo (es/en). Esto último lo hago yo cuando me digas.
+
+### A.4 Etiquetas y notas de la versión 1.0.0
+
+Una etiqueta `v1.0.0` sobre el `main` de GitHub de cada proyecto. Por ejemplo, para Cronista (en los demás cambia la carpeta y el remoto: `mediateca` está en `JellifinClon`, y cada remoto se llama como su repositorio):
+
+```powershell
+git -C F:\Respaldo\Respaldo\Cursos\Cronista fetch cronista
+```
+
+```powershell
+git -C F:\Respaldo\Respaldo\Cursos\Cronista tag -a v1.0.0 cronista/main -m "Cronista 1.0.0"
+```
+
+```powershell
+git -C F:\Respaldo\Respaldo\Cursos\Cronista push cronista v1.0.0
+```
+
+Después, en GitHub: Releases → Draft a new release → la etiqueta `v1.0.0`, título "v1.0.0" y el texto de abajo.
+
+#### Mediateca
+
+```markdown
+Primera versión de Mediateca: un gestor para tu colección de películas, series, anime y música, que la organiza con sus metadatos y la reproduce en el navegador, con permisos por usuario.
+
+### Qué trae
+- Bibliotecas en cualquier carpeta de tus discos, montados de solo lectura, con escaneo incremental en un proceso aparte, a mano o con horario.
+- Metadatos de IMDb (por OMDb) para películas y series, y de AniList para el anime.
+- Reproductor propio que retoma donde te quedaste, con "Continuar viendo", "A continuación" y subtítulos.
+- Usuarios y permisos: cada quien ve solo las bibliotecas que le das.
+- Primer arranque en un comando: crea la base de datos, pide la cuenta de administrador y queda corriendo.
+
+### Cómo probarlo
+Con Docker Desktop, en Windows: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`, y abre http://localhost:8080. Los pasos para macOS y Linux están en el README.
+
+### Con qué está hecho
+.NET 11, EF Core 11, PostgreSQL 18 y Angular 22, en cuatro contenedores. Pruebas unitarias, de integración (con un PostgreSQL real, por Testcontainers) y de Angular en cada pull request.
+
+Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-mediateca/
+```
+
+#### Comprobante
+
+```markdown
+Primera versión de Comprobante: genera y valida XML de CFDI 4.0, sin timbrado, y dibuja su representación impresa en PDF.
+
+### Qué trae
+- CFDI 4.0 de ingreso y de egreso con los emisores de prueba del SAT, con importes e impuestos calculados con los redondeos del Anexo 20.
+- Sello con los certificados de prueba del SAT: la cadena original sale del XSLT oficial y el sello es RSA con SHA-256.
+- Validación de cualquier XML CFDI 4.0 contra los esquemas del SAT, las reglas de la matriz de errores y el sello, con el código de cada hallazgo.
+- 19 catálogos del SAT (151,346 filas) en PostgreSQL, con búsqueda por clave y por texto.
+- PDF con plantilla propia en hoja carta: logo, código QR del SAT y conceptos.
+
+### Cómo probarlo
+Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8081.
+
+### Con qué está hecho
+.NET 11, EF Core 11, PostgreSQL 18, Angular 22 y QuestPDF, en tres contenedores. 571 pruebas unitarias y 94 de integración en el backend (contra un PostgreSQL 18 real) y 262 en Angular.
+
+Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-comprobante/
+```
+
+#### Reporteador
+
+```markdown
+Primera versión de Reporteador: reportes en PDF y Excel sobre las ventas de una distribuidora ficticia, con vista previa, que salen de un mismo motor.
+
+### Qué trae
+- Cuatro orígenes (ventas, pedidos, productos y clientes), con hasta 12 columnas, 8 filtros, 3 niveles de grupo y 3 criterios de orden.
+- Suma, promedio, mínimo, máximo, conteo y porcentajes ponderados.
+- Vista previa que se actualiza sola, con cada error junto al filtro que lo causa.
+- PDF con encabezados repetidos, subtotales, gráfica en vector y "Página X de Y"; Excel con números y fechas de verdad, fórmulas SUBTOTAL y grupos que se contraen.
+- API REST con OpenAPI y Scalar.
+
+### Cómo probarlo
+Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8082.
+
+### Con qué está hecho
+.NET 11, EF Core 11, PostgreSQL 18, Angular 22, QuestPDF y Open XML SDK, en tres contenedores. 106 pruebas unitarias y 44 de integración en el backend y 65 en Angular; los libros abren en Excel sin pedir reparación.
+
+Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-reporteador/
+```
+
+#### Cronista
+
+```markdown
+Primera versión de Cronista: un servicio de tareas programadas con reintentos y un panel en vivo.
+
+### Qué trae
+- Cuatro formas de programar: cron (con zona horaria y horario de verano), intervalo fijo sin deriva, una sola vez y a pedido.
+- Reintentos que sobreviven a un reinicio: hasta 10 intentos con espera fija, lineal o exponencial, tope y jitter.
+- Varios trabajadores sin duplicar: cada ejecución la toma uno solo (FOR UPDATE SKIP LOCKED) con un arrendamiento; si un trabajador muere, otro la recoge.
+- Cuatro tipos de tarea (http, con guardia contra SSRF; espera; falla, y purga). Agregar otro es implementar una interfaz.
+- Panel en vivo con indicadores, gráfica, tareas e historial de cada intento, y API REST con OpenAPI y Scalar.
+
+### Cómo probarlo
+Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8083. Las tareas de ejemplo empiezan a correr solas.
+
+### Con qué está hecho
+.NET 11, EF Core 11, PostgreSQL 18 y Angular 22, en cinco contenedores. 388 pruebas unitarias y 191 de integración en el backend (contra un PostgreSQL 18 real), 281 en Angular y una prueba de humo en la CI.
+
+Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-cronista/
+```
+
+#### Homoclave
+
+```markdown
+Primera versión de Homoclave, una librería de .NET para la CURP y el RFC de México.
+
+- Validación de la CURP: formato, fecha, sexo (H, M, X), entidad, palabras inconvenientes y dígito verificador.
+- Validación del RFC de personas físicas y morales: formato, fecha, genéricos, palabras inconvenientes y dígito verificador.
+- Todos los problemas en un solo resultado, cada uno con un código estable, un mensaje en español y su gravedad.
+- Correspondencia de una CURP o un RFC con los datos de una persona.
+- Cálculo de las primeras 16 posiciones de la CURP y del RFC probable de una persona física.
+- `IParsable`, `ISpanParsable`, conversores de System.Text.Json y atributos `[Curp]` y `[Rfc]`.
+
+.NET 8 o posterior, sin dependencias, compatible con recorte y AOT. 145 pruebas en .NET 8, 10 y 11, en Linux y en Windows.
+
+    dotnet add package Homoclave
+
+Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-homoclave/
+```
+
+### A.5 Ramas viejas
+
+**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` se queda hasta que se una su pull request.
+
+```powershell
+git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026
+```
+
+```powershell
+git branch -d curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026 master
+```
+
+**Proyectos.** Reporteador, Cronista y Homoclave tienen ramas ya unidas. Mediateca no: `fase-6-portafolio` tiene trabajo sin unir (A.3), así que no se borra todavía. En Cronista y Homoclave estás en `implementacion` y tu `main` local está atrás del de GitHub; por eso primero se pasa a `main` y se pone al día:
+
+```powershell
+cd F:\Respaldo\Respaldo\Cursos\Reporteador; git switch main; git merge --ff-only reporteador/main; git branch -d implementacion retoques; git push reporteador --delete implementacion retoques
+```
+
+```powershell
+cd F:\Respaldo\Respaldo\Cursos\Cronista; git fetch cronista; git switch main; git merge --ff-only cronista/main; git branch -d implementacion; git push cronista --delete implementacion
+```
+
+```powershell
+cd F:\Respaldo\Respaldo\Cursos\Homoclave; git fetch homoclave; git switch main; git merge --ff-only homoclave/main; git branch -d implementacion; git push homoclave --delete implementacion
+```
 
 ## Anexo B. Prueba con lector de pantalla (NVDA)
 
-Se llena en la fase 6.
+Una hora alcanza para el sitio; cada proyecto, unos 20 minutos. La revisión automática (contraste, desbordes, nombres accesibles) ya está hecha; esto es lo que solo se sabe escuchando.
+
+### Preparación
+
+1. Instala NVDA desde nvaccess.org (gratis). Úsalo con Edge, Chrome o Firefox.
+2. La tecla NVDA es **Insert**. Abre NVDA → Herramientas → **Visor de voz**: muestra por escrito lo que dice, y de ahí copias lo que anotes.
+3. Si va muy rápido: Insert + Ctrl + flecha abajo baja la velocidad. **Ctrl** lo calla.
+
+| Tecla | Qué hace |
+|---|---|
+| Insert + T | Lee el título de la pestaña |
+| Insert + flecha abajo | Lee todo desde donde estás |
+| H y Shift + H, o 1 a 6 | Siguiente o anterior encabezado, o del nivel que pulses |
+| D | Siguiente región (encabezado del sitio, navegación, contenido, pie) |
+| K, B, F, T, G | Siguiente enlace, botón, campo de formulario, tabla, imagen |
+| Insert + F7 | Lista de enlaces, encabezados y regiones de la página |
+| Tab y Shift + Tab | Lo que se puede enfocar, en orden |
+| Insert + Espacio | Cambia entre modo exploración (leer) y modo foco (escribir en un campo o un editor) |
+| Ctrl + Alt + flechas | Moverse por las celdas de una tabla |
+
+### Qué revisar
+
+**En cada página:** que el título se lea al cargar; que el primer Tab sea "Saltar al contenido" y lleve al contenido; que haya un solo encabezado de nivel 1 y los demás vayan en orden; que en Insert + F7 ningún enlace se llame igual que otro que lleva a otro lugar ("Leer el artículo" debe decir de cuál).
+
+1. **Inicio (español e inglés).** Las regiones con D; el botón del tema dice su nombre y si está activado; "English" se pronuncia en inglés; el bloque de código del inicio no estorba al leer; las tarjetas de proyecto dicen el nombre, qué hacen y adónde llevan sus dos enlaces.
+2. **Una publicación** (por ejemplo, Cronista). El índice dice si está abierto o cerrado; el botón "Copiar" de un bloque de código dice qué copió; las imágenes se describen bien; en una tabla, al moverte con Ctrl + Alt + flechas se leen los encabezados; la caja de "Sigue leyendo" y la de contacto al final.
+3. **Una lección del curso de C# y una de SQL.** Entrar al editor (modo foco), escribir y salir de él con el teclado sin quedar atrapado; al ejecutar, el resultado (bien o mal) se lee solo, sin buscarlo; las pistas y la solución dicen si están abiertas; en una pregunta de opción, el grupo tiene nombre y la respuesta se anuncia.
+4. **Laboratorio.** Un simulador y un reto: los controles tienen nombre y lo que cambia se anuncia o se encuentra fácil.
+5. **Entrevista.** Elegir tema y modo, contestar una pregunta (la retroalimentación se lee sola), el avance y el resultado final.
+
+**En los proyectos** (Reporteador, Comprobante y Cronista; sus README dicen que esta prueba falta): los campos de los formularios dicen su nombre y sus errores; las tablas se leen con sus encabezados; un diálogo recibe el foco al abrirse y lo devuelve al cerrarse; en el panel de Cronista, lo que se actualiza en vivo no interrumpe a cada rato; en Reporteador, abre un PDF con NVDA y revisa que lea la tabla en orden.
+
+### Cómo anotarlo
+
+Una fila por hallazgo, y me pasas la tabla para corregirlo:
+
+| Página | Qué hiciste (teclas) | Qué dijo NVDA | Qué esperabas | ¿Te impidió seguir? |
+|---|---|---|---|---|
+| | | | | |
