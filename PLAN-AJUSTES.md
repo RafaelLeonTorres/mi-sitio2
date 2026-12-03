@@ -92,9 +92,9 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 ### Fase 5. Fuentes, RSS y licencia
 
-- [ ] Fuentes alojadas en el sitio (Atkinson Hyperlegible Next y Mono, con su licencia OFL) en `assets/fonts/`, sin Google Fonts.
-- [ ] RSS: un feed por idioma con todas las publicaciones, enlazado desde las páginas de ese idioma.
-- [ ] Licencia del repositorio del sitio: MIT para el código; los textos, las imágenes y el CV, con todos los derechos reservados.
+- [x] Fuentes alojadas en el sitio (Atkinson Hyperlegible Next y Mono, con su licencia OFL) en `assets/fonts/`, sin Google Fonts. Son los mismos seis archivos que servía Google (latin y latin-ext; unos 103 KB en total, y el navegador baja solo los que usa la página), con sus `@font-face` al principio de `main.css` y la del texto precargada. `npm run og` también las usa.
+- [x] RSS: un feed por idioma con todas las publicaciones, enlazado desde las páginas de ese idioma: `feed.xml` (español) y `en/feed.xml` (inglés), con `_includes/atom.xml`. Sale jekyll-feed, que mezclaba los idiomas y traía solo diez; cada entrada conserva su `id`, así que los lectores no las repiten.
+- [x] Licencia del repositorio del sitio: MIT para el código; los textos, las imágenes y el CV, con todos los derechos reservados. `LICENSE` trae solo el texto de MIT, para que GitHub lo reconozca; qué es código, qué es contenido y qué es de terceros (las fuentes y la clase LaTeX) está en la sección "Licencia" del README.
 
 ### Fase 6. GitHub y pendientes tuyos
 

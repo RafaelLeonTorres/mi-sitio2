@@ -36,6 +36,14 @@ const escapeHtml = (text) => text.replace(/[&<>"]/g, (c) => entities[c] ?? c);
 const fileUrl = (file) => pathToFileURL(path.join(root, file)).href;
 
 /**
+ * Una fuente del sitio (assets/fonts/) como URL `data:`: una página abierta desde un archivo no puede cargar
+ * fuentes de otros archivos, pero sí las que trae adentro. Basta el subconjunto latin.
+ * @param {string} name el archivo, sin carpeta
+ */
+const fontUrl = (name) =>
+  `data:font/woff2;base64,${fs.readFileSync(path.join(root, 'assets/fonts', name)).toString('base64')}`;
+
+/**
  * La página que se fotografía: el nombre, la frase y las tecnologías a la izquierda, con la firma abajo, y
  * la imagen de la tarjeta a la derecha, enmarcada como en el sitio. Si el nombre no cabe, se achica.
  * @param {{ lang: Lang, name: string, tagline: string, stack: string[], image: string, site: string }} data
@@ -49,8 +57,15 @@ export function ogPage({ lang, name, tagline, stack, image, site }) {
 <html lang="${lang}">
 <head>
 <meta charset="utf-8">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@600&family=Atkinson+Hyperlegible+Next:wght@400;600;800&display=block">
 <style>
+  @font-face {
+    font-family: "Atkinson Hyperlegible Next"; font-weight: 200 800; font-display: block;
+    src: url("${fontUrl('atkinson-hyperlegible-next-latin.woff2')}") format("woff2");
+  }
+  @font-face {
+    font-family: "Atkinson Hyperlegible Mono"; font-weight: 200 800; font-display: block;
+    src: url("${fontUrl('atkinson-hyperlegible-mono-latin.woff2')}") format("woff2");
+  }
   html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
   body {
     box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 48px;

@@ -33,9 +33,9 @@
 {%- endif %}
 <link rel="icon" href="{{ '/assets/img/favicon.svg' | relative_url }}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="{{ '/assets/img/apple-touch-icon.png' | relative_url }}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Mono:wght@400;600&family=Atkinson+Hyperlegible+Next:ital,wght@0,400;0,600;0,800;1,400&display=swap">
+{%- comment -%} Las fuentes están en el sitio (sus @font-face, al principio de main.css). La del texto se pide
+    desde ya, sin esperar a que llegue la hoja de estilos. {%- endcomment %}
+<link rel="preload" href="{{ '/assets/fonts/atkinson-hyperlegible-next-latin.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/css/main.css' | relative_url }}">
 {%- if page.layout == "lab" %}
 <link rel="stylesheet" href="{{ '/assets/css/labs.css' | relative_url }}">
@@ -51,4 +51,4 @@
 <link rel="stylesheet" href="{{ '/assets/css/results.css' | relative_url }}">
 {%- endif %}
 {%- endif %}
-{% feed_meta %}
+<link rel="alternate" type="application/atom+xml" href="{{ t.feed_url | absolute_url }}" title="{{ site.title | append: ' · ' | append: t.posts.title | escape }}">

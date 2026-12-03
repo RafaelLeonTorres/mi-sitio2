@@ -19,6 +19,8 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Correo, redes y rutas de los CV | `_data/profile.yml` |
 | El bloque de código del inicio | `_includes/record-es.html` y `_includes/record-en.html` |
 | Estilos (colores, tipografía, tema oscuro) | `assets/css/main.css` |
+| Fuentes del sitio (Atkinson Hyperlegible Next y Mono) y su licencia | `assets/fonts/` (sus `@font-face`, al principio de `assets/css/main.css`) |
+| Feeds Atom de las publicaciones, uno por idioma | `feed.xml`, `en/feed.xml` y `_includes/atom.xml` |
 | Menú móvil, tema, botón "Copiar" | `assets/js/main.js` |
 | CV en español e inglés | `latex/es/` y `latex/en/` (mismos nombres de archivo en los dos idiomas) |
 | Cartas de presentación | `latex/carta-es.tex` y `latex/carta-en.tex` |
@@ -422,3 +424,12 @@ Quedan en `latex/privado/` como `Rafael_Leon_Resume_ES_con_referencias.pdf` y `.
 - El día 1 de cada mes el workflow vuelve a publicar el sitio sin que haya cambios, para que los años de experiencia del sitio y del CV estén al día. GitHub pausa los workflows programados de un repositorio público que pasa 60 días sin actividad; si eso pasa, se reactiva en Actions → Sitio → Enable workflow.
 - Al mezclar a `main`, el mismo workflow publica el sitio, solo si todo lo anterior pasó. Para eso, en *Settings → Pages → Build and deployment*, *Source* debe ser **GitHub Actions**. Para volver a publicar directo desde la rama, cambia *Source* a *Deploy from a branch* (`main`, `/ (root)`).
 - Las direcciones antiguas (`post1.html`, `Post2.html`, etc.) redirigen a las publicaciones nuevas.
+
+## Licencia
+
+- **Código: MIT** ([LICENSE](LICENSE)). Es lo que construye el sitio o lo hace funcionar: las plantillas (`_layouts/`, `_includes/`), los estilos, el JavaScript y el TypeScript (`assets/css/`, `assets/js/`, `labs/`), los scripts y las herramientas (`scripts/`, `tools/`), el código .NET (`dotnet/`), los workflows y los scripts que compilan el CV. Los fragmentos de código de las publicaciones y de las lecciones también se pueden usar con esa licencia.
+- **Contenido: todos los derechos reservados.** Los textos (las publicaciones de `_posts/`; las lecciones, los retos y las preguntas de `_data/`, y los textos de las páginas), las imágenes (`assets/img/`), el CV y las cartas (sus fuentes en `latex/` y los PDF) son © 2024-2026 Rafael León Torres. Puedes leerlos y enlazarlos; para copiarlos o publicarlos en otro lugar, pide permiso.
+- **De terceros**, cada uno con su licencia:
+  - Las fuentes Atkinson Hyperlegible Next y Mono (`assets/fonts/`) y Source Sans Pro (`latex/fonts/`): SIL Open Font License 1.1. El texto de la licencia va junto a las fuentes.
+  - `latex/yaac-rl.cls`: versión modificada de YAAC (Another Awesome CV), © 2016 Christophe Roger, con la LaTeX Project Public License 1.3c.
+  - Las dependencias de npm y de NuGet, y lo que se compila con ellas (el motor de C# de `assets/labs/csharp/` y la vista previa de Angular de `assets/labs/angular/`), conservan las suyas.
