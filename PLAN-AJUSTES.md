@@ -75,13 +75,14 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 ### Fase 3. CV y cartas
 
-- [ ] Sección de proyectos en el CV (`latex/es/proyectos.tex` y `latex/en/proyectos.tex`): los cinco, con su stack y su enlace.
-- [ ] Los cursos, el laboratorio y el simulador en el CV, como contenido propio.
-- [ ] Años calculados en el CV y en la carta.
-- [ ] Habilidades del CV iguales a las del sitio.
-- [ ] Cartas (es/en): la frase sobre el sitio menciona los proyectos, los cursos, el laboratorio y el simulador.
-- [ ] Workflow: compilar los PDF antes de construir el sitio y publicarlos; las cartas genéricas, fuera del sitio y del mapa del sitio; publicación mensual.
-- [ ] README: cómo se publican ahora los PDF.
+- [x] Sección de proyectos en el CV (`latex/es/proyectos.tex` y `latex/en/proyectos.tex`): los cinco, con su stack y su enlace. Va después de la experiencia, con el comando nuevo `\proyecto` de `yaac-rl.cls`.
+- [x] Los cursos, el laboratorio y el simulador en el CV, como contenido propio: la última entrada de la misma sección ("Sitio personal" / "Personal website").
+- [x] Años calculados en el CV y en la carta: `\aniosdeexperiencia` cuenta desde enero de 2018 hasta el día en que se compila, igual que `career_start`.
+- [x] Habilidades del CV iguales a las del sitio: C# 15, .NET 11, EF Core 11, Angular 22, DMVs, Testcontainers, Vitest, QuestPDF, Xfinium, Open XML SDK, EPPlus y GitHub Actions.
+- [x] Cartas (es/en): la frase sobre el sitio menciona los proyectos y los cursos (el laboratorio y el simulador quedaron en el CV para no alargar la carta).
+- [x] Workflow: compilar los PDF antes de construir el sitio y publicarlos; las cartas genéricas, fuera del sitio y del mapa del sitio; publicación mensual. Los cuatro documentos se compilan en el trabajo `build` (el trabajo `latex` aparte ya no hace falta) y en los pull requests quedan como artefacto `cv-y-cartas`. No se pudo compilar aquí (no hay TeX): revisa el artefacto del pull request, sobre todo si el CV pasó a otra página.
+- [x] README: cómo se publican ahora los PDF.
+- [ ] **(tú)** Borrar del repositorio los PDF de las cartas de la raíz si ya no los quieres ahí (`git rm`): el sitio ya no los publica.
 
 ### Fase 4. Cursos: títulos, descripciones y enlaces
 

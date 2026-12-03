@@ -24,8 +24,9 @@
 %%  6. \linkedin enlaza al perfil sin el sufijo /fr y \github a github.com.
 %%  7. \experience acepta una línea opcional (cliente o producto) y muestra el
 %%     periodo como «inicio» arriba y «– fin» abajo en la columna izquierda.
-%%  8. Comandos nuevos: \skillgroup para las habilidades y, para la carta,
-%%     \empresa, \puesto, \conempresa y \conpuesto.
+%%  8. Comandos nuevos: \skillgroup para las habilidades, \proyecto para los
+%%     proyectos de portafolio, \aniosdeexperiencia y, para la carta, \empresa,
+%%     \puesto, \conempresa y \conpuesto.
 %%  9. El ancho de la columna derecha se calcula a partir del ancho del texto.
 %%  10. Opción 11pt para la carta; solo se conserva el encabezado «alternative».
 
@@ -273,6 +274,20 @@
     {\small #2\par}
   \end{minipage}%
 }
+
+% Proyecto de portafolio: el nombre, su dirección (sin https://) como enlace y una
+% línea con qué hace y con qué. Uso: \proyecto{<nombre>}{<dirección>}{<descripción>}
+\newcommand\proyecto[3]{%
+  \par\smallskip
+  \textbf{\color{accentcolor}#1}\enspace{\small\color{linkcolor}\href{https://#2}{#2}}\par
+  {\small #3\par}%
+}
+
+% Años de experiencia: los completos desde el primer empleo como desarrollador
+% (enero de 2018) hasta el día en que se compila, igual que career_start en
+% _data/profile.yml. El sitio compila el CV al publicarse y cada mes, así que la
+% cifra se mantiene al día sola.
+\newcommand\aniosdeexperiencia{\the\numexpr\year-2018\relax}
 
 % Dos columnas. Uso: \twocolumnsection{<izquierda>}{<derecha>}
 \newcommand*\twocolumnsection[2]{

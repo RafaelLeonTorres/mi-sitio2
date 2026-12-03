@@ -3,7 +3,7 @@
 Sitio en español e inglés hecho con [Jekyll](https://jekyllrb.com/) y publicado en GitHub Pages:
 <https://rafaelleontorres.github.io/mi-sitio2/>
 
-Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista, el CV y las cartas en PDF.
+Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista y el CV en PDF.
 
 ## Dónde se edita cada cosa
 
@@ -334,7 +334,8 @@ Los PDF que se descargan desde el sitio se generan a partir de `latex/`:
 latex/
 ├── cv-es.tex, cv-en.tex          CV en español e inglés
 ├── carta-es.tex, carta-en.tex    cartas de presentación
-├── es/, en/                      secciones del CV (los mismos archivos en los dos idiomas)
+├── es/, en/                      secciones del CV (los mismos archivos en los dos idiomas),
+│                                 entre ellas proyectos.tex, los proyectos de portafolio
 ├── yaac-rl.cls                   plantilla: versión modificada de YAAC (Another Awesome CV)
 ├── fonts/, foto.jpg              fuente Source Sans Pro y foto (cuadrada; se recorta en círculo)
 ├── compilar.ps1, compilar.sh     compilan y copian los PDF al sitio
@@ -372,12 +373,12 @@ powershell -ExecutionPolicy Bypass -File .\latex\compilar.ps1
 
 Compila los cuatro documentos y copia cada PDF a la raíz del repositorio, con el nombre que usa el sitio (así no se rompe ningún enlace):
 
-| Documento | PDF que publica el sitio |
-|---|---|
-| `latex/cv-es.tex` | `Rafael_Leon_Resume_ES.pdf` |
-| `latex/cv-en.tex` | `Rafael_Leon_Resume_EN.pdf` |
-| `latex/carta-es.tex` | `Rafael_Leon_Carta_Presentacion_ES.pdf` |
-| `latex/carta-en.tex` | `Rafael_Leon_Carta_Presentacion_EN.pdf` |
+| Documento | PDF en la raíz | ¿Lo publica el sitio? |
+|---|---|---|
+| `latex/cv-es.tex` | `Rafael_Leon_Resume_ES.pdf` | Sí |
+| `latex/cv-en.tex` | `Rafael_Leon_Resume_EN.pdf` | Sí |
+| `latex/carta-es.tex` | `Rafael_Leon_Carta_Presentacion_ES.pdf` | No: una carta se escribe para cada vacante |
+| `latex/carta-en.tex` | `Rafael_Leon_Carta_Presentacion_EN.pdf` | No |
 
 Otras formas:
 
@@ -385,7 +386,9 @@ Otras formas:
 - En VS Code: `Ctrl+Shift+B` ejecuta la tarea *LaTeX: compilar CV y cartas*.
 - En Linux o macOS: `./latex/compilar.sh` (o `./latex/compilar.sh cv-es`).
 
-Después haz commit de los `.tex` y de los PDF de la raíz: GitHub Pages publica los PDF tal como están en el repositorio.
+Al publicar, el workflow vuelve a compilar el CV con TeX Live y reemplaza los PDF de la raíz por los recién compilados, así que el sitio siempre publica lo que dicen los `.tex`; los PDF de la raíz sirven para ver el sitio en tu computadora. Haz commit de los `.tex` y, si quieres que coincidan, también de los PDF.
+
+Los años de experiencia no se escriben a mano: `\aniosdeexperiencia` (en `yaac-rl.cls`) los cuenta desde enero de 2018 hasta el día en que se compila, como `career_start` en `_data/profile.yml` para el sitio. Por eso el workflow vuelve a publicar el día 1 de cada mes.
 
 ### Editar con vista previa en VS Code
 
@@ -400,7 +403,7 @@ Al inicio de `carta-es.tex` o `carta-en.tex`:
 \puesto{Desarrollador .NET Senior}
 ```
 
-Si los dejas vacíos, la carta es genérica. Si escribes una empresa o un puesto, el script deja ese PDF en `latex/privado/` y no toca la versión genérica que publica el sitio.
+Si los dejas vacíos, la carta es genérica. Si escribes una empresa o un puesto, el script deja ese PDF en `latex/privado/` y no toca la versión genérica de la raíz.
 
 ### Referencias (versión privada)
 
@@ -415,6 +418,7 @@ Quedan en `latex/privado/` como `Rafael_Leon_Resume_ES_con_referencias.pdf` y `.
 ## Validación y publicación
 
 - Cada pull request y cada push a `main` corren el workflow `Sitio` (`.github/workflows/sitio.yml`): revisa los tipos y el formato, corre las pruebas (el laboratorio y el curso), prueba con .NET los retos de C# y cada ejercicio del curso, publica el motor de C#, compila el laboratorio y construye el sitio con el mismo motor de GitHub Pages. Aparte, el trabajo `angular-aot` compila las soluciones del curso de Angular con el compilador real.
-- En los pull requests también compila los cuatro documentos LaTeX con TeX Live. Los PDF compilados quedan como artefacto `cv-y-cartas` en la ejecución del workflow.
+- También compila los cuatro documentos LaTeX con TeX Live y pone los CV recién compilados en la raíz antes de construir el sitio. En los pull requests, los PDF quedan como artefacto `cv-y-cartas` en la ejecución del workflow.
+- El día 1 de cada mes el workflow vuelve a publicar el sitio sin que haya cambios, para que los años de experiencia del sitio y del CV estén al día. GitHub pausa los workflows programados de un repositorio público que pasa 60 días sin actividad; si eso pasa, se reactiva en Actions → Sitio → Enable workflow.
 - Al mezclar a `main`, el mismo workflow publica el sitio, solo si todo lo anterior pasó. Para eso, en *Settings → Pages → Build and deployment*, *Source* debe ser **GitHub Actions**. Para volver a publicar directo desde la rama, cambia *Source* a *Deploy from a branch* (`main`, `/ (root)`).
 - Las direcciones antiguas (`post1.html`, `Post2.html`, etc.) redirigen a las publicaciones nuevas.

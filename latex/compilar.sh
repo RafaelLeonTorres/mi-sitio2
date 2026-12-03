@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Compila los CV y las cartas de presentación con XeLaTeX y deja los PDF donde
-# los publica el sitio (versión para Linux y macOS de compilar.ps1).
+# Compila los CV y las cartas de presentación con XeLaTeX y deja los PDF en la raíz
+# del repositorio (versión para Linux y macOS de compilar.ps1). El sitio publica los CV;
+# las cartas genéricas no, se usan a mano.
 #
 # Uso, desde la carpeta del repositorio:
 #   ./latex/compilar.sh                      # los cuatro documentos
@@ -13,7 +14,7 @@ sitio_dir="$(dirname "$latex_dir")"
 build_dir="$latex_dir/build"
 privado_dir="$latex_dir/privado"
 
-# Nombre con el que el sitio publica cada PDF. No lo cambies: hay enlaces que apuntan ahí.
+# Nombre de cada PDF en la raíz. No lo cambies: el sitio enlaza los CV con estos nombres.
 pdf_del_sitio() {
   case "$1" in
     cv-es)    echo Rafael_Leon_Resume_ES.pdf ;;
@@ -64,7 +65,7 @@ for doc in "${docs[@]}"; do
   if [[ $doc == carta-* ]] && carta_personalizada "$doc.tex"; then
     cp "$build_dir/$doc.pdf" "$privado_dir/${pdf%.pdf}_personalizada.pdf"
     echo "  -> latex/privado/${pdf%.pdf}_personalizada.pdf"
-    echo "     La carta tiene empresa o puesto: no toqué la versión genérica del sitio."
+    echo "     La carta tiene empresa o puesto: no toqué la versión genérica de la raíz."
   else
     cp "$build_dir/$doc.pdf" "$sitio_dir/$pdf"
     echo "  -> $pdf"

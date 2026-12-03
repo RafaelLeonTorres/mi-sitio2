@@ -1,7 +1,9 @@
 # Reemplaza a validar-jekyll.yml. Revisa y prueba el laboratorio (TypeScript), prueba los retos de
-# C# con .NET, publica el motor de C# que corre en el navegador, compila el laboratorio, construye el
-# sitio con el mismo motor que usa GitHub Pages y, solo en main, lo publica.
-# En los pull requests no publica nada y además compila los CV y las cartas.
+# C# con .NET, publica el motor de C# que corre en el navegador, compila el laboratorio, compila el
+# CV con XeLaTeX, construye el sitio con el mismo motor que usa GitHub Pages y, solo en main, lo
+# publica. En los pull requests no publica nada y deja el CV y las cartas como artefacto.
+# El día 1 de cada mes vuelve a publicar: los años de experiencia del sitio y del CV se calculan al
+# construir, así que se mantienen al día solos.
 # El curso de SQL Server contra un SQL Server de verdad corre aparte, en sqlserver.yml.
 #
 # Requiere Settings → Pages → Build and deployment → Source: GitHub Actions.
@@ -13,6 +15,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '0 12 1 * *'
 
 permissions:
   contents: read
@@ -50,6 +54,31 @@ jobs:
 
       - name: Compilar el laboratorio
         run: npm run build
+
+      # Los PDF de la raíz son los de la última compilación local; aquí se reemplazan por los que
+      # salen de latex/ en este momento, con la cifra de años del día.
+      - name: Compilar el CV y las cartas con XeLaTeX (TeX Live completo)
+        uses: xu-cheng/latex-action@v3
+        with:
+          working_directory: latex
+          root_file: |
+            cv-es.tex
+            cv-en.tex
+            carta-es.tex
+            carta-en.tex
+          latexmk_use_xelatex: true
+
+      - name: Poner los CV recién compilados donde los enlaza el sitio
+        run: |
+          cp latex/cv-es.pdf Rafael_Leon_Resume_ES.pdf
+          cp latex/cv-en.pdf Rafael_Leon_Resume_EN.pdf
+
+      - name: Guardar el CV y las cartas para revisarlos
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cv-y-cartas
+          path: latex/*.pdf
 
       - name: Construir con el motor de GitHub Pages
         uses: actions/jekyll-build-pages@v1
@@ -108,25 +137,3 @@ jobs:
       - name: Publicar en GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
-
-  latex:
-    name: Compilar CV y cartas
-    if: github.event_name != 'push'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-      - name: Compilar con XeLaTeX (TeX Live completo)
-        uses: xu-cheng/latex-action@v3
-        with:
-          working_directory: latex
-          root_file: |
-            cv-es.tex
-            cv-en.tex
-            carta-es.tex
-            carta-en.tex
-          latexmk_use_xelatex: true
-      - name: Guardar los PDF para revisarlos
-        uses: actions/upload-artifact@v4
-        with:
-          name: cv-y-cartas
-          path: latex/*.pdf

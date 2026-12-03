@@ -1,7 +1,7 @@
 ﻿<#
 .SYNOPSIS
-  Compila los CV y las cartas de presentación con XeLaTeX y deja los PDF donde
-  los publica el sitio.
+  Compila los CV y las cartas de presentación con XeLaTeX y deja los PDF en la
+  raíz del repositorio. El sitio publica los CV; las cartas genéricas no, se usan a mano.
 
 .DESCRIPTION
   Cada documento se compila en latex\build\ y su PDF se copia a la raíz del
@@ -13,7 +13,7 @@
     carta-en.tex  -> Rafael_Leon_Carta_Presentacion_EN.pdf
 
   Si una carta tiene \empresa{...} o \puesto{...}, su PDF va a latex\privado\
-  y la versión genérica del sitio no se toca.
+  y la versión genérica de la raíz no se toca.
 
 .PARAMETER Documentos
   Qué documentos compilar (sin extensión). Por omisión, los cuatro.
@@ -42,7 +42,7 @@ $sitio   = Split-Path $latex -Parent
 $build   = Join-Path $latex 'build'
 $privado = Join-Path $latex 'privado'
 
-# Nombre con el que el sitio publica cada PDF. No lo cambies: hay enlaces que apuntan ahí.
+# Nombre de cada PDF en la raíz. No lo cambies: el sitio enlaza los CV con estos nombres.
 $pdfDelSitio = @{
     'cv-es'    = 'Rafael_Leon_Resume_ES.pdf'
     'cv-en'    = 'Rafael_Leon_Resume_EN.pdf'
@@ -109,7 +109,7 @@ try {
             $destino = Join-Path $privado ($pdfDelSitio[$doc] -replace '\.pdf$', '_personalizada.pdf')
             Copy-Pdf $pdf $destino
             Write-Host "  -> $destino" -ForegroundColor Yellow
-            Write-Host '     La carta tiene empresa o puesto: no toqué la versión genérica del sitio.'
+            Write-Host '     La carta tiene empresa o puesto: no toqué la versión genérica de la raíz.'
         }
         else {
             $destino = Join-Path $sitio $pdfDelSitio[$doc]
