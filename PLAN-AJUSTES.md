@@ -115,8 +115,8 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ### Fase 7. Entrevista (etapa B)
 
-- [ ] Angular, de 34 a 50 preguntas.
-- [ ] Temas nuevos, con 25 preguntas o más cada uno: seguridad web (OWASP, JWT, CORS e inyección), Docker y CI/CD, PostgreSQL, pruebas de integración y preguntas de comportamiento.
+- [x] Angular, de 34 a 50 preguntas: `viewChild` y `toSignal`, `@let`, entradas requeridas y `booleanAttribute`, `host`, encapsulación, rutas con `withComponentInputBinding`, guards con `RedirectCommand`, interceptores funcionales, hidratación, Vitest y `forkJoin`, revisadas contra la documentación de angular.dev.
+- [x] Temas nuevos, con 25 preguntas o más cada uno: seguridad web (27: OWASP Top 10:2025, JWT, CORS e inyección), Docker y CI/CD (26), PostgreSQL (26, comprobadas en PGlite con PostgreSQL 18), pruebas de integración (26) y preguntas de comportamiento (26). El banco queda en 713 preguntas de 20 temas. En las nuevas, la correcta es la opción más larga en un 16 % (la prueba pide menos de 40 %), y el detalle que salió de las opciones pasó a la explicación. Revisado en el navegador: los 20 temas, el modo práctica con todas las preguntas nuevas y 320 px en modo claro y oscuro, sin desbordes.
 
 ### Fase 8. Demos y videos (etapa B)
 

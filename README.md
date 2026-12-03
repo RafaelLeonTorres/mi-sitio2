@@ -326,7 +326,7 @@ En `_data/interview/questions/<tema>.yml`, con los dos idiomas y cuatro opciones
     why: "Why it is right."
 ```
 
-Un tema nuevo se agrega en `_data/interview/topics.yml` (nombre en los dos idiomas y enlaces para repasar) con su archivo en `questions/`. El tema `architecture` reúne Clean Architecture, capas, MVVM, CQRS y microservicios. `npm test` revisa que los dos idiomas estén completos, que haya al menos 50 preguntas en POO, .NET, SQL y API REST y 25 en los demás temas, y que la correcta no sea casi siempre la opción más larga. Los ids no deben cambiar sin necesidad: un intento guardado con una pregunta que ya no existe se descarta.
+Un tema nuevo se agrega en `_data/interview/topics.yml` (nombre en los dos idiomas y enlaces para repasar) con su archivo en `questions/`. El tema `architecture` reúne Clean Architecture, capas, MVVM, CQRS y microservicios. Otros temas que conviene conocer: `security` (OWASP Top 10, JWT, CORS e inyección), `docker-cicd` (contenedores y GitHub Actions), `integration-tests` (`WebApplicationFactory`, Testcontainers y Playwright) y `behavioral` (preguntas de comportamiento con el método STAR). `npm test` revisa que los dos idiomas estén completos, que haya al menos 50 preguntas en POO, .NET, SQL y API REST y 25 en los demás temas, y que la correcta no sea casi siempre la opción más larga. Los ids no deben cambiar sin necesidad: un intento guardado con una pregunta que ya no existe se descarta.
 
 ## CV y cartas de presentación (LaTeX)
 

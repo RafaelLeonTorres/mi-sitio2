@@ -1,0 +1,490 @@
+# Preguntas de PostgreSQL (comprobadas con PGlite, que trae PostgreSQL 18, y con la documentación de
+# PostgreSQL y de Npgsql). La primera opción es la correcta: el simulador revuelve las opciones al
+# mostrarlas. `code` y `lang` no se traducen.
+
+- id: pg-identity-always
+  es:
+    q: "¿Qué pasa con `INSERT INTO products (id, name) VALUES (10, 'Café')` si `id` es `GENERATED ALWAYS AS IDENTITY`?"
+    options:
+      - "Falla: un valor propio exige `OVERRIDING SYSTEM VALUE`"
+      - "Inserta el 10, y la identidad sigue desde el 11"
+      - "Ignora el 10 sin avisar y usa el siguiente valor de la secuencia"
+      - "Inserta el 10 solo si la tabla está vacía"
+    why: "Con `ALWAYS`, PostgreSQL rechaza los valores explícitos salvo con `OVERRIDING SYSTEM VALUE`; con `BY DEFAULT` los acepta. Las columnas identity son la forma del estándar SQL y se prefieren a `serial`."
+  en:
+    q: "What happens with `INSERT INTO products (id, name) VALUES (10, 'Coffee')` if `id` is `GENERATED ALWAYS AS IDENTITY`?"
+    options:
+      - "It fails: your own value requires `OVERRIDING SYSTEM VALUE`"
+      - "It inserts 10, and the identity continues from 11"
+      - "It silently ignores the 10 and uses the sequence's next value"
+      - "It inserts 10 only if the table is empty"
+    why: "With `ALWAYS`, PostgreSQL rejects explicit values unless you use `OVERRIDING SYSTEM VALUE`; with `BY DEFAULT` it accepts them. Identity columns are the SQL-standard form and are preferred over `serial`."
+
+- id: pg-mvcc
+  es:
+    q: "¿Qué hace PostgreSQL, con su control de concurrencia multiversión (MVCC), cuando actualizas una fila?"
+    options:
+      - "Crea una versión nueva de la fila; las transacciones que ya leían siguen viendo la anterior"
+      - "Sobrescribe la fila en su lugar y bloquea las lecturas hasta el `COMMIT`"
+      - "Copia la tabla completa y reemplaza la original al confirmar"
+      - "Guarda el cambio en memoria y lo escribe en la tabla solo cuando nadie la está leyendo"
+    why: "Por eso las lecturas no bloquean a las escrituras ni al revés. Las versiones viejas que ya nadie ve quedan como filas muertas hasta que `VACUUM` (o el autovacuum) libera ese espacio."
+  en:
+    q: "What does PostgreSQL do, with its multiversion concurrency control (MVCC), when you update a row?"
+    options:
+      - "It creates a new version of the row; transactions already reading still see the old one"
+      - "It overwrites the row in place and blocks reads until `COMMIT`"
+      - "It copies the whole table and replaces the original on commit"
+      - "It keeps the change in memory and writes it to the table only when nobody is reading from it"
+    why: "That is why reads do not block writes and vice versa. Old versions that nobody can see anymore remain as dead rows until `VACUUM` (or autovacuum) frees that space."
+
+- id: pg-vacuum
+  es:
+    q: "¿Qué hace un `VACUUM` normal (sin `FULL`) en PostgreSQL?"
+    options:
+      - "Marca reutilizable el espacio de filas muertas sin bloquear lecturas ni escrituras"
+      - "Reescribe la tabla completa y le devuelve al sistema operativo el espacio que liberó"
+      - "Borra las filas que nadie ha consultado en los últimos 30 días"
+      - "Reconstruye todos los índices de la tabla desde cero"
+    why: "`VACUUM FULL` sí reescribe la tabla y devuelve espacio, pero toma un bloqueo exclusivo. El autovacuum corre el `VACUUM` normal por su cuenta y también actualiza las estadísticas con `ANALYZE`."
+  en:
+    q: "What does a normal `VACUUM` (without `FULL`) do in PostgreSQL?"
+    options:
+      - "It marks the space of dead rows as reusable, without blocking reads or writes"
+      - "It rewrites the whole table and returns the space to the operating system"
+      - "It deletes the rows nobody has queried in the last 30 days"
+      - "It rebuilds every index of the table from scratch"
+    why: "`VACUUM FULL` does rewrite the table and return space, but it takes an exclusive lock. Autovacuum runs the normal `VACUUM` by itself and also updates statistics with `ANALYZE`."
+
+- id: pg-json-jsonb
+  es:
+    q: "¿Qué diferencia hay entre los tipos `json` y `jsonb`?"
+    options:
+      - "`jsonb` guarda una forma binaria ya analizada y admite índices GIN"
+      - "`jsonb` guarda el texto tal cual, con sus espacios y el orden original de las llaves"
+      - "`json` admite índices GIN y `jsonb` no"
+      - "Ninguna: `jsonb` es solo un alias de `json`"
+    why: "`json` conserva el texto exacto y lo vuelve a analizar en cada consulta; `jsonb` es más lento al insertar, pero mucho más rápido al consultar. Con llaves repetidas, `jsonb` se queda con la última."
+  en:
+    q: "What is the difference between the `json` and `jsonb` types?"
+    options:
+      - "`jsonb` stores an already parsed binary form and supports GIN indexes"
+      - "`jsonb` stores the text as is, with its spaces and the original order of its keys"
+      - "`json` supports GIN indexes and `jsonb` does not"
+      - "None: `jsonb` is just an alias of `json`"
+    why: "`json` keeps the exact text and parses it again on every query; `jsonb` is slower to insert but much faster to query. With repeated keys, `jsonb` keeps the last one."
+
+- id: pg-arrow-operators
+  lang: sql
+  code: |
+    SELECT data->'name'  AS a,
+           data->>'name' AS b
+    FROM (SELECT '{"name": "Ana"}'::jsonb AS data) AS t;
+  es:
+    q: "¿De qué tipo son las columnas `a` y `b`?"
+    options:
+      - "`a` es `jsonb` y `b` es `text`"
+      - "Las dos son `text`"
+      - "Las dos son `jsonb`"
+      - "`a` es `text` y `b` es `jsonb`"
+    why: '`->` devuelve un fragmento JSON y sirve para seguir navegando (`data->''address''->>''city''`); `->>` devuelve texto, listo para compararlo con `=` o para mostrarlo. Por eso `a` sale como `"Ana"`, con comillas, y `b` como `Ana`.'
+  en:
+    q: "What types are the columns `a` and `b`?"
+    options:
+      - "`a` is `jsonb` and `b` is `text`"
+      - "Both are `text`"
+      - "Both are `jsonb`"
+      - "`a` is `text` and `b` is `jsonb`"
+    why: '`->` returns a JSON fragment and lets you keep navigating (`data->''address''->>''city''`); `->>` returns text, ready to compare with `=` or to display. That is why `a` comes out as `"Ana"`, with quotes, and `b` as `Ana`.'
+
+- id: pg-jsonb-containment
+  es:
+    q: "¿Qué condición aprovecha un índice GIN predeterminado sobre la columna `data`, de tipo `jsonb`?"
+    options:
+      - "`WHERE data @> '{\"status\": \"active\"}'`"
+      - "`WHERE data->>'status' LIKE '%act%'`"
+      - "`WHERE lower(data::text) = 'active'`"
+      - "`WHERE length(data::text) > 10`"
+    why: "La contención `@>` es de los operadores que soporta la clase de operadores GIN predeterminada para `jsonb` (también `?`, `?|` y `?&`). Para filtrar por `data->>'status'` con `=` se puede crear un índice sobre esa expresión."
+  en:
+    q: "Which condition can use a default GIN index on the `data` column, of type `jsonb`?"
+    options:
+      - "`WHERE data @> '{\"status\": \"active\"}'`"
+      - "`WHERE data->>'status' LIKE '%act%'`"
+      - "`WHERE lower(data::text) = 'active'`"
+      - "`WHERE length(data::text) > 10`"
+    why: "Containment, `@>`, is one of the operators supported by the default GIN operator class for `jsonb` (also `?`, `?|` and `?&`). To filter on `data->>'status'` with `=`, you can create an index on that expression."
+
+- id: pg-ilike
+  es:
+    q: "En PostgreSQL, ¿qué hace `WHERE name ILIKE 'ana%'`?"
+    options:
+      - "Busca los nombres que empiezan con `ana`, sin importar mayúsculas"
+      - "Busca `ana%` de forma literal, incluido el signo de porcentaje del final"
+      - "Busca los nombres que contienen `ana` en cualquier posición"
+      - "Es un error: PostgreSQL solo tiene `LIKE`"
+    why: "`ILIKE` es una extensión de PostgreSQL. Con `LIKE`, PostgreSQL sí distingue mayúsculas en las intercalaciones deterministas, a diferencia de la intercalación predeterminada de SQL Server."
+  en:
+    q: "In PostgreSQL, what does `WHERE name ILIKE 'ana%'` do?"
+    options:
+      - "It finds names that start with `ana`, ignoring case"
+      - "It searches for `ana%` literally, including the percent sign"
+      - "It finds names that contain `ana` anywhere"
+      - "It is an error: PostgreSQL only has `LIKE`"
+    why: "`ILIKE` is a PostgreSQL extension. With `LIKE`, PostgreSQL is case-sensitive under deterministic collations, unlike SQL Server's default collation."
+
+- id: pg-identifier-case
+  es:
+    q: 'Una migración creó la tabla como `"Customers"`, entre comillas dobles. ¿Qué pasa con `SELECT * FROM Customers`?'
+    options:
+      - "Falla: sin comillas el nombre pasa a `customers`, que no existe"
+      - "Funciona, porque PostgreSQL no distingue mayúsculas en los nombres"
+      - "Funciona solo si la base se creó con una intercalación que no distingue mayúsculas"
+      - "Devuelve una tabla vacía, porque `customers` y `Customers` son dos tablas que existen a la vez"
+    why: 'PostgreSQL pasa a minúsculas los identificadores sin comillas. EF Core con Npgsql crea los nombres entre comillas y en PascalCase, salvo que uses una convención como `snake_case`. Para usar el nombre con mayúscula hay que escribirlo entre comillas: `"Customers"`.'
+  en:
+    q: 'A migration created the table as `"Customers"`, in double quotes. What happens with `SELECT * FROM Customers`?'
+    options:
+      - "It fails: without quotes the name is folded to `customers`, which does not exist"
+      - "It works, because PostgreSQL is case-insensitive with names"
+      - "It works only if the database was created with a case-insensitive collation"
+      - "It returns an empty table, because `customers` and `Customers` are two tables that both exist"
+    why: 'PostgreSQL folds unquoted identifiers to lowercase. EF Core with Npgsql creates the names in quotes and in PascalCase, unless you use a convention such as `snake_case`. To use the capitalized name you have to quote it: `"Customers"`.'
+
+- id: pg-returning
+  es:
+    q: "¿Qué devuelve `INSERT INTO orders (customer_id) VALUES (7) RETURNING id, created_at`?"
+    options:
+      - "Los valores de `id` y `created_at` que generó la base"
+      - "El número de filas insertadas"
+      - "Nada: `RETURNING` solo funciona con `UPDATE` y `DELETE`, no con `INSERT`"
+      - "Los valores que tenía la fila antes de insertarse"
+    why: "`RETURNING` evita una segunda consulta para leer la identidad o los valores predeterminados. También funciona con `UPDATE`, `DELETE` y `MERGE`; desde PostgreSQL 18 puede pedir `old` y `new`."
+  en:
+    q: "What does `INSERT INTO orders (customer_id) VALUES (7) RETURNING id, created_at` return?"
+    options:
+      - "The `id` and `created_at` values the database generated"
+      - "The number of rows inserted"
+      - "Nothing: `RETURNING` only works with `UPDATE` and `DELETE`, not with `INSERT`"
+      - "The values the row had before it was inserted"
+    why: "`RETURNING` saves a second query to read the identity or the default values. It also works with `UPDATE`, `DELETE` and `MERGE`; since PostgreSQL 18 it can ask for `old` and `new`."
+
+- id: pg-upsert-excluded
+  lang: sql
+  code: |
+    INSERT INTO customers (email, name)
+    VALUES ('ana@correo.com', 'Ana López')
+    ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name;
+  es:
+    q: "¿Qué es `EXCLUDED` en esta instrucción?"
+    options:
+      - "La fila que se intentó insertar, con los valores propuestos"
+      - "La fila que ya existía en la tabla"
+      - "Una tabla temporal con las filas que se descartaron"
+      - "Una palabra que hace que la instrucción no actualice nada"
+    why: "Si no hay conflicto, se inserta la fila; si lo hay, `EXCLUDED.name` trae el nombre nuevo y `customers.name`, el que ya estaba. `ON CONFLICT (email)` necesita un índice o una restricción única sobre `email`."
+  en:
+    q: "What is `EXCLUDED` in this statement?"
+    options:
+      - "The row that was proposed for insertion, with its values"
+      - "The row that already existed in the table"
+      - "A temporary table with the rows that were discarded"
+      - "A keyword that makes the statement update nothing"
+    why: "If there is no conflict, the row is inserted; if there is, `EXCLUDED.name` holds the new name and `customers.name` the one that was already there. `ON CONFLICT (email)` needs a unique index or constraint on `email`."
+
+- id: pg-skip-locked
+  es:
+    q: "Varios procesos toman tareas de una tabla `jobs`. ¿Qué evita que dos tomen la misma?"
+    options:
+      - "`SELECT … LIMIT 1 FOR UPDATE SKIP LOCKED` dentro de una transacción"
+      - "`SELECT … LIMIT 1` y después un `UPDATE`, sin abrir ninguna transacción"
+      - "`SELECT DISTINCT` sobre la columna `status`"
+      - "Subir el nivel de aislamiento a `READ UNCOMMITTED`"
+    why: "`FOR UPDATE` bloquea las filas elegidas y `SKIP LOCKED` hace que los demás procesos se salten las bloqueadas en lugar de esperar. Así funcionan muchas colas sobre PostgreSQL."
+  en:
+    q: "Several processes take tasks from a `jobs` table. What keeps two of them from taking the same one?"
+    options:
+      - "`SELECT … LIMIT 1 FOR UPDATE SKIP LOCKED` inside a transaction"
+      - "`SELECT … LIMIT 1` followed by an `UPDATE`, with no transaction"
+      - "`SELECT DISTINCT` on the `status` column"
+      - "Raising the isolation level to `READ UNCOMMITTED`"
+    why: "`FOR UPDATE` locks the chosen rows and `SKIP LOCKED` makes the other processes skip the locked ones instead of waiting. Many queues on PostgreSQL work this way."
+
+- id: pg-explain-analyze
+  es:
+    q: "¿Qué cuidado hay que tener con `EXPLAIN ANALYZE DELETE FROM orders WHERE …`?"
+    options:
+      - "Que `ANALYZE` la ejecuta de verdad y borra las filas"
+      - "Ninguno: `EXPLAIN` nunca ejecuta la instrucción"
+      - "Que solo funciona con `SELECT`; con `DELETE` da un error"
+      - "Que deja la tabla bloqueada hasta que se reinicia el servidor"
+    why: "`EXPLAIN` solo muestra el plan estimado; con `ANALYZE` corre la consulta y añade los tiempos y las filas reales, que es lo que permite ver dónde se equivoca el planificador. Para medir un `DELETE` sin perder los datos, envuélvelo en una transacción y haz `ROLLBACK`."
+  en:
+    q: "What do you need to watch out for with `EXPLAIN ANALYZE DELETE FROM orders WHERE …`?"
+    options:
+      - "`ANALYZE` really runs it, so the rows get deleted"
+      - "Nothing: `EXPLAIN` never executes the statement"
+      - "It only works with `SELECT`; with `DELETE` it raises an error"
+      - "It leaves the table locked until the server restarts"
+    why: "`EXPLAIN` only shows the estimated plan; with `ANALYZE` it runs the query and adds the actual times and rows, which is what lets you see where the planner is wrong. To measure a `DELETE` without losing the data, wrap it in a transaction and `ROLLBACK`."
+
+- id: pg-gin-index
+  es:
+    q: "¿Qué tipo de índice conviene para buscar dentro de arreglos, documentos `jsonb` o texto completo?"
+    options:
+      - "GIN"
+      - "B-tree"
+      - "Hash"
+      - "BRIN"
+    why: "GIN es un índice invertido: guarda cada elemento con las filas que lo contienen. B-tree, el predeterminado, sirve para igualdades, rangos y orden; BRIN, para tablas enormes ordenadas de forma natural, como registros por fecha."
+  en:
+    q: "Which index type suits searching inside arrays, `jsonb` documents or full text?"
+    options:
+      - "GIN"
+      - "B-tree"
+      - "Hash"
+      - "BRIN"
+    why: "GIN is an inverted index: it stores each element with the rows that contain it. B-tree, the default, works for equality, ranges and ordering; BRIN, for huge naturally ordered tables, such as logs by date."
+
+- id: pg-partial-index
+  es:
+    q: "¿Qué crea `CREATE INDEX ON jobs (run_at) WHERE status = 'pending'`?"
+    options:
+      - "Un índice parcial, solo con las filas pendientes"
+      - "Un índice que obliga a que todas las filas tengan `status = 'pending'`"
+      - "Un índice sobre `run_at` y `status`, en ese orden"
+      - "Un error: `CREATE INDEX` no admite `WHERE`"
+    why: "Sirve cuando las consultas siempre filtran por esa condición y las filas que la cumplen son pocas, como las tareas pendientes en una tabla con millones de tareas terminadas. En SQL Server se llaman índices filtrados. Además es más chico y más barato de mantener que uno sobre toda la tabla."
+  en:
+    q: "What does `CREATE INDEX ON jobs (run_at) WHERE status = 'pending'` create?"
+    options:
+      - "A partial index with only the pending rows"
+      - "An index that forces every row to have `status = 'pending'`"
+      - "An index on `run_at` and `status`, in that order"
+      - "An error: `CREATE INDEX` does not accept `WHERE`"
+    why: "It helps when queries always filter by that condition and few rows match it, like pending tasks in a table with millions of finished ones. In SQL Server they are called filtered indexes. It is also smaller and cheaper to maintain than one on the whole table."
+
+- id: pg-index-concurrently
+  es:
+    q: "¿Qué hace `CREATE INDEX CONCURRENTLY` en una tabla con mucho tráfico?"
+    options:
+      - "Crea el índice sin bloquear las escrituras, a cambio de tardar más"
+      - "Crea el índice con varios hilos para que termine antes, con la tabla bloqueada"
+      - "Crea el índice en otra base de datos y lo copia al terminar"
+      - "Reemplaza un índice existente sin borrarlo antes"
+    why: "Un `CREATE INDEX` normal bloquea los `INSERT`, `UPDATE` y `DELETE` mientras dura. Si la versión concurrente falla, deja un índice inválido que hay que borrar y volver a crear. Además, no se puede usar dentro de una transacción."
+  en:
+    q: "What does `CREATE INDEX CONCURRENTLY` do on a table with heavy traffic?"
+    options:
+      - "It builds the index without blocking writes, at the cost of taking longer"
+      - "It builds the index with several threads so it finishes sooner, with the table locked"
+      - "It builds the index in another database and copies it at the end"
+      - "It replaces an existing index without dropping it first"
+    why: "A normal `CREATE INDEX` blocks `INSERT`, `UPDATE` and `DELETE` while it runs. If the concurrent version fails, it leaves an invalid index that you have to drop and create again. Also, it cannot run inside a transaction."
+
+- id: pg-fk-index
+  es:
+    q: "Al declarar la llave foránea `orders.customer_id`, ¿PostgreSQL crea un índice sobre esa columna?"
+    options:
+      - "No: el índice de la llave foránea lo tienes que crear tú"
+      - "Sí, siempre crea un índice para cada llave foránea"
+      - "Sí, pero solo si la tabla tiene más de mil filas"
+      - "No, porque PostgreSQL no permite índices sobre columnas con llave foránea"
+    why: "PostgreSQL crea índices solo para las restricciones que los necesitan, como la llave primaria y `UNIQUE`; para una llave foránea, no. Sin ese índice, los `JOIN` por `customer_id` y cada `DELETE` en `customers` (que debe revisar si hay pedidos) recorren `orders` completa. EF Core sí crea índices para las llaves foráneas por convención."
+  en:
+    q: "When you declare the foreign key `orders.customer_id`, does PostgreSQL create an index on that column?"
+    options:
+      - "No: you have to create the foreign key's index yourself"
+      - "Yes, it always creates an index for each foreign key"
+      - "Yes, but only if the table has more than a thousand rows"
+      - "No, because PostgreSQL does not allow indexes on foreign key columns"
+    why: "PostgreSQL creates indexes only for the constraints that need them, such as primary keys and `UNIQUE`; not for foreign keys. Without that index, `JOIN`s on `customer_id` and every `DELETE` in `customers` (which must check for orders) scan the whole `orders` table. EF Core does create indexes for foreign keys by convention."
+
+- id: pg-transactional-ddl
+  es:
+    q: "En PostgreSQL, ¿qué pasa con un `CREATE TABLE` dentro de una transacción que termina con `ROLLBACK`?"
+    options:
+      - "Se deshace: la tabla no queda creada"
+      - "La tabla queda creada, porque el DDL confirma la transacción en cuanto corre"
+      - "Da un error: no se puede ejecutar DDL dentro de una transacción"
+      - "La tabla queda creada, pero vacía"
+    why: "En PostgreSQL casi todo el DDL es transaccional, así que una migración que falla a la mitad no deja el esquema a medias. Hay excepciones, como `CREATE INDEX CONCURRENTLY` y `CREATE DATABASE`."
+  en:
+    q: "In PostgreSQL, what happens to a `CREATE TABLE` inside a transaction that ends with `ROLLBACK`?"
+    options:
+      - "It is undone: the table is not created"
+      - "The table is created, because DDL commits the transaction as soon as it runs"
+      - "It raises an error: DDL cannot run inside a transaction"
+      - "The table is created, but empty"
+    why: "In PostgreSQL almost all DDL is transactional, so a migration that fails halfway does not leave the schema half done. There are exceptions, such as `CREATE INDEX CONCURRENTLY` and `CREATE DATABASE`."
+
+- id: pg-default-isolation
+  es:
+    q: "¿Cuál es el nivel de aislamiento predeterminado de PostgreSQL?"
+    options:
+      - "`READ COMMITTED`"
+      - "`READ UNCOMMITTED`"
+      - "`REPEATABLE READ`"
+      - "`SERIALIZABLE`"
+    why: "Cada instrucción ve los datos confirmados antes de que empiece. PostgreSQL nunca permite lecturas sucias: si pides `READ UNCOMMITTED`, se comporta como `READ COMMITTED`."
+  en:
+    q: "What is PostgreSQL's default isolation level?"
+    options:
+      - "`READ COMMITTED`"
+      - "`READ UNCOMMITTED`"
+      - "`REPEATABLE READ`"
+      - "`SERIALIZABLE`"
+    why: "Each statement sees the data committed before it started. PostgreSQL never allows dirty reads: if you ask for `READ UNCOMMITTED`, it behaves like `READ COMMITTED`."
+
+- id: pg-serialization-failure
+  es:
+    q: "Con `REPEATABLE READ`, dos transacciones actualizan la misma fila y la segunda recibe el error 40001. ¿Qué debe hacer la aplicación?"
+    options:
+      - "Reintentar la transacción completa desde el principio"
+      - "Ignorar el error: el cambio ya quedó guardado"
+      - "Hacer `COMMIT` de todos modos para forzar el cambio"
+      - "Bajar el nivel a `READ UNCOMMITTED` y repetir solo el `UPDATE`"
+    why: "En `REPEATABLE READ` y `SERIALIZABLE`, PostgreSQL aborta la transacción que entraría en conflicto («could not serialize access») en lugar de dejar un resultado incoherente. La documentación pide estar listo para reintentar."
+  en:
+    q: "With `REPEATABLE READ`, two transactions update the same row and the second gets error 40001. What should the application do?"
+    options:
+      - "Retry the whole transaction from the start"
+      - "Ignore the error: the change was already saved"
+      - "`COMMIT` anyway to force the change"
+      - "Lower the level to `READ UNCOMMITTED` and repeat only the `UPDATE`"
+    why: "In `REPEATABLE READ` and `SERIALIZABLE`, PostgreSQL aborts the transaction that would conflict (“could not serialize access”) instead of leaving an inconsistent result. The documentation says to be ready to retry."
+
+- id: pg-sequence-gaps
+  es:
+    q: "Una transacción inserta un pedido, recibe el id 41 y hace `ROLLBACK`. ¿Qué id recibe el siguiente pedido?"
+    options:
+      - "El 42: las secuencias no se deshacen y el 41 se pierde"
+      - "El 41, porque el `ROLLBACK` devuelve el número a la secuencia"
+      - "El 1, porque el `ROLLBACK` reinicia la secuencia"
+      - "Depende: PostgreSQL reutiliza el 41 si nadie más lo pidió"
+    why: "`nextval` no es transaccional, para no bloquear a las demás sesiones. Por eso una identidad no sirve para folios consecutivos sin huecos, como los de una factura."
+  en:
+    q: "A transaction inserts an order, gets id 41 and does a `ROLLBACK`. What id does the next order get?"
+    options:
+      - "42: sequences are not rolled back, so 41 is left as a gap"
+      - "41, because the `ROLLBACK` returns the number to the sequence"
+      - "1, because the `ROLLBACK` restarts the sequence"
+      - "It depends: PostgreSQL reuses 41 if nobody else requested it"
+    why: "`nextval` is not transactional, so that it does not block other sessions. That is why an identity is no good for consecutive numbers without gaps, like an invoice's."
+
+- id: pg-text-varchar
+  es:
+    q: "En PostgreSQL, ¿qué diferencia de rendimiento hay entre `text` y `varchar(100)`?"
+    options:
+      - "Ninguna: `varchar(n)` solo agrega la revisión de la longitud máxima"
+      - "`varchar(100)` es más rápido porque reserva 100 caracteres por fila"
+      - "`text` es más lento porque siempre se guarda fuera de la tabla"
+      - "`char(100)` es el más rápido de los tres, por su longitud fija"
+    why: "La documentación lo dice tal cual: no hay diferencia de rendimiento entre los tres, salvo el espacio extra de `char(n)`, que rellena con espacios. Usa `varchar(n)` cuando el límite sea una regla del negocio."
+  en:
+    q: "In PostgreSQL, what is the performance difference between `text` and `varchar(100)`?"
+    options:
+      - "None: `varchar(n)` only adds the maximum length check"
+      - "`varchar(100)` is faster because it reserves 100 characters per row"
+      - "`text` is slower because it is always stored outside the table"
+      - "`char(100)` is the fastest of the three, because of its fixed length"
+    why: "The documentation says so plainly: there is no performance difference among the three, apart from the extra space of `char(n)`, which pads with spaces. Use `varchar(n)` when the limit is a business rule."
+
+- id: pg-timestamptz
+  es:
+    q: "¿Qué guarda realmente una columna `timestamptz`?"
+    options:
+      - "Un instante en UTC; al leerlo, PostgreSQL lo muestra en la zona horaria de la sesión"
+      - "La fecha, la hora y el nombre de la zona horaria con que se insertó"
+      - "La fecha y la hora tal como se escribieron, sin ninguna conversión"
+      - "Un texto con el formato ISO 8601 que envió la aplicación"
+    why: "La zona del valor insertado se usa para convertirlo a UTC y luego se descarta. `timestamp` (sin zona) no hace ninguna conversión. Npgsql manda los `DateTime` con `Kind = Utc` a `timestamptz`."
+  en:
+    q: "What does a `timestamptz` column really store?"
+    options:
+      - "An instant in UTC; when read, PostgreSQL shows it in the session's time zone"
+      - "The date, the time and the name of the time zone it was inserted with"
+      - "The date and time exactly as written, without any conversion"
+      - "A text in the ISO 8601 format the application sent"
+    why: "The time zone of the inserted value is used to convert it to UTC and then discarded. `timestamp` (without time zone) does no conversion. Npgsql sends `DateTime` values with `Kind = Utc` to `timestamptz`."
+
+- id: pg-concat-null
+  lang: sql
+  code: |
+    SELECT 'Hola ' || NULL        AS a,
+           concat('Hola ', NULL) AS b;
+  es:
+    q: "¿Qué devuelve esta consulta?"
+    options:
+      - "`a` es `NULL` y `b` es `'Hola '`"
+      - "Las dos columnas son `'Hola '`"
+      - "Las dos columnas son `NULL`"
+      - "Da un error, porque no se puede concatenar `NULL`"
+    why: "El operador `||` devuelve `NULL` si algún operando es `NULL`, como casi todo en SQL; `concat` ignora los `NULL`. Si quieres un valor por defecto, usa `coalesce`."
+  en:
+    q: "What does this query return?"
+    options:
+      - "`a` is `NULL` and `b` is `'Hola '`"
+      - "Both columns are `'Hola '`"
+      - "Both columns are `NULL`"
+      - "It raises an error, because you cannot concatenate `NULL`"
+    why: "The `||` operator returns `NULL` if any operand is `NULL`, like almost everything in SQL; `concat` ignores `NULL`s. If you want a default value, use `coalesce`."
+
+- id: pg-distinct-on
+  lang: sql
+  code: |
+    SELECT DISTINCT ON (customer_id) customer_id, id, created_at
+    FROM orders
+    ORDER BY customer_id, created_at DESC;
+  es:
+    q: "¿Qué devuelve esta consulta?"
+    options:
+      - "El pedido más reciente de cada cliente"
+      - "El pedido más antiguo de cada cliente"
+      - "Todos los pedidos, sin repetir los que son idénticos en todas las columnas"
+      - "Un error: `DISTINCT ON` no existe en SQL"
+    why: "`DISTINCT ON`, una extensión de PostgreSQL, se queda con la primera fila de cada grupo según el `ORDER BY`, que debe empezar con las mismas expresiones. En SQL Server se resuelve con `ROW_NUMBER()`."
+  en:
+    q: "What does this query return?"
+    options:
+      - "The most recent order of each customer"
+      - "The oldest order of each customer"
+      - "All orders, without repeating the ones that are identical in every column"
+      - "An error: `DISTINCT ON` does not exist in SQL"
+    why: "`DISTINCT ON`, a PostgreSQL extension, keeps the first row of each group according to the `ORDER BY`, which must start with the same expressions. In SQL Server you solve it with `ROW_NUMBER()`."
+
+- id: pg-any-array
+  es:
+    q: "Con Npgsql, ¿cómo filtras por una lista de ids con un solo parámetro?"
+    options:
+      - "`WHERE id = ANY(@ids)`, pasando un arreglo como parámetro"
+      - "`WHERE id IN (@ids)`, pasando una cadena con los ids separados por comas"
+      - "Concatenando los ids en el texto de la consulta"
+      - "Con una consulta por id dentro de un ciclo"
+    why: "PostgreSQL tiene arreglos nativos, y Npgsql convierte un `int[]` o una `List<int>` en un parámetro de tipo arreglo. EF Core traduce `ids.Contains(x.Id)` justo así."
+  en:
+    q: "With Npgsql, how do you filter by a list of ids with a single parameter?"
+    options:
+      - "`WHERE id = ANY(@ids)`, passing an array as the parameter"
+      - "`WHERE id IN (@ids)`, passing a string with the ids separated by commas"
+      - "Concatenating the ids into the query text"
+      - "With one query per id inside a loop"
+    why: "PostgreSQL has native arrays, and Npgsql turns an `int[]` or a `List<int>` into an array parameter. EF Core translates `ids.Contains(x.Id)` exactly like that."
+
+- id: pg-connection-pool
+  es:
+    q: "¿Por qué conviene usar un pool de conexiones con PostgreSQL?"
+    options:
+      - "Porque cada conexión es un proceso del servidor y abrirla cuesta"
+      - "Porque PostgreSQL solo acepta una conexión a la vez por base de datos"
+      - "Porque sin pool las transacciones no se pueden confirmar"
+      - "Porque el pool cifra las consultas que viajan por la red"
+    why: "Además de lo que cuesta abrir cada una, miles de conexiones consumen mucha memoria. Npgsql trae un pool activado de forma predeterminada; cuando hay muchas instancias de la aplicación, se agrega un pool externo como PgBouncer delante del servidor."
+  en:
+    q: "Why should you use a connection pool with PostgreSQL?"
+    options:
+      - "Because each connection is a server process and is costly to open"
+      - "Because PostgreSQL accepts only one connection at a time per database"
+      - "Because without a pool, transactions cannot be committed"
+      - "Because the pool encrypts the queries that travel over the network"
+    why: "Besides the cost of opening each one, thousands of connections use a lot of memory. Npgsql comes with a pool enabled by default; when there are many instances of the application, you add an external pool such as PgBouncer in front of the server."

@@ -1,0 +1,497 @@
+# Preguntas de seguridad web (comprobadas con el OWASP Top 10:2025, MDN, los RFC 8725 y 9700 y la
+# documentación de ASP.NET Core y Angular). La primera opción es la correcta: el simulador revuelve
+# las opciones al mostrarlas. `code` y `lang` no se traducen.
+
+- id: sec-owasp-first
+  es:
+    q: "En el OWASP Top 10 de 2021 y en el de 2025, ¿qué categoría ocupa el primer lugar?"
+    options:
+      - "La pérdida de control de acceso (Broken Access Control)"
+      - "La inyección, que incluye la inyección SQL y el XSS"
+      - "Las fallas criptográficas, como guardar contraseñas sin cifrar"
+      - "La configuración de seguridad incorrecta en servidores y nubes"
+    why: "Ocupa el primer lugar en las dos ediciones: usuarios que ven o modifican datos que no les corresponden, por ejemplo cambiando un id en la URL. La inyección bajó al quinto lugar en 2025."
+  en:
+    q: "In the OWASP Top 10 of 2021 and of 2025, which category is in first place?"
+    options:
+      - "Broken access control"
+      - "Injection, which includes SQL injection and XSS"
+      - "Cryptographic failures, such as storing passwords unencrypted"
+      - "Security misconfiguration in servers and clouds"
+    why: "It is first in both editions: users who see or change data that is not theirs, for example by changing an id in the URL. Injection dropped to fifth place in 2025."
+
+- id: sec-supply-chain
+  es:
+    q: "¿Qué categoría del OWASP Top 10:2025 amplía lo que antes era «componentes vulnerables y desactualizados»?"
+    options:
+      - "Fallas en la cadena de suministro de software"
+      - "Diseño inseguro"
+      - "Fallas de autenticación"
+      - "Falsificación de peticiones del lado del servidor (SSRF)"
+    why: "A03:2025 cubre las dependencias con vulnerabilidades conocidas y también los compromisos al construir, distribuir o actualizar el software: paquetes maliciosos, herramientas de compilación y pipelines de CI/CD."
+  en:
+    q: 'Which category in the OWASP Top 10:2025 expands what used to be "vulnerable and outdated components"?'
+    options:
+      - "Software supply chain failures"
+      - "Insecure design"
+      - "Authentication failures"
+      - "Server-side request forgery (SSRF)"
+    why: "A03:2025 covers dependencies with known vulnerabilities and also compromises in building, distributing or updating software: malicious packages, build tools and CI/CD pipelines."
+
+- id: sec-dynamic-sql
+  lang: sql
+  code: |
+    CREATE PROCEDURE dbo.FindCustomer @name nvarchar(100) AS
+    BEGIN
+      DECLARE @sql nvarchar(max) =
+        N'SELECT * FROM Customers WHERE Name = ''' + @name + N'''';
+      EXEC (@sql);
+    END
+  es:
+    q: "¿Este procedimiento almacenado está protegido contra la inyección SQL?"
+    options:
+      - "No: concatena la entrada en SQL dinámico; hay que usar `sp_executesql` con parámetros"
+      - "Sí: todo procedimiento almacenado es inmune a la inyección SQL"
+      - "Sí, porque `@name` es `nvarchar` y SQL Server escapa las comillas al concatenar"
+      - "Solo es vulnerable si la aplicación lo llama con `CommandType.Text` en lugar de `StoredProcedure`"
+    why: "Un procedimiento protege mientras use sus parámetros como valores. Si los concatena en una cadena que luego ejecuta, el problema vuelve: `sp_executesql N'... WHERE Name = @name', N'@name nvarchar(100)', @name` lo evita."
+  en:
+    q: "Is this stored procedure protected against SQL injection?"
+    options:
+      - "No: it concatenates the input into dynamic SQL; use `sp_executesql` with parameters"
+      - "Yes: every stored procedure is immune to SQL injection"
+      - "Yes, because `@name` is `nvarchar` and SQL Server escapes quotes when concatenating"
+      - "It is only vulnerable if the application calls it with `CommandType.Text` instead of `StoredProcedure`"
+    why: "A procedure protects you as long as it uses its parameters as values. If it concatenates them into a string that it then executes, the problem is back: `sp_executesql N'... WHERE Name = @name', N'@name nvarchar(100)', @name` avoids it."
+
+- id: sec-stored-xss
+  es:
+    q: "Un comentario guardado con `<script>…</script>` se ejecuta en el navegador de cada persona que abre la página. ¿Qué ataque es?"
+    options:
+      - "XSS almacenado"
+      - "Inyección SQL"
+      - "Falsificación de peticiones entre sitios (CSRF)"
+      - "Clickjacking"
+    why: "El script viaja en los datos y el sitio lo devuelve sin codificar. Se evita codificando la salida según el contexto (HTML, atributo, JavaScript), y una Content Security Policy limita su efecto."
+  en:
+    q: "A comment saved with `<script>…</script>` runs in the browser of everyone who opens the page. Which attack is it?"
+    options:
+      - "Stored XSS"
+      - "SQL injection"
+      - "Cross-site request forgery (CSRF)"
+      - "Clickjacking"
+    why: "The script travels in the data and the site returns it without encoding. You prevent it by encoding the output for its context (HTML, attribute, JavaScript), and a Content Security Policy limits its effect."
+
+- id: sec-angular-inner-html
+  es:
+    q: 'En Angular, ¿qué pasa con un valor enlazado con `[innerHTML]="comment"` que trae un `<script>`?'
+    options:
+      - "Angular lo sanea: quita el `<script>` y el resto del marcado peligroso"
+      - "Angular lo inserta tal cual, porque `[innerHTML]` no pasa por ningún filtro"
+      - "Angular muestra el HTML como texto, con las etiquetas visibles en la página"
+      - "Angular lanza un error y el componente deja de mostrarse hasta que se recarga"
+    why: "Angular trata todo valor como no confiable y sanea el HTML que se enlaza a `[innerHTML]`. `DomSanitizer.bypassSecurityTrustHtml` desactiva esa protección: úsalo solo con contenido que controlas. En modo de desarrollo, además, avisa en la consola que quitó contenido."
+  en:
+    q: 'In Angular, what happens to a value bound with `[innerHTML]="comment"` that contains a `<script>`?'
+    options:
+      - "Angular sanitizes it: it strips `<script>` and the rest of the unsafe markup"
+      - "Angular inserts it as is, because `[innerHTML]` does not go through any filter"
+      - "Angular shows the HTML as text, with the tags visible on the page"
+      - "Angular throws an error and the component stops rendering until you reload"
+    why: "Angular treats every value as untrusted and sanitizes HTML bound to `[innerHTML]`. `DomSanitizer.bypassSecurityTrustHtml` turns that protection off: use it only with content you control. In development mode it also warns in the console that it stripped content."
+
+- id: sec-csrf
+  es:
+    q: "¿Qué aprovecha un ataque de falsificación de peticiones entre sitios (CSRF)?"
+    options:
+      - "Que el navegador añade las cookies a peticiones que inicia otro sitio"
+      - "Que el servidor no valida la longitud de los campos de los formularios"
+      - "Que el sitio muestra los comentarios de los usuarios sin codificarlos"
+      - "Que la contraseña viaja en texto plano cuando el sitio no usa HTTPS"
+    why: "Una página maliciosa hace que el navegador de la víctima envíe un formulario al sitio donde tiene sesión, y las cookies van solas. Se evita con tokens antifalsificación y cookies `SameSite`."
+  en:
+    q: "What does a cross-site request forgery (CSRF) attack exploit?"
+    options:
+      - "The browser attaches cookies to requests started by another site"
+      - "The server does not validate the length of form fields"
+      - "The site shows users' comments without encoding them"
+      - "The password travels in plain text when the site does not use HTTPS"
+    why: "A malicious page makes the victim's browser submit a form to the site where they are signed in, and the cookies go along by themselves. Anti-forgery tokens and `SameSite` cookies prevent it."
+
+- id: sec-samesite-lax
+  es:
+    q: "¿Qué hace el atributo `SameSite=Lax` en una cookie de sesión?"
+    options:
+      - "No la envía en un `POST` ni en un `fetch` que inicie otro sitio, pero sí al llegar con un enlace"
+      - "Hace que la cookie solo viaje por HTTPS, así que nunca se envía en una conexión HTTP sin cifrar"
+      - "Impide que el JavaScript de la página la lea o la cambie con `document.cookie`"
+      - "La borra en cuanto la persona cierra la pestaña o la ventana del sitio"
+    why: "Con `Lax`, la cookie viaja en las navegaciones de nivel superior con métodos seguros (como el `GET` al seguir un enlace), pero no en las subpeticiones entre sitios. `Strict` nunca la envía desde otro sitio, y `None` siempre, con `Secure` obligatorio. Solo HTTPS es `Secure`; ocultarla del JavaScript es `HttpOnly`."
+  en:
+    q: "What does the `SameSite=Lax` attribute do on a session cookie?"
+    options:
+      - "It is not sent on a `POST` or `fetch` started by another site, but it is when arriving via a link"
+      - "It makes the cookie travel only over HTTPS, so it is never sent on an unencrypted HTTP connection"
+      - "It prevents the page's JavaScript from reading or changing it with `document.cookie`"
+      - "It deletes the cookie as soon as the person closes the site's tab or window"
+    why: "With `Lax`, the cookie travels on top-level navigations with safe methods (such as the `GET` when following a link), but not on cross-site subrequests. `Strict` never sends it from another site, and `None` always does, with `Secure` required. HTTPS-only is `Secure`; hiding it from JavaScript is `HttpOnly`."
+
+- id: sec-bearer-csrf
+  es:
+    q: "¿Por qué una API que recibe el token en el encabezado `Authorization` no sufre CSRF como una que usa cookies?"
+    options:
+      - "Porque el navegador no agrega ese encabezado por su cuenta: lo pone el código de la aplicación"
+      - "Porque los tokens JWT van cifrados y otro sitio no puede leerlos"
+      - "Porque el encabezado `Authorization` solo funciona con HTTPS"
+      - "Porque CORS bloquea cualquier petición que lleve un encabezado de autenticación"
+    why: "El CSRF depende de credenciales que el navegador envía solo, como las cookies. Un token en un encabezado lo tiene que poner tu JavaScript, y otro sitio no puede leerlo. A cambio, si lo guardas donde el JavaScript lo lee, un XSS sí puede robarlo."
+  en:
+    q: "Why doesn't an API that receives the token in the `Authorization` header suffer CSRF like one that uses cookies?"
+    options:
+      - "Because the browser does not add that header by itself: the application's code sets it"
+      - "Because JWT tokens are encrypted and another site cannot read them"
+      - "Because the `Authorization` header only works over HTTPS"
+      - "Because CORS blocks any request that carries an authentication header"
+    why: "CSRF relies on credentials the browser sends by itself, like cookies. A token in a header has to be set by your JavaScript, and another site cannot read it. In exchange, if you store it where JavaScript can read it, an XSS can steal it."
+
+- id: sec-cors-credentials
+  es:
+    q: "Una API debe aceptar peticiones con cookies desde `https://app.ejemplo.com`. ¿Qué respuesta CORS es válida?"
+    options:
+      - "`Access-Control-Allow-Origin: https://app.ejemplo.com` y `Access-Control-Allow-Credentials: true`"
+      - "`Access-Control-Allow-Origin: *` y `Access-Control-Allow-Credentials: true`"
+      - "`Access-Control-Allow-Origin: *`, porque el comodín ya cubre todos los orígenes y las credenciales"
+      - "Ninguna: CORS no permite enviar cookies a otro origen"
+    why: "Con credenciales, el navegador rechaza el comodín `*`: el servidor debe nombrar el origen exacto. En ASP.NET Core, `AllowAnyOrigin()` junto con `AllowCredentials()` es una configuración insegura que no produce una respuesta CORS válida."
+  en:
+    q: "An API must accept requests with cookies from `https://app.example.com`. Which CORS response is valid?"
+    options:
+      - "`Access-Control-Allow-Origin: https://app.example.com` and `Access-Control-Allow-Credentials: true`"
+      - "`Access-Control-Allow-Origin: *` and `Access-Control-Allow-Credentials: true`"
+      - "`Access-Control-Allow-Origin: *`, because the wildcard already covers every origin and credentials"
+      - "None: CORS does not allow sending cookies to another origin"
+    why: "With credentials, the browser rejects the `*` wildcard: the server must name the exact origin. In ASP.NET Core, `AllowAnyOrigin()` together with `AllowCredentials()` is an insecure configuration that does not produce a valid CORS response."
+
+- id: sec-jwt-validation
+  es:
+    q: "Además de la firma, ¿qué debe validar una API al recibir un JWT?"
+    options:
+      - "Que no haya expirado (`exp`), quién lo emitió (`iss`) y para quién es (`aud`)"
+      - "Nada más: si la firma es válida, el token sirve para siempre"
+      - "Que el `payload` venga cifrado, porque si no cualquiera pudo crearlo"
+      - "Que la IP del cliente sea la misma desde la que se pidió el token por primera vez"
+    why: "Una firma válida solo dice que nadie cambió el token. También importa que siga vigente y que lo haya emitido tu servidor de identidad para tu API. El middleware `JwtBearer` de ASP.NET Core valida esas tres cosas de forma predeterminada."
+  en:
+    q: "Besides the signature, what should an API validate when it receives a JWT?"
+    options:
+      - "That it has not expired (`exp`), who issued it (`iss`) and who it is for (`aud`)"
+      - "Nothing else: if the signature is valid, the token works forever"
+      - "That the `payload` is encrypted, because otherwise anyone could have created it"
+      - "That the client's IP is the same one that first requested the token"
+    why: "A valid signature only says that nobody changed the token. It also matters that it is still valid and that your identity server issued it for your API. ASP.NET Core's `JwtBearer` middleware validates those three things by default."
+
+- id: sec-jwt-alg
+  es:
+    q: "¿Qué debe hacer el servidor con el campo `alg` del encabezado de un JWT?"
+    options:
+      - "Aceptar solo los algoritmos que espera y rechazar `none` y cualquier otro"
+      - "Usar el algoritmo que indique el token, para ser compatible con todos los clientes"
+      - "Ignorarlo, porque la firma se valida igual con cualquier algoritmo"
+      - "Aceptar `none` cuando el token llega por HTTPS, porque el canal ya va cifrado"
+    why: "Si el servidor confía en el `alg` del token, un atacante puede mandar `none` (sin firma) o cambiar de un algoritmo asimétrico a uno simétrico usando la llave pública como secreto. El RFC 8725 pide fijar los algoritmos permitidos."
+  en:
+    q: "What should the server do with the `alg` field in a JWT header?"
+    options:
+      - "Accept only the algorithms it expects and reject `none` and any other"
+      - "Use the algorithm the token states, to stay compatible with every client"
+      - "Ignore it, because the signature is validated the same way with any algorithm"
+      - "Accept `none` when the token arrives over HTTPS, because the channel is already encrypted"
+    why: "If the server trusts the token's `alg`, an attacker can send `none` (no signature) or switch from an asymmetric algorithm to a symmetric one, using the public key as the secret. RFC 8725 asks you to pin the allowed algorithms."
+
+- id: sec-jwt-lifetime
+  es:
+    q: "¿Por qué los tokens de acceso JWT suelen durar pocos minutos?"
+    options:
+      - "Porque, sin una lista de revocación, un token robado sirve hasta que expira"
+      - "Porque la firma de un JWT deja de verificarse después de cierto tiempo"
+      - "Porque el navegador borra los encabezados `Authorization` cada pocos minutos"
+      - "Porque los JWT largos ocupan demasiado espacio en la base de datos del servidor"
+    why: "Un JWT se valida sin consultar al servidor que lo emitió; esa es su ventaja y también su límite. Con tokens de acceso cortos y tokens de actualización (que sí se pueden revocar), un robo dura poco."
+  en:
+    q: "Why do JWT access tokens usually last only a few minutes?"
+    options:
+      - "Because, without a revocation list, a stolen token works until it expires"
+      - "Because a JWT's signature stops verifying after a certain time"
+      - "Because the browser clears `Authorization` headers every few minutes"
+      - "Because long-lived JWTs take up too much storage space in the server's database"
+    why: "A JWT is validated without asking the server that issued it; that is its advantage and also its limit. With short access tokens and refresh tokens (which can be revoked), a theft does not last long."
+
+- id: sec-refresh-rotation
+  es:
+    q: "¿Qué es la rotación de tokens de actualización (refresh tokens)?"
+    options:
+      - "Cada uso da uno nuevo y anula el anterior; reutilizar uno viejo revoca toda la cadena"
+      - "Cambiar cada mes la llave con la que el servidor firma los tokens de acceso"
+      - "Guardar el refresh token en `localStorage` y el de acceso en una cookie, e intercambiarlos"
+      - "Pedir la contraseña de nuevo cada vez que el token de acceso expira"
+    why: "Así, un refresh token robado sirve una sola vez, y su reutilización delata el robo. Lo recomienda la guía de buenas prácticas de seguridad de OAuth 2.0 (RFC 9700)."
+  en:
+    q: "What is refresh token rotation?"
+    options:
+      - "Each use issues a new token and voids the previous one; reusing an old one revokes the chain"
+      - "Changing every month the key the server uses to sign access tokens"
+      - "Storing the refresh token in `localStorage` and the access token in a cookie, and swapping them"
+      - "Asking for the password again every time the access token expires"
+    why: "That way a stolen refresh token works only once, and reusing it reveals the theft. The OAuth 2.0 security best current practice (RFC 9700) recommends it."
+
+- id: sec-token-storage
+  es:
+    q: "En una SPA, ¿qué riesgo tiene guardar el token de acceso en `localStorage`?"
+    options:
+      - "Cualquier script que corra en la página, incluido uno inyectado por XSS, puede leerlo"
+      - "El navegador lo envía solo en cada petición, lo que abre la puerta al CSRF"
+      - "Se borra al cerrar la pestaña, así que la persona tiene que volver a entrar"
+      - "Otros sitios abiertos en el mismo navegador pueden leerlo llamando a `localStorage.getItem`"
+    why: "`localStorage` es accesible desde JavaScript y no viaja solo: no hay CSRF, pero sí riesgo ante un XSS. Una cookie `HttpOnly` es lo contrario: el script no la lee, pero viaja sola y necesita protección contra CSRF. `localStorage` es por origen y persiste al cerrar."
+  en:
+    q: "In a SPA, what is the risk of storing the access token in `localStorage`?"
+    options:
+      - "Any script running on the page, including one injected through XSS, can read it"
+      - "The browser sends it by itself on every request, which opens the door to CSRF"
+      - "It is cleared when the tab closes, so the person has to sign in again"
+      - "Other sites open in the same browser can read it by calling `localStorage.getItem`"
+    why: "`localStorage` is reachable from JavaScript and is not sent automatically: there is no CSRF, but there is XSS risk. An `HttpOnly` cookie is the opposite: scripts cannot read it, but it travels by itself and needs CSRF protection. `localStorage` is per origin and persists after closing."
+
+- id: sec-password-hash
+  es:
+    q: "¿Cómo conviene guardar las contraseñas de los usuarios?"
+    options:
+      - "Con un hash lento para contraseñas, como Argon2id, bcrypt o PBKDF2, con sal"
+      - "Con SHA-256, que es rápido y no se puede revertir"
+      - "Cifradas con AES, para poder mostrárselas al usuario si las olvida"
+      - "En texto plano, pero en una tabla a la que solo tiene acceso el administrador"
+    why: "Un hash rápido como SHA-256 permite probar miles de millones de contraseñas por segundo con una GPU. Los algoritmos para contraseñas son lentos a propósito. ASP.NET Core Identity usa PBKDF2."
+  en:
+    q: "How should you store users' passwords?"
+    options:
+      - "With a slow password hash, such as Argon2id, bcrypt or PBKDF2, with a salt"
+      - "With SHA-256, which is fast and cannot be reversed"
+      - "Encrypted with AES, so you can show them to users who forget them"
+      - "In plain text, but in a table that only the database administrator can access"
+    why: "A fast hash like SHA-256 lets an attacker try billions of passwords per second on a GPU. Password algorithms are slow on purpose. ASP.NET Core Identity uses PBKDF2."
+
+- id: sec-salt
+  es:
+    q: "¿Para qué sirve la sal (salt) al calcular el hash de una contraseña?"
+    options:
+      - "Para que dos contraseñas iguales den hashes distintos"
+      - "Para poder recuperar la contraseña original a partir del hash"
+      - "Para que el hash ocupe menos espacio en la base de datos"
+      - "Para que el hash cambie cada vez que la persona inicia sesión"
+    why: "La sal es un valor aleatorio, distinto para cada contraseña, que se guarda junto al hash. No es secreta: su función es obligar al atacante a atacar cada contraseña por separado. Por eso tampoco sirven las tablas precalculadas (rainbow tables)."
+  en:
+    q: "What is the salt for when hashing a password?"
+    options:
+      - "So that two identical passwords produce different hashes"
+      - "So that the original password can be recovered from the hash"
+      - "So that the hash takes up less space in the database"
+      - "So that the hash changes every time the person signs in"
+    why: "The salt is a random value, different for each password, stored next to the hash. It is not secret: its job is to force the attacker to attack each password separately. That is also why precomputed (rainbow) tables stop working."
+
+- id: sec-hsts
+  es:
+    q: "¿Qué logra el encabezado `Strict-Transport-Security` (HSTS)?"
+    options:
+      - "Que el navegador use solo HTTPS con ese dominio, aunque se escriba `http://`"
+      - "Que el servidor cifre las cookies con una llave que solo conoce el navegador"
+      - "Que el navegador bloquee los scripts que vengan de otros dominios"
+      - "Que las respuestas no se guarden en la caché del navegador"
+    why: "Evita que un atacante en la red degrade la conexión a HTTP. En ASP.NET Core se activa con `app.UseHsts()`, normalmente solo fuera del entorno de desarrollo. La regla dura los segundos que indica `max-age`."
+  en:
+    q: "What does the `Strict-Transport-Security` (HSTS) header achieve?"
+    options:
+      - "The browser uses only HTTPS for that domain, even if someone types `http://`"
+      - "The server encrypts the cookies with a key that only the user's browser knows"
+      - "The browser blocks scripts that come from other domains"
+      - "Responses are not stored in the browser cache"
+    why: "It prevents an attacker on the network from downgrading the connection to HTTP. In ASP.NET Core you turn it on with `app.UseHsts()`, usually only outside the development environment. The rule lasts for the number of seconds given in `max-age`."
+
+- id: sec-csp
+  es:
+    q: "¿Qué hace la directiva `Content-Security-Policy: script-src 'self'`?"
+    options:
+      - "Solo permite scripts del propio origen y bloquea los scripts en línea"
+      - "Cifra los scripts del sitio para que nadie pueda leer su código"
+      - "Permite que cualquier origen cargue los scripts del sitio"
+      - "Obliga a que todos los scripts se descarguen por HTTPS, sin más restricciones"
+    why: "Una CSP le dice al navegador de dónde puede cargar recursos. Sin `'unsafe-inline'`, un `<script>` inyectado en la página no se ejecuta. Es una defensa en profundidad: no reemplaza codificar la salida."
+  en:
+    q: "What does the directive `Content-Security-Policy: script-src 'self'` do?"
+    options:
+      - "It only allows scripts from the site's own origin and blocks inline scripts"
+      - "It encrypts the site's scripts so nobody can read their code"
+      - "It allows any origin to load the site's scripts"
+      - "It requires all scripts to be downloaded over HTTPS, with no other restriction"
+    why: "A CSP tells the browser where it may load resources from. Without `'unsafe-inline'`, a `<script>` injected into the page does not run. It is defense in depth: it does not replace encoding the output."
+
+- id: sec-leaked-secret
+  es:
+    q: "Subiste por error una llave de API a un repositorio público. ¿Qué es lo primero que debes hacer?"
+    options:
+      - "Revocarla y generar una nueva, porque hay que darla por comprometida"
+      - "Borrar el commit y forzar el push: si ya no está en el historial, no pasa nada"
+      - "Hacer privado el repositorio, y con eso la llave deja de estar expuesta"
+      - "Agregar el archivo a `.gitignore` en el siguiente commit"
+    why: "Hay robots que rastrean los repositorios públicos en busca de secretos en minutos. Reescribir el historial ayuda, pero no deshace las copias que ya existen. Después, guarda los secretos fuera del código: variables de entorno, `dotnet user-secrets` en desarrollo o un gestor de secretos."
+  en:
+    q: "You accidentally pushed an API key to a public repository. What should you do first?"
+    options:
+      - "Revoke it and generate a new one, because you have to assume it is compromised"
+      - "Delete the commit and force push: if it is no longer in the history, nothing happens"
+      - "Make the repository private, and with that the key is no longer exposed"
+      - "Add the file to `.gitignore` in the next commit"
+    why: "Bots scan public repositories for secrets within minutes. Rewriting history helps, but it does not undo copies that already exist. Afterwards, keep secrets out of the code: environment variables, `dotnet user-secrets` in development or a secrets manager."
+
+- id: sec-least-privilege
+  es:
+    q: "¿Con qué usuario de base de datos debería conectarse una aplicación web?"
+    options:
+      - "Con uno que solo tenga los permisos que la aplicación necesita"
+      - "Con `sa` o con el dueño de la base, para evitar errores de permisos"
+      - "Con el mismo usuario que usan los administradores, para tener un solo acceso que vigilar"
+      - "Con un usuario sin contraseña, siempre que el servidor no sea público"
+    why: "Es el principio de mínimo privilegio: si alguien explota una inyección SQL, solo puede hacer lo que ese usuario puede. Las migraciones, que cambian el esquema, se aplican con otra identidad."
+  en:
+    q: "Which database user should a web application connect with?"
+    options:
+      - "One that has only the permissions the application needs"
+      - "`sa` or the database owner, to avoid permission errors"
+      - "The same user the administrators use, so there is only one access to watch"
+      - "A user with no password, as long as the server is not public"
+    why: "It is the principle of least privilege: if someone exploits a SQL injection, they can only do what that user can. Migrations, which change the schema, are applied with another identity."
+
+- id: sec-ssrf
+  es:
+    q: "Una función recibe una URL del usuario y el servidor la descarga para mostrar una vista previa. ¿Qué riesgo hay?"
+    options:
+      - "SSRF: el atacante hace que el servidor pida recursos de la red interna"
+      - "XSS: el contenido descargado se ejecuta en el servidor como JavaScript"
+      - "CSRF: el navegador del usuario manda sus cookies a la URL indicada"
+      - "Ninguno, porque la petición sale del servidor y no del navegador del usuario"
+    why: "El servidor suele llegar a redes y servicios que el atacante no ve. Se mitiga con una lista de destinos permitidos, bloqueando las direcciones internas y sin seguir redirecciones a ciegas. En el OWASP Top 10:2025, el SSRF quedó dentro de la pérdida de control de acceso. Un blanco típico en la nube es el servicio de metadatos en `http://169.254.169.254/`."
+  en:
+    q: "A feature receives a URL from the user and the server downloads it to show a preview. What is the risk?"
+    options:
+      - "SSRF: the attacker makes the server request resources on the internal network"
+      - "XSS: the downloaded content runs on the server as JavaScript"
+      - "CSRF: the user's browser sends its cookies to the given URL"
+      - "None, because the request leaves from the server and not from the user's browser"
+    why: "The server usually reaches networks and services the attacker cannot see. You mitigate it with an allowlist of destinations, blocking internal addresses and not following redirects blindly. In the OWASP Top 10:2025, SSRF is part of broken access control. A typical target in the cloud is the metadata service at `http://169.254.169.254/`."
+
+- id: sec-path-traversal
+  es:
+    q: "Un endpoint devuelve `File.ReadAllBytes(Path.Combine(carpeta, nombre))` con `nombre` tomado de la URL. ¿Qué ataque permite?"
+    options:
+      - "Recorrido de directorios: con `../` se pueden leer archivos fuera de la carpeta"
+      - "Inyección SQL, porque el nombre del archivo se concatena en una consulta"
+      - "Ninguno: `Path.Combine` elimina los `..` antes de unir las rutas"
+      - "Denegación de servicio, porque `ReadAllBytes` deja el archivo bloqueado para siempre"
+    why: "`Path.Combine` no valida nada (y si `nombre` es una ruta absoluta, ignora `carpeta`). Usa identificadores en lugar de nombres, o `Path.GetFileName`, y comprueba que la ruta completa siga dentro de la carpeta."
+  en:
+    q: "An endpoint returns `File.ReadAllBytes(Path.Combine(folder, name))` with `name` taken from the URL. Which attack does it allow?"
+    options:
+      - "Path traversal: with `../` someone can read files outside the folder"
+      - "SQL injection, because the file name is concatenated into a query"
+      - "None: `Path.Combine` removes `..` before joining the paths"
+      - "Denial of service, because `ReadAllBytes` leaves the file locked forever"
+    why: "`Path.Combine` validates nothing (and if `name` is an absolute path, it ignores `folder`). Use identifiers instead of names, or `Path.GetFileName`, and check that the full path stays inside the folder."
+
+- id: sec-vulnerable-packages
+  es:
+    q: "¿Cómo detectas dependencias con vulnerabilidades conocidas en un proyecto .NET y en uno de Node?"
+    options:
+      - "Con la auditoría de NuGet al restaurar (o `dotnet list package --vulnerable`) y con `npm audit`"
+      - "Revisando a mano el código fuente de cada paquete antes de instalarlo"
+      - "No hace falta: los paquetes publicados en NuGet y npm pasan antes por una revisión de seguridad"
+      - "Con `dotnet build -c Release`, que rechaza los paquetes inseguros"
+    why: "Las dos herramientas comparan las versiones instaladas con bases de vulnerabilidades publicadas. Desde .NET 8, NuGet avisa al restaurar. Dependabot puede abrir los pull requests para actualizarlas."
+  en:
+    q: "How do you detect dependencies with known vulnerabilities in a .NET project and in a Node one?"
+    options:
+      - "With NuGet audit on restore (or `dotnet list package --vulnerable`) and with `npm audit`"
+      - "By reviewing every package's source code by hand before installing it"
+      - "You don't need to: packages published on NuGet and npm go through a security review first"
+      - "With `dotnet build -c Release`, which rejects insecure packages"
+    why: "Both tools compare the installed versions against published vulnerability databases. Since .NET 8, NuGet warns on restore. Dependabot can open the pull requests to update them."
+
+- id: sec-brute-force
+  es:
+    q: "¿Qué defensa frena mejor que alguien pruebe miles de contraseñas contra tu inicio de sesión?"
+    options:
+      - "Limitar los intentos por cuenta y por IP, con bloqueo temporal y autenticación de dos factores"
+      - "Devolver un mensaje distinto cuando el usuario existe y cuando la contraseña está mal"
+      - "Cambiar la ruta del inicio de sesión cada mes"
+      - "Pedir contraseñas de 6 caracteres como máximo, para que el hash sea más rápido"
+    why: "Contra la fuerza bruta y el relleno de credenciales sirve encarecer cada intento: límites de tasa (en ASP.NET Core, `AddRateLimiter`), bloqueo tras varios fallos y MFA. Los mensajes distintos ayudan al atacante a descubrir usuarios."
+  en:
+    q: "Which defense best stops someone from trying thousands of passwords against your sign-in?"
+    options:
+      - "Limiting attempts per account and per IP, with temporary lockout and two-factor authentication"
+      - "Returning a different message when the user exists and when the password is wrong"
+      - "Changing the sign-in route every month"
+      - "Requiring passwords of at most 6 characters, so the hash is faster"
+    why: "Against brute force and credential stuffing, make every attempt expensive: rate limits (in ASP.NET Core, `AddRateLimiter`), lockout after several failures and MFA. Different messages help the attacker discover users."
+
+- id: sec-error-details
+  es:
+    q: "En producción, ¿qué debe responder una API ante una excepción no controlada?"
+    options:
+      - "Un error genérico, con un identificador para buscar el detalle en los registros"
+      - "La excepción completa con su pila de llamadas, para que el cliente pueda reportarla"
+      - "El texto de la consulta SQL que falló, para facilitar el diagnóstico"
+      - "Un `200 OK` con el cuerpo vacío, para no revelar que algo falló"
+    why: "La pila, las consultas y las rutas de archivos le dan pistas a un atacante. ASP.NET Core muestra la página de excepciones solo en desarrollo; en producción se usa `UseExceptionHandler` con `ProblemDetails`."
+  en:
+    q: "In production, what should an API return for an unhandled exception?"
+    options:
+      - "A generic error, with an identifier to look up the details in the logs"
+      - "The full exception with its stack trace, so the client can report it"
+      - "The text of the SQL query that failed, to make diagnosis easier"
+      - "A `200 OK` with an empty body, so as not to reveal that something failed"
+    why: "Stack traces, queries and file paths give an attacker clues. ASP.NET Core shows the exception page only in development; in production you use `UseExceptionHandler` with `ProblemDetails`."
+
+- id: sec-open-redirect
+  es:
+    q: "Tras iniciar sesión, la aplicación redirige a `returnUrl`, que viene en la URL. ¿Qué hay que cuidar?"
+    options:
+      - "Que sea una dirección local, por ejemplo con `LocalRedirect` o `Url.IsLocalUrl`"
+      - "Nada, porque la persona ya se autenticó y confía en el sitio"
+      - "Que `returnUrl` use HTTPS, sin importar a qué dominio apunte"
+      - "Codificarla en Base64 para que nadie pueda cambiarla"
+    why: "Si no, un enlace legítimo de tu dominio puede mandar a la persona a un sitio de phishing después de entrar (redirección abierta). `LocalRedirect` lanza una excepción si la dirección no es local."
+  en:
+    q: "After signing in, the application redirects to `returnUrl`, which comes in the URL. What do you need to check?"
+    options:
+      - "That it is a local address, for example with `LocalRedirect` or `Url.IsLocalUrl`"
+      - "Nothing, because the person already signed in and trusts the site"
+      - "That `returnUrl` uses HTTPS, no matter which domain it points to"
+      - "Encode it in Base64 so nobody can change it"
+    why: "Otherwise a legitimate link on your domain can send the person to a phishing site after signing in (an open redirect). `LocalRedirect` throws an exception if the address is not local."
+
+- id: sec-mass-assignment
+  es:
+    q: "Un endpoint hace `db.Users.Update(body)` con el cuerpo de la petición mapeado directo a la entidad `User`. ¿Qué riesgo hay?"
+    options:
+      - "Asignación masiva: el cliente puede cambiar campos como `IsAdmin`"
+      - "Ninguno, porque EF Core solo guarda las columnas que cambiaron"
+      - "Que la consulta sea lenta, porque `Update` lee la tabla completa"
+      - "Inyección SQL, porque EF Core concatena los valores del cuerpo en la consulta"
+    why: "El modelo de la petición debería ser un DTO con solo los campos que el cliente puede cambiar. Mapear el cuerpo directo a la entidad deja que el cliente fije cualquier propiedad que el modelo exponga."
+  en:
+    q: "An endpoint does `db.Users.Update(body)` with the request body mapped straight to the `User` entity. What is the risk?"
+    options:
+      - "Mass assignment: the client can change fields like `IsAdmin`"
+      - "None, because EF Core only saves the columns that changed"
+      - "The query is slow, because `Update` reads the whole table"
+      - "SQL injection, because EF Core concatenates the body's values into the query"
+    why: "The request model should be a DTO with only the fields the client may change. Mapping the body straight to the entity lets the client set any property the model exposes."
