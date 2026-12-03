@@ -26,6 +26,7 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Demos del laboratorio (TypeScript) | `labs/` (cada demo en `labs/<demo>/main.ts`) |
 | Compilación del laboratorio y su presupuesto de tamaño | `scripts/build-labs.mjs` y `scripts/budget.mjs` |
 | Plan del laboratorio | `PLAN.md` |
+| Plan de los ajustes de la auditoría de diciembre de 2026 | `PLAN-AJUSTES.md` |
 | Plan del curso interactivo de C# | `PLAN-CURSO.md` |
 | Planes de los cursos de PostgreSQL (publicado completo), SQL Server (publicado, con módulos por venir) y Angular (completo) | `PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md` |
 | Textos del laboratorio: índice y piezas compartidas (ES y EN) | `_data/labs/ui.yml` |
