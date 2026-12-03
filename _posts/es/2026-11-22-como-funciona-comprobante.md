@@ -1,11 +1,13 @@
 ---
 title: "Cómo funciona Comprobante: un generador y validador de CFDI 4.0 con .NET 11, Angular 22 y PostgreSQL"
-description: "Recorrido por un proyecto de portafolio: los archivos del SAT dentro del repositorio, catálogos en PostgreSQL con EF Core, el cálculo con los límites del Anexo 20, la cadena original y el sello, 129 reglas de validación con su código y un PDF con código QR."
+seo_title: "Cómo funciona Comprobante: CFDI 4.0 en .NET"
+description: "Un generador y validador de CFDI 4.0: catálogos del SAT en PostgreSQL, los límites del Anexo 20, el sello, 129 reglas de validación y un PDF con QR."
 lang: es
 locale: es_MX
 ref: como-funciona-comprobante
 date: 2026-11-22 12:00:00 -0600
 permalink: /blog/como-funciona-comprobante/
+image: /assets/img/blog/comprobante/og-es.png
 tags: [.NET, Angular, PostgreSQL, Docker, CFDI]
 repo: https://github.com/RafaelLeonTorres/comprobante
 ---
@@ -303,7 +305,7 @@ Solo hace falta Docker. Desde la carpeta del repositorio, `docker compose up -d 
 
 ## Lo que sigue
 
-Hay cosas que dejé fuera a propósito y que la arquitectura ya admite: el complemento de Pagos 2.0, un CLI para validar y sellar desde la terminal, publicar `Comprobante.Core` en NuGet y revisar los RFC con la librería del proyecto de validación de CURP y RFC, cuando esté lista. Y una pendiente de verdad: la prueba con un lector de pantalla, que tiene que hacer una persona.
+Hay cosas que dejé fuera a propósito y que la arquitectura ya admite: el complemento de Pagos 2.0, un CLI para validar y sellar desde la terminal, publicar `Comprobante.Core` en NuGet y revisar los RFC con [Homoclave]({{ '/blog/como-funciona-homoclave/' | relative_url }}), la librería de validación de CURP y RFC que hice después.
 
 El código está en [github.com/RafaelLeonTorres/comprobante](https://github.com/RafaelLeonTorres/comprobante).
 

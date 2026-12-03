@@ -1,11 +1,13 @@
 ---
 title: "Cómo funciona Mediateca: un gestor multimedia con .NET 11, Angular 22 y PostgreSQL"
-description: "Recorrido por un proyecto de portafolio: cuatro contenedores con un solo origen, streaming con Range, la base de datos como cola de escaneos, permisos en la consulta, metadatos de IMDb y AniList, y un reproductor con subtítulos y reescalado con WebGPU."
+seo_title: "Cómo funciona Mediateca, un gestor multimedia"
+description: "Un gestor multimedia con .NET 11, Angular 22 y PostgreSQL: streaming con Range, la base como cola de escaneos, permisos en la consulta y WebGPU."
 lang: es
 locale: es_MX
 ref: como-funciona-mediateca
 date: 2026-11-20 12:00:00 -0600
 permalink: /blog/como-funciona-mediateca/
+image: /assets/img/blog/mediateca/og-es.png
 tags: [.NET, Angular, PostgreSQL, Docker, Arquitectura]
 repo: https://github.com/RafaelLeonTorres/mediateca
 ---

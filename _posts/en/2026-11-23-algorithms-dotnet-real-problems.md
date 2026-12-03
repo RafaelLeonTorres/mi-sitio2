@@ -1,6 +1,7 @@
 ---
-title: "Algorithms in .NET with Real Problems: From the LRU Cache to Dependency Order"
-description: "Six algorithms that show up in real systems, with C# code: merging intervals, an LRU cache, the cheapest route with PriorityQueue, similar text with Levenshtein, rate limiting, and topological ordering."
+title: "Algorithms in .NET with real problems: from the LRU cache to dependency order"
+seo_title: "Algorithms in .NET with real problems"
+description: "Six algorithms from real systems in C#: intervals, an LRU cache, the cheapest route, Levenshtein, rate limiting, and topological ordering."
 lang: en
 locale: en_US
 ref: algoritmos-dotnet-problemas-reales

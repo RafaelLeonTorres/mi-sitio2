@@ -1,6 +1,7 @@
 ---
 title: "SQL Server 2025 con ejemplos: JSON nativo, expresiones regulares, vectores y búsqueda aproximada"
-description: "Lo nuevo de T-SQL en SQL Server 2025, la versión más reciente: tipo json con índices, funciones REGEXP, vectores con VECTOR_DISTANCE, EDIT_DISTANCE, el operador || y lo que sigue en vista previa. Consultas de ejemplo basadas en la documentación oficial."
+seo_title: "Novedades de SQL Server 2025 con ejemplos"
+description: "Lo nuevo de T-SQL en SQL Server 2025: el tipo json con índices, REGEXP, vectores, EDIT_DISTANCE, el operador || y lo que sigue en vista previa."
 lang: es
 locale: es_MX
 ref: novedades-sql-server-2025

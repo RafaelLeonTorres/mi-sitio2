@@ -1,6 +1,7 @@
 ---
 title: "Algoritmos en .NET con problemas reales: del caché LRU al orden de dependencias"
-description: "Seis algoritmos que aparecen en sistemas de verdad, con su código en C#: fusionar intervalos, caché LRU, ruta de menor costo con PriorityQueue, textos parecidos con Levenshtein, límite de peticiones y orden topológico."
+seo_title: "Algoritmos en .NET con problemas reales"
+description: "Seis algoritmos de sistemas reales en C#: intervalos, caché LRU, ruta de menor costo, Levenshtein, límite de peticiones y orden topológico."
 lang: es
 locale: es_MX
 ref: algoritmos-dotnet-problemas-reales

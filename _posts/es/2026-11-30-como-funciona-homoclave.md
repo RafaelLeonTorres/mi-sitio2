@@ -1,11 +1,13 @@
 ---
 title: "Cómo funciona Homoclave: validar la CURP y el RFC en .NET"
-description: "Recorrido por un proyecto de portafolio: una librería sin dependencias que explica por qué una CURP o un RFC no son válidos, las reglas de los nombres, las posiciones que los dígitos verificadores no pueden revisar y cómo se contrastó con los RFC de prueba del SAT."
+seo_title: "Cómo funciona Homoclave: CURP y RFC en .NET"
+description: "Una librería .NET sin dependencias que explica por qué una CURP o un RFC no son válidos, con las reglas de los nombres y las pruebas contra el SAT."
 lang: es
 locale: es_MX
 ref: como-funciona-homoclave
 date: 2026-11-30 09:00:00 -0600
 permalink: /blog/como-funciona-homoclave/
+image: /assets/img/blog/homoclave/og-es.png
 tags: [.NET, C#, NuGet, CURP, RFC]
 repo: https://github.com/RafaelLeonTorres/homoclave
 ---
@@ -23,13 +25,10 @@ repo: https://github.com/RafaelLeonTorres/homoclave
 
 ## Qué hay dentro de una clave
 
-```text
-CURP  RACW    050729      M     MC       SHN          A      2
-      nombre  nacimiento  sexo  entidad  consonantes  siglo  dígito
-
-RFC   GODE    561231      GR         8
-      nombre  nacimiento  homoclave  dígito
-```
+<figure>
+  <img src="{{ '/assets/img/blog/homoclave/partes-de-la-clave-es.webp' | relative_url }}" alt="La CURP RACW050729MMCSHNA2 dividida en sus partes: RACW, letras del nombre (posiciones 1 a 4); 050729, fecha de nacimiento (5 a 10); M, sexo (11); MC, entidad (12 y 13); SHN, consonantes internas (14 a 16); A, siglo (17), y 2, dígito verificador (18). Debajo, el RFC GODE561231GR8: GODE, nombre; 561231, nacimiento; GR, homoclave, y 8, dígito verificador. El carácter 17 de la CURP y la homoclave del RFC van rayados porque los asigna RENAPO o el SAT." width="780" height="392" loading="lazy">
+  <figcaption>Las partes de una CURP y de un RFC. Las rayadas no salen de los datos de la persona.</figcaption>
+</figure>
 
 Casi todo sale de los datos de la persona. Dos cosas no: el carácter 17 de la CURP, que RENAPO asigna para distinguir claves iguales (y que de paso dice el siglo: dígito hasta 1999, letra desde 2000), y la homoclave del RFC, que asigna el SAT.
 
@@ -139,8 +138,15 @@ Con el SDK de .NET 11:
 ```bash
 git clone https://github.com/RafaelLeonTorres/homoclave
 cd homoclave
-dotnet run --project samples/Homoclave.Ejemplo -- RACW050729MMCSHNA2 GODE561231GR8
+dotnet run --project samples/Homoclave.Ejemplo
 ```
+
+Sin argumentos, el ejemplo hace un recorrido por la librería; con argumentos, valida las claves que le pases (por ejemplo, `-- RACW050729MMCSHNA2 GODE561231GR8`).
+
+<figure>
+  <img src="{{ '/assets/img/blog/homoclave/ejemplo.webp' | relative_url }}" alt="Salida del ejemplo en la terminal. Validar: una CURP válida de una mujer nacida en el Estado de México; otra que no es válida porque el 31 de abril de 2005 no existe y el dígito verificador no coincide; dos RFC válidos, uno con la advertencia de que el dígito verificador no coincide, y el RFC de una persona moral. Comparar: la CURP corresponde a los datos de la persona, pero no si la entidad fuera Jalisco. Calcular: las primeras 16 posiciones de la CURP y el RFC probable." width="780" height="540" loading="lazy">
+  <figcaption>La salida del recorrido: validar, comparar con los datos de una persona y calcular.</figcaption>
+</figure>
 
 ## Lo que sigue
 

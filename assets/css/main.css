@@ -861,7 +861,9 @@ a.project-title { color: var(--ink); }
 
 .post { padding-block: clamp(2.5rem, 6vw, 4.5rem); }
 .post-header,
+.post-toc,
 .post-content,
+.post-cta,
 .post-footer {
   max-width: 46rem;
   margin-inline: auto;
@@ -953,6 +955,8 @@ a.project-title { color: var(--ink); }
   /* Un nombre largo (`IAsyncEnumerable<T>`, una URL) no debe desbordar la página en el teléfono. */
   overflow-wrap: anywhere;
 }
+/* Lo mismo con un enlace que muestra la dirección (github.com/...): se parte solo si no cabe en la línea. */
+.post-content :is(p, li) { overflow-wrap: break-word; }
 
 .post-content .highlight,
 .post-content pre { position: relative; }
@@ -1012,6 +1016,46 @@ a.project-title { color: var(--ink); }
 .more-posts { margin: 0 0 2rem; padding-left: 1.2rem; }
 .more-posts li { margin-bottom: 0.5rem; }
 .more-posts li::marker { color: var(--accent); }
+
+/* Índice de los artículos largos: cerrado, para no empujar el texto */
+.post-toc {
+  margin-bottom: 2.25rem;
+  padding: 0.85rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.post-toc summary { cursor: pointer; font-weight: 800; }
+.post-toc-count { margin-left: 0.35rem; color: var(--ink-2); font-size: 0.9rem; font-weight: 600; }
+.post-toc ol { margin: 0.85rem 0 0.2rem; padding-left: 1.35rem; }
+.post-toc li { margin-bottom: 0.3rem; }
+.post-toc li::marker { color: var(--accent); font-weight: 700; }
+
+/* Al final de cada artículo: quién lo escribió y cómo contactarlo */
+.post-cta {
+  display: flex;
+  gap: 1.15rem;
+  align-items: flex-start;
+  margin-top: 3.5rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-l);
+  background: var(--band);
+}
+.post-cta-photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.post-cta h2 { margin: 0 0 0.35rem; font-size: 1.25rem; }
+.post-cta p { margin: 0; color: var(--ink-2); }
+.post-cta .post-cta-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.post-cta-actions .btn { padding: 0.55rem 0.95rem; font-size: 0.95rem; }
+@media (max-width: 520px) {
+  .post-cta { flex-direction: column; }
+}
+.post-cta + .post-footer { margin-top: 2.5rem; }
 
 /* --- Impresión ---------------------------------------------------------- */
 @media print {

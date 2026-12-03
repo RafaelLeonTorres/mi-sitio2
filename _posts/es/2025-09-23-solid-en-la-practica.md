@@ -1,17 +1,19 @@
 ---
 title: "SOLID en la práctica: refactorizando un servicio de reportes en .NET"
-description: "Un servicio con cuatro razones para cambiar, refactorizado paso a paso con los cinco principios SOLID, inyección de dependencias y pruebas con xUnit y Moq. Incluye un ejemplo correcto del principio de Liskov."
+seo_title: "SOLID en la práctica con un servicio .NET"
+description: "Un servicio de reportes con cuatro razones para cambiar, refactorizado con los cinco principios SOLID, inyección de dependencias y pruebas con xUnit."
 lang: es
 locale: es_MX
 ref: solid-en-la-practica
 date: 2025-09-23 10:30:00 -0600
 permalink: /blog/solid-en-la-practica/
+last_modified_at: 2026-12-03 10:00:00 -0600
 tags: [SOLID, C#, Arquitectura]
 redirect_from:
   - /Post4.html
 ---
 
-SOLID no es una lista de reglas para tener más interfaces. Es una forma de bajar el costo del cambio: que agregar un formato de reporte o cambiar la base de datos toque una clase y no veinte. En lugar de cinco ejemplos aislados, en este post refactorizo un mismo servicio paso a paso.
+SOLID no es una lista de reglas para tener más interfaces. Es una forma de bajar el costo del cambio: que agregar un formato de reporte o cambiar la base de datos toque una clase y no veinte. En lugar de cinco ejemplos aislados, en este post refactorizo un mismo servicio paso a paso, con C# 15 y la inyección de dependencias de ASP.NET Core 11.
 
 ## El punto de partida
 
@@ -135,13 +137,40 @@ builder.Services.AddSingleton<IGeneradorReporte, GeneradorCsv>(); // formato nue
 builder.Services.AddScoped<ServicioReportes>();
 ```
 
+¿Y los servicios con clave de .NET 8 (`AddKeyedSingleton`)? Sirven cuando la clave se conoce al escribir el código: una clase que siempre exporta en CSV puede pedir `[FromKeyedServices(FormatoReporte.Csv)] IGeneradorReporte csv` en su constructor. Cuando el formato lo elige el usuario en cada petición, el diccionario es más claro que pedirle el servicio al contenedor a mitad del método, que esconde las dependencias de la clase.
+
+### Un decorador: agregar sin tocar
+
+El inventario se consulta cada vez que alguien abre el reporte, y la existencia no cambia tanto en un minuto. La caché se puede agregar sin editar el repositorio ni el servicio: una clase que implementa la misma interfaz, envuelve al repositorio real y agrega una sola cosa.
+
+```csharp
+public sealed class InventarioConCache(IRepositorioInventario interno, IMemoryCache cache)
+    : IRepositorioInventario
+{
+    public async Task<IReadOnlyList<FilaInventario>> ObtenerAsync(int farmaciaId, CancellationToken ct) =>
+        await cache.GetOrCreateAsync($"inventario:{farmaciaId}", entrada =>
+        {
+            entrada.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            return interno.ObtenerAsync(farmaciaId, ct);
+        }) ?? [];
+}
+```
+
+```csharp
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<RepositorioInventario>();
+builder.Services.AddScoped<IRepositorioInventario>(sp => new InventarioConCache(
+    sp.GetRequiredService<RepositorioInventario>(),
+    sp.GetRequiredService<IMemoryCache>()));
+```
+
+Aquí trabajan juntos tres principios: el repositorio no sabe que hay una caché (S), el servicio tampoco (D) y quitarla es cambiar un registro (O). Lo mismo sirve para medir tiempos, reintentar o registrar en la bitácora.
+
 ## L: sustitución de Liskov
 
 Un tipo derivado debe poder usarse donde se espera el tipo base sin que el programa se comporte de forma incorrecta. Lo importante es el **comportamiento**, no la firma: una clase puede implementar todos los métodos de una interfaz y aun así violar el principio.
 
-> En la versión anterior de este post usé el ejemplo del pingüino que hereda `Volar()` y lo deja vacío. Ese código no ilustra el principio: lo viola. Aquí va un ejemplo más realista y su corrección.
-
-Un catálogo de solo lectura que implementa un repositorio genérico:
+El ejemplo clásico del pingüino que hereda `Volar()` y lo deja vacío no ilustra el principio: lo viola. Un caso más realista es un catálogo de solo lectura que implementa un repositorio genérico:
 
 ```csharp
 public interface IRepositorio<T>
@@ -195,7 +224,11 @@ Una buena práctica es que la interfaz la defina quien la consume: el servicio d
 
 ## D: inversión de dependencias
 
-Los módulos de alto nivel no dependen de los de bajo nivel; ambos dependen de abstracciones. `ServicioReportes` no sabe si los datos vienen de SQL Server o de una API, ni si la bitácora es una tabla o un archivo. Por eso se puede probar en milisegundos, sin base de datos:
+Los módulos de alto nivel no dependen de los de bajo nivel; ambos dependen de abstracciones. `ServicioReportes` no sabe si los datos vienen de SQL Server o de una API, ni si la bitácora es una tabla o un archivo.
+
+Las dependencias llegan por el constructor primario (C# 12). Un detalle: sus parámetros no son campos `readonly`, así que nada impide reasignarlos dentro de la clase. Si el equipo quiere esa garantía, asígnalos a un campo: `private readonly IBitacora _bitacora = bitacora;`.
+
+Como todo llega por el constructor, el servicio se puede probar en milisegundos, sin base de datos:
 
 ```csharp
 public class ServicioReportesTests
@@ -226,6 +259,7 @@ public class ServicioReportesTests
 
 - Una interfaz por cada clase, sin una segunda implementación ni una prueba que la necesite, solo agrega ruido.
 - Abstrae cuando aparece el segundo caso o cuando el punto de variación es evidente, no "por si acaso".
+- No conviertas cada `switch` en una jerarquía de estrategias. Si los casos son pocos y estables, un `switch` sobre una jerarquía `closed` (C# 15) es más corto y el compilador avisa cuando falta uno; lo explico en [POO en C# moderno]({{ '/blog/poo-csharp-moderno/' | relative_url }}).
 - En un script o un servicio pequeño, la simplicidad gana. SOLID es una herramienta, no un fin.
 
 ## Checklist

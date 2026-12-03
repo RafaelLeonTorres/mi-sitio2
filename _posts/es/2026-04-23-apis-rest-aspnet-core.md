@@ -1,18 +1,20 @@
 ---
 title: "Diseño de APIs REST en ASP.NET Core: más allá del CRUD"
-description: "Las decisiones que convierten un CRUD en una API lista para producción: semántica HTTP, contratos, paginación, errores con ProblemDetails, reintentos seguros y un cliente con HttpClient bien configurado."
+seo_title: "Diseño de APIs REST en ASP.NET Core"
+description: "Lo que convierte un CRUD en una API de producción: semántica HTTP, contratos, paginación, errores con ProblemDetails y reintentos seguros."
 lang: es
 locale: es_MX
 ref: apis-rest-aspnet-core
 date: 2026-04-23 10:40:00 -0600
 permalink: /blog/apis-rest-aspnet-core/
+last_modified_at: 2026-12-03 10:00:00 -0600
 tags: [ASP.NET Core, APIs REST, C#]
 redirect_from:
   - /post1.html
   - /Post5.html
 ---
 
-Un CRUD que responde en Postman no es lo mismo que una API lista para producción. La diferencia está en decisiones pequeñas: qué código de estado devuelves, qué pasa si el cliente repite una petición, cómo paginas una tabla con millones de filas o qué recibe el cliente cuando algo falla. En este post recorro esas decisiones con ASP.NET Core 8 y 9.
+Un CRUD que responde en Postman no es lo mismo que una API lista para producción. La diferencia está en decisiones pequeñas: qué código de estado devuelves, qué pasa si el cliente repite una petición, cómo paginas una tabla con millones de filas o qué recibe el cliente cuando algo falla. En este post recorro esas decisiones con ASP.NET Core 11.
 
 ## 1. Verbos HTTP con la semántica correcta
 
@@ -90,6 +92,24 @@ Lo que vale la pena notar:
 - `CreatedAtAction` responde `201` con el encabezado `Location` apuntando al `GET` por id. Para eso tiene que existir ese endpoint; apuntar a una acción sin `id` genera una URL que no sirve.
 - El `CancellationToken` llega hasta la base de datos: si el cliente cancela, la consulta también se cancela.
 - El controlador no conoce EF Core. Solo traduce HTTP a llamadas del servicio y resultados a códigos de estado.
+
+### Con Minimal APIs
+
+Si prefieres Minimal APIs, desde .NET 10 tienen la misma validación declarativa. Con `AddValidation()`, los atributos de `CrearProductoRequest` se revisan antes de llamar al endpoint, y un dato inválido responde `400` con ProblemDetails, igual que `[ApiController]`:
+
+```csharp
+builder.Services.AddValidation();
+
+var productos = app.MapGroup("/api/v1/productos");
+
+productos.MapPost("/", async (CrearProductoRequest request, IProductoService servicio, CancellationToken ct) =>
+{
+    var creado = await servicio.CrearAsync(request, ct);
+    return TypedResults.Created($"/api/v1/productos/{creado.Id}", creado);
+});
+```
+
+`TypedResults` deja el tipo de respuesta en la firma del endpoint, así que OpenAPI documenta el `201` y su cuerpo sin anotaciones extra (lo veremos en la sección 9).
 
 ## 4. Paginación con metadatos y orden estable
 
@@ -201,7 +221,46 @@ Vale la pena en operaciones con efecto económico o difíciles de revertir: pago
 
 Incluir la versión en la ruta (`api/v1/...`) cuesta nada al principio y te salva cuando llega el primer cambio incompatible: publicas `v2` en paralelo y das una fecha para retirar `v1`. Si necesitas versionar por encabezado o *query string*, el paquete `Asp.Versioning.Mvc` resuelve ambos casos.
 
-## 8. Consumir la API desde .NET
+## 8. Límite de peticiones por cliente
+
+Una API pública sin límite queda a merced de un cliente con un error en su ciclo de reintentos, o de alguien que la recorre completa. ASP.NET Core trae el middleware de *rate limiting*; esta política le da a cada IP una cubeta de 100 fichas que se rellena cada minuto:
+
+```csharp
+builder.Services.AddRateLimiter(opciones =>
+{
+    opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opciones.AddPolicy("por-cliente", contexto =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            contexto.Connection.RemoteIpAddress?.ToString() ?? "anonimo",
+            _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = 100,
+                TokensPerPeriod = 100,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
+var app = builder.Build();
+app.UseRateLimiter();
+```
+
+El controlador la pide con `[EnableRateLimiting("por-cliente")]`, y un grupo de Minimal APIs con `.RequireRateLimiting("por-cliente")`. Cuando se acaban las fichas, la respuesta es `429 Too Many Requests` y, con `AddProblemDetails`, sale en el mismo formato que los demás errores. Detrás de un proxy o un balanceador, la IP que ves es la del proxy: configura `UseForwardedHeaders` o reparte el límite por usuario autenticado. Cómo funciona la cubeta por dentro lo cuento en [algoritmos en .NET con problemas reales]({{ '/blog/algoritmos-dotnet-problemas-reales/' | relative_url }}).
+
+## 9. El contrato, publicado con OpenAPI
+
+Desde .NET 9, ASP.NET Core genera el documento OpenAPI sin Swashbuckle, con el paquete `Microsoft.AspNetCore.OpenApi`:
+
+```csharp
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+app.MapOpenApi(); // /openapi/v1.json
+```
+
+En ASP.NET Core 11 el documento sale en OpenAPI 3.2, con los DTOs y los códigos de respuesta que declaran `TypedResults` o `[ProducesResponseType]`. Con él, el frontend genera su cliente en lugar de escribirlo a mano, y una herramienta como oasdiff puede avisar en la integración continua si un cambio rompe el contrato antes de publicarlo. La página para probar los endpoints ya no viene incluida; si la quieres, agrega Scalar o Swagger UI apuntando a ese JSON.
+
+## 10. Consumir la API desde .NET
 
 Crear un `HttpClient` nuevo en cada llamada agota los sockets bajo carga. Registra un cliente tipado con `IHttpClientFactory`:
 
@@ -242,4 +301,6 @@ public sealed class ProductosClient(HttpClient http)
 - El `CancellationToken` llega hasta la base de datos.
 - Los `POST` que pueden reintentarse aceptan `Idempotency-Key`.
 - La versión está en la ruta desde la primera publicación.
+- Los endpoints públicos tienen un límite por cliente y responden `429` con ProblemDetails.
+- El contrato se publica con OpenAPI y la integración continua avisa si un cambio lo rompe.
 - Los clientes usan `IHttpClientFactory`, un timeout explícito y una política de resiliencia.

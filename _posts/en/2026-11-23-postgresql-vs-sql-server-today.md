@@ -1,6 +1,7 @@
 ---
-title: "PostgreSQL vs SQL Server Today: Where PostgreSQL Wins and Where It Still Doesn't"
-description: "Cost, adoption, more expressive SQL, JSON, temporal constraints, extensions, and the news in PostgreSQL 18 and 19 compared with SQL Server 2025, with equivalent queries in both engines and the cases where SQL Server is still the better choice."
+title: "PostgreSQL vs SQL Server today: where PostgreSQL wins and where it still doesn't"
+seo_title: "PostgreSQL vs SQL Server today"
+description: "Cost, SQL, JSON, extensions, and the news in PostgreSQL 18 and 19 versus SQL Server 2025, with equivalent queries and when each one fits."
 lang: en
 locale: en_US
 ref: postgresql-vs-sql-server-hoy
@@ -9,7 +10,7 @@ permalink: /en/blog/postgresql-vs-sql-server-today/
 tags: [PostgreSQL, SQL Server, Databases]
 ---
 
-PostgreSQL 19 came out on November 19, 2026 and SQL Server 2025 is Microsoft's latest release. It's a good time to compare the two engines with today's data rather than with the picture from ten years ago. In my professional experience SQL Server weighs more, while my portfolio projects, [Mediateca]({{ '/en/blog/how-mediateca-works/' | relative_url }}) and [Comprobante]({{ '/en/blog/how-comprobante-works/' | relative_url }}), use PostgreSQL; this post starts from that mix.
+PostgreSQL 19 came out on November 19, 2026 and SQL Server 2025 is Microsoft's latest release. It's a good time to compare the two engines with today's data rather than with the picture from ten years ago. In my professional experience SQL Server weighs more, while my portfolio projects ([Mediateca]({{ '/en/blog/how-mediateca-works/' | relative_url }}), [Comprobante]({{ '/en/blog/how-comprobante-works/' | relative_url }}), [Reporteador]({{ '/en/blog/how-reporteador-works/' | relative_url }}), and [Cronista]({{ '/en/blog/how-cronista-works/' | relative_url }})) use PostgreSQL; this post starts from that mix.
 
 You'll see the advantages of PostgreSQL that are still real, with equivalent queries in both engines, and also where SQL Server still wins. SQL Server 2025 closed several gaps (native JSON, regular expressions, vectors), so some PostgreSQL advantages from a few years ago aren't as big anymore. The equivalent queries were run on PostgreSQL 18 and SQL Server 2022; what's exclusive to PostgreSQL 19 or SQL Server 2025 comes from the official documentation and I say so.
 

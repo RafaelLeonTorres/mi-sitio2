@@ -58,19 +58,19 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 ### Fase 2. Artículos
 
-- [ ] `overflow-wrap: anywhere` en `:not(pre) > code`, y ningún artículo desbordado a 320 y 375 px.
-- [ ] Imagen para redes de cada artículo de proyecto (1200 × 630, con el banner del proyecto) en `image:`.
-- [ ] Imágenes en el artículo de Homoclave.
-- [ ] Descripciones de 155 caracteres o menos, en los 26 artículos.
-- [ ] Títulos que quepan en el buscador: unos 60 caracteres, contando " | Rafael León".
-- [ ] "Sigue leyendo" por etiquetas, con `related` opcional.
-- [ ] Caja al final de cada artículo con el CV, el correo y LinkedIn.
-- [ ] Índice en los artículos largos (cuatro secciones o más).
-- [ ] Cierres de Comprobante, Reporteador y Cronista (es/en) sin pendientes internos.
-- [ ] Comprobante enlaza Homoclave donde habla de validar el RFC.
-- [ ] "PostgreSQL vs SQL Server hoy" enlaza también Reporteador y Cronista.
-- [ ] Títulos en inglés: minúscula de oración y coma de Oxford.
-- [ ] Los cuatro artículos antiguos (POO, Colecciones, SOLID y APIs REST), ampliados a 1,200 palabras o más y al día con .NET 11, en los dos idiomas.
+- [x] `overflow-wrap: anywhere` en `:not(pre) > code` (y `break-word` en párrafos y listas, por los enlaces que muestran la dirección), y ningún artículo desbordado a 320 y 375 px.
+- [x] Imagen para redes de cada artículo de proyecto (1200 × 630, con la imagen de su tarjeta) en `image:`. Se dibuja con `npm run og` (`scripts/og-images.mjs`) desde `_data/projects.yml`, que ahora tiene `tagline`.
+- [x] Imágenes en el artículo de Homoclave: las partes de la CURP y el RFC (es/en) y la salida real del ejemplo.
+- [x] Descripciones de 155 caracteres o menos, en los 26 artículos.
+- [x] Títulos que quepan en el buscador: unos 60 caracteres, contando " | Rafael León" (`seo_title` en el front matter).
+- [x] "Sigue leyendo" por etiquetas, con `related` opcional.
+- [x] Caja al final de cada artículo con el CV, el correo y LinkedIn.
+- [x] Índice en los artículos largos (cinco secciones o más).
+- [x] Cierres de Comprobante, Reporteador y Cronista (es/en) sin pendientes internos. También salió la nota sobre "la versión anterior de este post" en SOLID.
+- [x] Comprobante enlaza Homoclave donde habla de validar el RFC.
+- [x] "PostgreSQL vs SQL Server hoy" enlaza también Reporteador y Cronista.
+- [x] Títulos en inglés: minúscula de oración y coma de Oxford.
+- [x] Los cuatro artículos antiguos (POO, Colecciones, SOLID y APIs REST), ampliados a 1,200 palabras o más y al día con .NET 11, en los dos idiomas, con los ejemplos nuevos compilados con el SDK 11. Llevan `last_modified_at`, y el encabezado muestra "Actualizado el …".
 - [ ] Cuando Homoclave esté en nuget.org **(tú)**: quitar "Publicar el paquete en nuget.org" de su artículo (es/en) y poner la insignia de NuGet en su README.
 
 ### Fase 3. CV y cartas

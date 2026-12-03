@@ -65,7 +65,8 @@ Cada entrada de los archivos de `_data` tiene una parte `es` y otra `en`. Si cam
 ```yaml
 ---
 title: "Título del post"
-description: "Resumen de una o dos líneas."
+seo_title: "Título corto"   # opcional: el del buscador, si title no cabe (ver abajo)
+description: "Resumen de una o dos líneas."   # 155 caracteres o menos
 lang: es            # en para la versión en inglés
 locale: es_MX       # en_US para la versión en inglés
 ref: mi-post        # igual en ambas versiones
@@ -73,8 +74,17 @@ date: 2026-11-16 10:00:00 -0600
 permalink: /blog/mi-post/      # /en/blog/my-post/ en inglés
 tags: [C#, .NET]
 repo: https://github.com/RafaelLeonTorres/mi-repo   # opcional: agrega el botón "Código en GitHub"
+image: /assets/img/blog/mi-post/og-es.png   # opcional: la imagen al compartir (1200 × 630)
+related: [otro-post, uno-mas]                # opcional: refs que van primero en "Sigue leyendo"
+last_modified_at: 2026-12-03 10:00:00 -0600  # opcional: si lo cambiaste a fondo; sale "Actualizado el ..."
 ---
 ```
+
+- **Título en el buscador.** Google corta el título cerca de los 60 caracteres, y el sitio le agrega " | Rafael León" (14). Si `title` es más largo, pon en `seo_title` una versión corta: la página sigue mostrando `title` en su encabezado.
+- **Descripción.** Es el resumen del buscador y de las redes, y el texto bajo el título; más de 155 caracteres se corta.
+- **Imagen al compartir.** Sin `image`, usa la tarjeta general del sitio (`og-es.png` u `og-en.png`). Los artículos de proyecto tienen la suya, que se dibuja con `npm run og` desde `_data/projects.yml` (ver [Proyectos](#proyectos)).
+- **Títulos en inglés:** en minúscula de oración ("How Cronista works: …") y con coma de Oxford.
+- **Lo que arma la plantilla sola:** el índice plegable, si el artículo tiene cinco secciones (`##`) o más; "Sigue leyendo", con los de `related` primero y después los que comparten más etiquetas; y la caja final con el CV, el correo y LinkedIn.
 
 Escribe el contenido en Markdown. Los bloques de código con ```` ```csharp ```` se resaltan solos y los genéricos (`List<T>`) se muestran correctamente. Evita escribir `{{` o `{%` fuera de un bloque `{% raw %}`, porque Jekyll los interpreta como Liquid.
 
@@ -89,14 +99,12 @@ Las imágenes van en `assets/img/blog/<slug>/`, en WebP. En el post se ponen den
 
 ## Proyectos
 
-Cada proyecto en `_data/projects.yml` aparece como "Próximamente". Cuando uno esté listo, agrega:
+Los proyectos están en `_data/projects.yml`, en el orden de la portada; el comentario al principio del archivo explica cada campo. Los que no tienen `status` salen en la lista "En camino", solo con su descripción. Cuando uno esté listo:
 
-```yaml
-  url: https://github.com/RafaelLeonTorres/nombre-del-repo
-  status: done
-```
+1. Agrega `status: done`, `url` (el repositorio), `post` (el `ref` de su artículo), `stack`, `image` (WebP de 960 × 600 en `assets/img/proyectos/`) y, en `es` y `en`, `summary`, `tagline` e `image_alt`. Sale como tarjeta, con "Leer el artículo" y "Código"; el primero de la lista sale más grande.
+2. Dibuja la imagen para compartir su artículo con `npm run og -- NombreDelProyecto` (necesita Edge o Chrome; si no está en su lugar de siempre, su ruta va en `BROWSER`). Queda en `assets/img/blog/<proyecto>/og-es.png` y `og-en.png`; ponla en `image:` de cada versión del artículo.
 
-Si el proyecto tiene un artículo, agrega también `post` con el `ref` del post (por ejemplo, `post: como-funciona-mediateca`): el título lleva al artículo, en el idioma de la página, y aparece "Código" con el enlace al repositorio. En el artículo, `repo` en el front matter agrega el botón "Código en GitHub".
+En el artículo, `repo` en el front matter agrega el botón "Código en GitHub".
 
 ## Ver el sitio en tu computadora
 

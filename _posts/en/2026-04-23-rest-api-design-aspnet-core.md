@@ -1,16 +1,18 @@
 ---
-title: "REST API Design in ASP.NET Core: Beyond CRUD"
-description: "The decisions that turn a CRUD into a production-ready API: HTTP semantics, contracts, pagination, ProblemDetails errors, safe retries, and a well-configured HttpClient."
+title: "REST API design in ASP.NET Core: beyond CRUD"
+seo_title: "REST API design in ASP.NET Core"
+description: "What turns a CRUD into a production API: HTTP semantics, contracts, pagination, ProblemDetails errors, and safe retries."
 lang: en
 locale: en_US
 ref: apis-rest-aspnet-core
 date: 2026-04-23 10:40:00 -0600
 permalink: /en/blog/rest-api-design-aspnet-core/
+last_modified_at: 2026-12-03 10:00:00 -0600
 image: /assets/img/og-en.png
 tags: [ASP.NET Core, REST APIs, C#]
 ---
 
-A CRUD that answers in Postman is not the same as an API that is ready for production. The difference lies in small decisions: which status code you return, what happens when a client repeats a request, how you paginate a table with millions of rows, and what the client receives when something fails. This post walks through those decisions with ASP.NET Core 8 and 9.
+A CRUD that answers in Postman is not the same as an API that is ready for production. The difference lies in small decisions: which status code you return, what happens when a client repeats a request, how you paginate a table with millions of rows, and what the client receives when something fails. This post walks through those decisions with ASP.NET Core 11.
 
 ## 1. HTTP methods with the right semantics
 
@@ -88,6 +90,24 @@ Worth noticing:
 - `CreatedAtAction` returns `201` with a `Location` header that points to the `GET` by id. That endpoint has to exist; pointing to an action without an `id` produces a useless URL.
 - The `CancellationToken` flows down to the database: if the client cancels, so does the query.
 - The controller doesn't know about EF Core. It only translates HTTP into service calls and results into status codes.
+
+### With Minimal APIs
+
+If you prefer Minimal APIs, since .NET 10 they have the same declarative validation. With `AddValidation()`, the attributes on `CreateProductRequest` are checked before the endpoint runs, and invalid data returns `400` with ProblemDetails, just like `[ApiController]`:
+
+```csharp
+builder.Services.AddValidation();
+
+var products = app.MapGroup("/api/v1/products");
+
+products.MapPost("/", async (CreateProductRequest request, IProductService service, CancellationToken ct) =>
+{
+    var created = await service.CreateAsync(request, ct);
+    return TypedResults.Created($"/api/v1/products/{created.Id}", created);
+});
+```
+
+`TypedResults` puts the response type in the endpoint's signature, so OpenAPI documents the `201` and its body with no extra annotations (more on that in section 9).
 
 ## 4. Pagination with metadata and a stable order
 
@@ -199,7 +219,46 @@ It's worth it for operations with financial impact or that are hard to undo: pay
 
 Putting the version in the route (`api/v1/...`) costs nothing at first and saves you when the first breaking change arrives: you publish `v2` side by side and set a date to retire `v1`. If you need to version by header or query string, the `Asp.Versioning.Mvc` package covers both.
 
-## 8. Calling the API from .NET
+## 8. Rate limiting per client
+
+A public API without limits is at the mercy of a client with a bug in its retry loop, or of someone crawling all of it. ASP.NET Core ships rate limiting middleware; this policy gives each IP a bucket of 100 tokens that refills every minute:
+
+```csharp
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy("per-client", context =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            context.Connection.RemoteIpAddress?.ToString() ?? "anonymous",
+            _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = 100,
+                TokensPerPeriod = 100,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+            }));
+});
+
+var app = builder.Build();
+app.UseRateLimiter();
+```
+
+A controller opts in with `[EnableRateLimiting("per-client")]`, and a Minimal API group with `.RequireRateLimiting("per-client")`. When the tokens run out, the response is `429 Too Many Requests` and, with `AddProblemDetails`, it uses the same format as every other error. Behind a proxy or a load balancer, the IP you see is the proxy's: configure `UseForwardedHeaders` or partition the limit by authenticated user. How the bucket works inside is in [algorithms in .NET with real problems]({{ '/en/blog/algorithms-dotnet-real-problems/' | relative_url }}).
+
+## 9. The contract, published with OpenAPI
+
+Since .NET 9, ASP.NET Core generates the OpenAPI document without Swashbuckle, with the `Microsoft.AspNetCore.OpenApi` package:
+
+```csharp
+builder.Services.AddOpenApi();
+
+var app = builder.Build();
+app.MapOpenApi(); // /openapi/v1.json
+```
+
+In ASP.NET Core 11 the document comes out as OpenAPI 3.2, with the DTOs and the response codes declared by `TypedResults` or `[ProducesResponseType]`. With it, the frontend generates its client instead of writing it by hand, and a tool like oasdiff can flag in CI when a change breaks the contract, before it ships. The page for trying out endpoints is no longer included; if you want one, add Scalar or Swagger UI pointing at that JSON.
+
+## 10. Calling the API from .NET
 
 Creating a new `HttpClient` for every call exhausts sockets under load. Register a typed client with `IHttpClientFactory`:
 
@@ -240,4 +299,6 @@ public sealed class ProductsClient(HttpClient http)
 - The `CancellationToken` reaches the database.
 - `POST` endpoints that can be retried accept an `Idempotency-Key`.
 - The version is in the route from the first release.
+- Public endpoints have a per-client limit and return `429` with ProblemDetails.
+- The contract is published with OpenAPI, and CI warns when a change breaks it.
 - Clients use `IHttpClientFactory`, an explicit timeout, and a resilience policy.

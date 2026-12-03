@@ -1,11 +1,13 @@
 ---
 title: "How Homoclave works: validating Mexico's CURP and RFC in .NET"
-description: "A walkthrough of a portfolio project: a dependency-free library that explains why a CURP or an RFC is invalid, the naming rules, the positions the check digits can't verify, and how it was checked against the tax authority's test IDs."
+seo_title: "How Homoclave works: CURP and RFC in .NET"
+description: "A dependency-free .NET library that explains why a CURP or an RFC is invalid, with the naming rules and tests against the tax authority's IDs."
 lang: en
 locale: en_US
 ref: como-funciona-homoclave
 date: 2026-11-30 09:00:00 -0600
 permalink: /en/blog/how-homoclave-works/
+image: /assets/img/blog/homoclave/og-en.png
 tags: [.NET, C#, NuGet, CURP, RFC]
 repo: https://github.com/RafaelLeonTorres/homoclave
 ---
@@ -23,13 +25,10 @@ repo: https://github.com/RafaelLeonTorres/homoclave
 
 ## What is inside an ID
 
-```text
-CURP  RACW    050729      M     MC       SHN          A        2
-      name    birth date  sex   state    consonants   century  check
-
-RFC   GODE    561231      GR         8
-      name    birth date  homoclave  check
-```
+<figure>
+  <img src="{{ '/assets/img/blog/homoclave/partes-de-la-clave-en.webp' | relative_url }}" alt="The CURP RACW050729MMCSHNA2 split into its parts: RACW, letters from the name (positions 1 to 4); 050729, birth date (5 to 10); M, sex (11); MC, state (12 and 13); SHN, inner consonants (14 to 16); A, century (17); and 2, check digit (18). Below it, the RFC GODE561231GR8: GODE, name; 561231, birth date; GR, homoclave; and 8, check digit. Position 17 of the CURP and the RFC's homoclave are striped because the registry or the tax authority assigns them." width="780" height="366" loading="lazy">
+  <figcaption>The parts of a CURP and an RFC. The striped ones don't come from the person's data.</figcaption>
+</figure>
 
 Almost everything comes from the person's data. Two things don't: position 17 of the CURP, which the registry assigns to tell identical codes apart (and also encodes the century: a digit up to 1999, a letter from 2000 on), and the RFC's *homoclave*, assigned by the tax authority.
 
@@ -139,8 +138,15 @@ With the .NET 11 SDK:
 ```bash
 git clone https://github.com/RafaelLeonTorres/homoclave
 cd homoclave
-dotnet run --project samples/Homoclave.Ejemplo -- RACW050729MMCSHNA2 GODE561231GR8
+dotnet run --project samples/Homoclave.Ejemplo
 ```
+
+With no arguments, the sample walks through the library; with arguments, it validates the IDs you pass (for example, `-- RACW050729MMCSHNA2 GODE561231GR8`).
+
+<figure>
+  <img src="{{ '/assets/img/blog/homoclave/ejemplo.webp' | relative_url }}" alt="The sample's output in the terminal, in Spanish like the library's messages. Validate: a valid CURP of a woman born in the State of Mexico; another one that is invalid because April 31, 2005 doesn't exist and the check digit doesn't match; two valid RFCs, one with a warning that the check digit doesn't match; and a company's RFC. Compare: the CURP matches the person's data, but not if the state were Jalisco. Calculate: the first 16 positions of the CURP and the probable RFC." width="780" height="540" loading="lazy">
+  <figcaption>The walkthrough's output (the library's messages are in Spanish): validate, compare with a person's data, and calculate.</figcaption>
+</figure>
 
 ## What's next
 

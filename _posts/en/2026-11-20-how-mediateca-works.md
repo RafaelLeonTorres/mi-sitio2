@@ -1,11 +1,13 @@
 ---
-title: "How Mediateca works: a media library manager with .NET 11, Angular 22 and PostgreSQL"
-description: "A walkthrough of a portfolio project: four containers behind a single origin, streaming with Range requests, the database as a scan queue, permissions in the query, metadata from IMDb and AniList, and a player with subtitles and WebGPU upscaling."
+title: "How Mediateca works: a media library manager with .NET 11, Angular 22, and PostgreSQL"
+seo_title: "How Mediateca works: a media library manager"
+description: "A media library manager with .NET 11, Angular 22, and PostgreSQL: Range streaming, the database as a scan queue, permissions in the query, and WebGPU."
 lang: en
 locale: en_US
 ref: como-funciona-mediateca
 date: 2026-11-20 12:00:00 -0600
 permalink: /en/blog/how-mediateca-works/
+image: /assets/img/blog/mediateca/og-en.png
 tags: [.NET, Angular, PostgreSQL, Docker, Architecture]
 repo: https://github.com/RafaelLeonTorres/mediateca
 ---

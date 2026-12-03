@@ -1,11 +1,13 @@
 ---
 title: "How Cronista works: scheduled jobs with retries in .NET and PostgreSQL"
-description: "A walkthrough of a portfolio project: a queue on PostgreSQL with FOR UPDATE SKIP LOCKED, leases with heartbeats and fencing so a dead worker can't trample another, retries that survive a restart, an SSRF guard and a live Angular dashboard."
+seo_title: "How Cronista works: jobs with retries in .NET"
+description: "A queue on PostgreSQL with FOR UPDATE SKIP LOCKED, fenced leases, retries that survive a restart, and a live dashboard."
 lang: en
 locale: en_US
 ref: como-funciona-cronista
 date: 2026-12-02 09:00:00 -0600
 permalink: /en/blog/how-cronista-works/
+image: /assets/img/blog/cronista/og-en.png
 tags: [.NET, PostgreSQL, Angular, Docker, Concurrency]
 repo: https://github.com/RafaelLeonTorres/cronista
 ---
@@ -118,6 +120,6 @@ Two details you learn by using it. nginx has to serve that response unbuffered (
 
 The backend has 388 unit tests and 191 integration tests, and the dashboard has 281. The ones that matter most are the integration tests, against a real, disposable PostgreSQL 18 (Testcontainers): schedulers competing for the same occurrence, workers claiming in parallel, an expired lease that gets recovered, a "zombie" that is prevented from writing, a worker that dies mid-run, graceful shutdown and the whole retry flow by moving the clock forward. On top of that, a **smoke test** runs in CI with the five containers and through nginx: it creates a job that fails twice, checks that it was retried, that the guard blocks the metadata address, that the worker's notice travels through the database, the API and nginx all the way to the client, and that nginx sets the headers and the limits.
 
-## What's missing
+## What I left out
 
-It has no accounts or roles, no dependencies between jobs and no alerts when something fails; an overlap is skipped or allowed, but not queued. The dashboard still needs testing with a screen reader (a person has to do that) and I have to decide whether there will be a public demo. The code, the phased plan and how to run it with `docker compose up -d --build --wait` are in [the repository](https://github.com/RafaelLeonTorres/cronista).
+It has no accounts or roles, no dependencies between jobs, and no alerts when something fails; an overlap is skipped or allowed, but not queued. The code, the phased plan, and how to run it with `docker compose up -d --build --wait` are in [the repository](https://github.com/RafaelLeonTorres/cronista).

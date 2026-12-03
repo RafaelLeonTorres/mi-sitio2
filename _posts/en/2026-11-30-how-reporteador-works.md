@@ -1,11 +1,13 @@
 ---
-title: "How Reporteador works: PDF and Excel reports with .NET 11, Angular 22 and PostgreSQL"
-description: "A walkthrough of a portfolio project: one engine for the preview, the PDF and the Excel file, SQL that can't be injected, percentages that are never averaged, SUBTOTAL formulas and native charts with Open XML, and how much tagging a PDF weighs."
+title: "How Reporteador works: PDF and Excel reports with .NET 11, Angular 22, and PostgreSQL"
+seo_title: "How Reporteador works: PDF and Excel in .NET"
+description: "PDF and Excel reports from a single engine: SQL that can't be injected, percentages never averaged, SUBTOTAL formulas, and native charts."
 lang: en
 locale: en_US
 ref: como-funciona-reporteador
 date: 2026-11-30 08:00:00 -0600
 permalink: /en/blog/how-reporteador-works/
+image: /assets/img/blog/reporteador/og-en.png
 tags: [.NET, Angular, PostgreSQL, Docker, Excel, PDF]
 repo: https://github.com/RafaelLeonTorres/reporteador
 ---
@@ -190,7 +192,7 @@ All you need is Docker. From the repository folder, `docker compose up -d --buil
 
 ## What's next
 
-Left out on purpose: uploading your own CSV or Excel as a source, server-side saved reports with users and scheduled delivery, and pivot tables. And one real to-do: testing with a screen reader, which a person has to do.
+Left out on purpose: uploading your own CSV or Excel as a source, server-side saved reports with users and scheduled delivery, and pivot tables.
 
 The code is at [github.com/RafaelLeonTorres/reporteador](https://github.com/RafaelLeonTorres/reporteador).
 

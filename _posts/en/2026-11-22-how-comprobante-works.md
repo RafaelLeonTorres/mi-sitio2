@@ -1,11 +1,13 @@
 ---
-title: "How Comprobante works: a CFDI 4.0 builder and validator with .NET 11, Angular 22 and PostgreSQL"
-description: "A walkthrough of a portfolio project: the SAT's files inside the repository, catalogs in PostgreSQL with EF Core, calculations with the Annex 20 limits, the original string and the seal, 129 validation rules with their codes, and a PDF with a QR code."
+title: "How Comprobante works: a CFDI 4.0 builder and validator with .NET 11, Angular 22, and PostgreSQL"
+seo_title: "How Comprobante works: CFDI 4.0 in .NET"
+description: "A CFDI 4.0 builder and validator: the SAT's catalogs in PostgreSQL, the Annex 20 limits, the seal, 129 validation rules, and a PDF with a QR code."
 lang: en
 locale: en_US
 ref: como-funciona-comprobante
 date: 2026-11-22 12:00:00 -0600
 permalink: /en/blog/how-comprobante-works/
+image: /assets/img/blog/comprobante/og-en.png
 tags: [.NET, Angular, PostgreSQL, Docker, CFDI]
 repo: https://github.com/RafaelLeonTorres/comprobante
 ---
@@ -303,7 +305,7 @@ All you need is Docker. From the repository folder, `docker compose up -d --buil
 
 ## What's next
 
-Some things I left out on purpose and that the architecture already supports: the Payments 2.0 complement, a CLI to validate and seal from the terminal, publishing `Comprobante.Core` on NuGet and checking taxpayer IDs with the library from the CURP and RFC validation project, once it's ready. And one real pending item: the screen reader test, which has to be done by a person.
+Some things I left out on purpose and that the architecture already supports: the Payments 2.0 complement, a CLI to validate and seal from the terminal, publishing `Comprobante.Core` on NuGet, and checking taxpayer IDs with [Homoclave]({{ '/en/blog/how-homoclave-works/' | relative_url }}), the CURP and RFC validation library I built afterwards.
 
 The code is at [github.com/RafaelLeonTorres/comprobante](https://github.com/RafaelLeonTorres/comprobante).
 

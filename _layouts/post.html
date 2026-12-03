@@ -2,8 +2,13 @@
 layout: default
 ---
 {%- assign t = site.data.ui[page.lang] -%}
+{%- assign profile = site.data.profile -%}
 {%- assign words = content | strip_html | number_of_words -%}
 {%- assign minutes = words | divided_by: 200 | plus: 1 -%}
+{%- comment -%} Índice: las secciones (h2) del artículo, que kramdown escribe como <h2 id="...">. Solo en los
+    artículos con cinco secciones o más. {%- endcomment -%}
+{%- assign toc_chunks = content | split: '<h2 id="' -%}
+{%- assign toc_size = toc_chunks.size | minus: 1 -%}
 <article class="post">
   <div class="wrap">
     <header class="post-header">
@@ -17,21 +22,71 @@ layout: default
       {%- endif %}
       <p class="post-meta">
         <time datetime="{{ page.date | date_to_xmlschema }}">{% include date.html date=page.date %}</time>
+        {%- if page.last_modified_at %}
+        <span>{{ t.posts.updated }} <time datetime="{{ page.last_modified_at | date_to_xmlschema }}">{% include date.html date=page.last_modified_at %}</time></span>
+        {%- endif %}
         <span>{{ minutes }} {{ t.posts.reading }}</span>
         {%- for tag in page.tags %}<span class="tag">{{ tag }}</span>{% endfor %}
       </p>
     </header>
+    {%- if toc_size >= 5 %}
+    <details class="post-toc">
+      <summary>{{ t.posts.toc }} <span class="post-toc-count">{{ toc_size }} {{ t.posts.toc_sections }}</span></summary>
+      <ol>
+        {%- for chunk in toc_chunks offset: 1 %}
+        {%- assign toc_id = chunk | split: '"' | first %}
+        {%- assign toc_text = chunk | split: '</h2>' | first | remove_first: toc_id | remove_first: '">' | strip_html | strip %}
+        <li><a href="#{{ toc_id }}">{{ toc_text }}</a></li>
+        {%- endfor %}
+      </ol>
+    </details>
+    {%- endif %}
     <div class="post-content">
 {{ content }}
     </div>
+    <aside class="post-cta" aria-labelledby="post-cta-title">
+      <picture>
+        <source srcset="{{ '/assets/img/rafael-leon.webp' | relative_url }}" type="image/webp">
+        <img class="post-cta-photo" src="{{ '/assets/img/rafael-leon.jpg' | relative_url }}" alt="" width="64" height="64" loading="lazy">
+      </picture>
+      <div>
+        <h2 id="post-cta-title">{{ t.posts.cta_title }}</h2>
+        <p>{{ t.posts.cta_text }}</p>
+        <p class="post-cta-actions">
+          <a class="btn btn-primary" href="{{ profile.cv[page.lang] | relative_url }}" download>{% include icon.html name="download" %}{{ t.hero.cta_cv }}</a>
+          <a class="btn btn-secondary" href="mailto:{{ profile.email }}">{% include icon.html name="mail" %}{{ t.hero.cta_contact }}</a>
+          <a class="btn btn-secondary" href="{{ profile.linkedin }}" target="_blank" rel="me noopener">{% include icon.html name="linkedin" %}LinkedIn</a>
+        </p>
+      </div>
+    </aside>
     <footer class="post-footer">
-      {%- assign others = site.posts | where: "lang", page.lang %}
+      {%- comment -%} Sigue leyendo: primero los que pone `related` (refs, en orden); después los que comparten más
+          etiquetas con este (tres o más, dos, una) y, si faltan, los más recientes. Cuatro en total. {%- endcomment -%}
+      {%- assign same_lang = site.posts | where: "lang", page.lang %}
+      {%- assign picked = "" | split: "" %}
+      {%- for ref in page.related %}
+      {%- assign r = same_lang | where: "ref", ref | first %}
+      {%- if r %}{% assign picked = picked | push: r %}{% endif %}
+      {%- endfor %}
+      {%- assign by3 = "" | split: "" %}
+      {%- assign by2 = "" | split: "" %}
+      {%- assign by1 = "" | split: "" %}
+      {%- assign rest = "" | split: "" %}
+      {%- for p in same_lang %}
+      {%- if p.url == page.url %}{% continue %}{% endif %}
+      {%- if page.related contains p.ref %}{% continue %}{% endif %}
+      {%- assign shared = 0 %}
+      {%- for tag in p.tags %}{% if page.tags contains tag %}{% assign shared = shared | plus: 1 %}{% endif %}{% endfor %}
+      {%- if shared >= 3 %}{% assign by3 = by3 | push: p %}
+      {%- elsif shared == 2 %}{% assign by2 = by2 | push: p %}
+      {%- elsif shared == 1 %}{% assign by1 = by1 | push: p %}
+      {%- else %}{% assign rest = rest | push: p %}{% endif %}
+      {%- endfor %}
+      {%- assign more = picked | concat: by3 | concat: by2 | concat: by1 | concat: rest %}
       <h2>{{ t.posts.more }}</h2>
       <ul class="more-posts">
-        {%- for p in others limit: 4 %}
-        {%- if p.url != page.url %}
+        {%- for p in more limit: 4 %}
         <li><a href="{{ p.url | relative_url }}">{{ p.title }}</a></li>
-        {%- endif %}
         {%- endfor %}
       </ul>
       <p><a class="crumb" href="{{ t.blog_url | relative_url }}">{% include icon.html name="arrow-left" %}{{ t.posts.back }}</a></p>

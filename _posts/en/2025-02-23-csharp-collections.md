@@ -1,16 +1,18 @@
 ---
-title: "C# Collections: Choosing by Cost and Concurrency"
-description: "What each operation costs in List, Dictionary, HashSet, queues, and concurrent collections, when to use Channel or FrozenDictionary, and a real N+1 problem solved with a dictionary."
+title: "C# collections: choosing by cost and concurrency"
+seo_title: "C# collections: cost and concurrency"
+description: "What each operation costs in List, Dictionary, HashSet, and concurrent collections, when to use Channel or FrozenDictionary, and an N+1 fixed."
 lang: en
 locale: en_US
 ref: colecciones-csharp
 date: 2025-02-23 10:20:00 -0600
 permalink: /en/blog/csharp-collections/
+last_modified_at: 2026-12-03 10:00:00 -0600
 image: /assets/img/og-en.png
 tags: [C#, .NET, Performance]
 ---
 
-You choose a collection by the operations you will run most often, not by habit. `List<T>` is an excellent default, but searching it inside a loop can turn a process that takes seconds into one that takes minutes. This post summarizes what each operation costs and when a different structure pays off.
+You choose a collection by the operations you will run most often, not by habit. `List<T>` is an excellent default, but searching it inside a loop can turn a process that takes seconds into one that takes minutes. This post summarizes what each operation costs, when a different structure pays off, and what recent versions added, up to .NET 11.
 
 ## What each operation costs
 
@@ -20,10 +22,26 @@ You choose a collection by the operations you will run most often, not by habit.
 | `Dictionary<TKey, TValue>` | Average O(1) by key | Average O(1) | Average O(1) | Lookups by key |
 | `HashSet<T>` | Average O(1) | Average O(1) | Average O(1) | Membership and duplicates |
 | `SortedDictionary<TKey, TValue>` | O(log n) | O(log n) | O(log n) | Keys that must stay sorted |
+| `OrderedDictionary<TKey, TValue>` | Average O(1) by key and by index | O(1) at the end | O(n) | Keys in the order they arrived |
 | `Queue<T>` / `Stack<T>` | — | O(1) | O(1) | FIFO / LIFO processing |
 | `PriorityQueue<TElement, TPriority>` | O(1) for the top item | O(log n) | O(log n) | Processing by priority |
 
 The "average O(1)" of dictionaries depends on a good `GetHashCode`. With string keys, always set the comparer (`StringComparer.Ordinal` or `OrdinalIgnoreCase`) instead of relying on the default.
+
+`OrderedDictionary<TKey, TValue>` arrived in .NET 9 as the generic version of the old `OrderedDictionary`: it looks up by key like any dictionary and also keeps insertion order, which `Dictionary` doesn't promise. It fits the steps of a process or the columns of a report:
+
+```csharp
+var steps = new OrderedDictionary<string, TimeSpan>(StringComparer.Ordinal)
+{
+    ["Download"] = TimeSpan.FromSeconds(4),
+    ["Validate"] = TimeSpan.FromSeconds(1),
+    ["Load"] = TimeSpan.FromSeconds(9),
+};
+
+steps["Validate"] = TimeSpan.FromSeconds(2);      // updating keeps the order
+Console.WriteLine(string.Join(" → ", steps.Keys)); // Download → Validate → Load
+Console.WriteLine(steps.IndexOf("Load"));          // 2
+```
 
 ## A real case: an N+1 solved with a dictionary
 
@@ -65,7 +83,7 @@ EF Core translates `ids.Contains(...)` into a single parameterized query (depend
 When validating a bulk upload, finding repeated keys with `List.Contains` is O(n²). `HashSet<T>.Add` returns `false` if the item already existed, so the check takes a single pass:
 
 ```csharp
-var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+HashSet<string> keys = [with(StringComparer.OrdinalIgnoreCase)];
 
 foreach (var row in excelRows)
 {
@@ -73,6 +91,21 @@ foreach (var row in excelRows)
         errors.Add($"Row {row.Number}: the key {row.Key} is duplicated.");
 }
 ```
+
+The first line uses something new in C# 15: with `with(...)` at the start, a collection expression passes arguments to the constructor, so the comparer no longer forces you out of the short syntax. The same goes for capacity: `List<ReportRow> rows = [with(capacity: movements.Count)];`.
+
+## Counting and summing without building the dictionary by hand
+
+Many dictionaries exist only to count or sum by key. Since .NET 9, LINQ has `CountBy` and `AggregateBy`, which do it in a single pass and without `GroupBy`'s groups, which keep every element of each key in memory:
+
+```csharp
+foreach (var (type, count) in movements.CountBy(m => m.Type))
+    Console.WriteLine($"{type}: {count}");   // In: 1, Out: 2, Adjustment: 1
+
+var balances = movements.AggregateBy(m => m.Code, 0m, (balance, m) => balance + m.Quantity);
+```
+
+And if you need the row number while iterating, `Index()` gives it to you without a separate counter: `foreach (var (number, row) in rows.Index())`.
 
 ## Queues, stacks, and priorities
 
@@ -119,7 +152,23 @@ await foreach (var next in channel.Reader.ReadAllAsync(ct))
 }
 ```
 
-One warning: when contention is low, a plain `Dictionary` guarded by a `lock` is usually simpler and faster. Concurrent collections are not something to use "just in case."
+One warning: when contention is low, a plain `Dictionary` guarded by a `lock` is usually simpler and faster. Concurrent collections are not something to use "just in case." Since .NET 9, the lock has its own type, `System.Threading.Lock`, which is more efficient than locking on an `object`, and the `lock` statement recognizes it with the same syntax:
+
+```csharp
+private readonly Lock _gate = new();
+private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
+
+public void Record(string key)
+{
+    lock (_gate)
+    {
+        ref var count = ref CollectionsMarshal.GetValueRefOrAddDefault(_counts, key, out _);
+        count++;
+    }
+}
+```
+
+`CollectionsMarshal.GetValueRefOrAddDefault` returns a reference to the value (creating it if it didn't exist), so the increment does a single lookup instead of two. The reference stops being valid as soon as the dictionary changes, so use it right away.
 
 ## Immutable and frozen collections
 
@@ -137,10 +186,28 @@ private static readonly FrozenDictionary<string, string> States =
 
 To share state that must not change between components, `ImmutableArray<T>` and `ImmutableDictionary<TKey, TValue>` guarantee nobody modifies it by accident.
 
+## Looking up without creating strings
+
+When reading a large file, every `Substring` you take to look up a key creates a string that is thrown away right after. Since .NET 9, a dictionary with `string` keys accepts lookups with `ReadOnlySpan<char>`, which points to a slice of the text without copying it:
+
+```csharp
+var prices = new Dictionary<string, decimal>(StringComparer.OrdinalIgnoreCase)
+{
+    ["010.000.0104"] = 35.50m,
+};
+var byText = prices.GetAlternateLookup<ReadOnlySpan<char>>();
+
+ReadOnlySpan<char> line = "010.000.0104,2";
+if (byText.TryGetValue(line[..line.IndexOf(',')], out var price))
+    Console.WriteLine(price); // 35.50
+```
+
+It works with .NET's string comparers; a custom one would have to implement `IAlternateEqualityComparer`. `HashSet<string>` and `ConcurrentDictionary` have the same method.
+
 ## Exposing collections without losing control
 
 - Return `IReadOnlyList<T>` or `IReadOnlyCollection<T>` instead of `List<T>`: callers can read but can't add or remove.
-- If you know the final size, reserve the capacity: `new List<ReportRow>(movements.Count)` avoids reallocations.
+- If you know the final size, reserve the capacity: `new List<ReportRow>(movements.Count)` (or `[with(capacity: movements.Count)]`) avoids reallocations.
 - Don't materialize a whole query with `ToList()` just to filter it in memory afterward; filter in the query.
 
 ## Common mistakes
@@ -149,6 +216,8 @@ To share state that must not change between components, `ImmutableArray<T>` and 
 - Modifying a collection while iterating it with `foreach` (`InvalidOperationException`).
 - String-keyed dictionaries without an explicit comparer.
 - Using `ConcurrentDictionary` where there is no real concurrency.
+- Counting with `GroupBy(...).Select(g => g.Count())`: `CountBy` gives the same result without keeping each group's elements.
+- Looking up the same key twice (`ContainsKey` and then the indexer) when `TryGetValue` is enough.
 
 ## Summary
 
@@ -156,6 +225,8 @@ To share state that must not change between components, `ImmutableArray<T>` and 
 |---|---|
 | Iterate in order and access by index | `List<T>` |
 | Look up by key | `Dictionary<TKey, TValue>` |
+| Look up by key and keep arrival order | `OrderedDictionary<TKey, TValue>` |
+| Count or sum by key | `CountBy` and `AggregateBy` |
 | Check whether something already exists | `HashSet<T>` |
 | Process by priority | `PriorityQueue<TElement, TPriority>` |
 | Produce and consume across threads | `Channel<T>` |
