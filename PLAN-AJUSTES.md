@@ -44,17 +44,17 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 ### Fase 1. Portada y proyectos
 
-- [ ] `_data/projects.yml` con `name`, `summary`, `stack` e `image`. Primero los terminados (Mediateca, Comprobante, Reporteador, Cronista y Homoclave) y al final los que vienen.
-- [ ] Banners de los proyectos en `assets/img/proyectos/`, en WebP, claro y oscuro. Mediateca no tiene banner: hacerle uno con el estilo de los otros.
-- [ ] Tarjetas nuevas en `_layouts/home.html` y sus estilos en `assets/css/main.css`.
-- [ ] Bloque "En camino" con los cinco que vienen.
-- [ ] `projects.intro` nuevo (es/en) y los textos de las tarjetas en `_data/ui.yml`.
-- [ ] Hero: botón "Ver proyectos" y una línea de cifras que se cuentan solas (proyectos terminados, cursos publicados y artículos del idioma).
-- [ ] "Sobre mí" menciona el portafolio, los cursos, el laboratorio y el simulador de entrevista.
-- [ ] Años de experiencia calculados en "Sobre mí" y en la introducción de Experiencia.
-- [ ] Habilidades al día: .NET 11, EF Core 11, Angular 22 y el C# de .NET 11, y GitHub Actions, Testcontainers, Vitest, QuestPDF y Open XML SDK. La experiencia en EMA conserva .NET 9.
-- [ ] A 1024 px, el bloque de código del hero sin barra de desplazamiento y el menú sin cortarse.
-- [ ] Revisión en el navegador a 320, 375, 768, 1024 y 1280 px, en los dos temas y en los dos idiomas.
+- [x] `_data/projects.yml` con `name`, `summary`, `stack` e `image`. Primero los terminados (Mediateca, Comprobante, Reporteador, Cronista y Homoclave) y al final los que vienen.
+- [x] Imágenes de las tarjetas en `assets/img/proyectos/` (WebP de 960 × 600): una captura de cada aplicación, sacada de `docs/capturas` de su repositorio (la de Mediateca, de su artículo), y para Homoclave, que no tiene pantallas, el código que la usa con su salida. Los banners de los repositorios no sirven aquí: llevan el texto en español.
+- [x] Tarjetas nuevas en `_layouts/home.html` y sus estilos en `assets/css/main.css`: la primera ocupa las dos columnas.
+- [x] Bloque "En camino" con los cinco que vienen.
+- [x] `projects.intro` nuevo (es/en) y los textos de las tarjetas en `_data/ui.yml`.
+- [x] Hero: botón "Ver proyectos" y una línea de cifras que se cuentan solas (proyectos terminados, cursos publicados y publicaciones del idioma). "Escríbeme" pasa junto a LinkedIn y GitHub, para que los botones quepan en una línea.
+- [x] "Sobre mí" menciona el portafolio, los cursos, el laboratorio y el simulador de entrevista.
+- [x] Años de experiencia calculados en "Sobre mí" y en la introducción de Experiencia. La descripción de la portada (que no pasa por Liquid) dice "desde 2018".
+- [x] Habilidades al día: C# 15, .NET 11, EF Core 11 y Angular 22, y GitHub Actions, Testcontainers, Vitest, QuestPDF y Open XML SDK. La experiencia en EMA conserva .NET 9.
+- [x] A 1024 px, el bloque de código del hero sin barra de desplazamiento y el menú a la vista: entre 1024 y 1200 px muestra seis enlaces (sin Sobre mí, Experiencia y Habilidades, que están justo debajo del hero) y el menú del botón queda para menos de 1024 px.
+- [ ] Revisión en el navegador a 320, 375, 768, 1024 y 1280 px, en los dos temas y en los dos idiomas (se hace con la etapa A completa).
 
 ### Fase 2. Artículos
 
