@@ -86,9 +86,9 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 
 ### Fase 4. Cursos: títulos, descripciones y enlaces
 
-- [ ] El nombre del curso en el `<title>` de cada lección, para que "WHERE" de PostgreSQL y de SQL Server no se vean iguales en el buscador.
-- [ ] Descripciones distintas en las 14 lecciones que PostgreSQL y SQL Server repetían.
-- [ ] Más enlaces de los módulos a artículos y proyectos (`practice.posts`): por ejemplo, concurrencia → Cronista; índices GIN y `pg_trgm` → Mediateca y Comprobante. Los módulos de SQL Server enlazan artículos.
+- [x] El nombre del curso en el `<title>` de cada lección, para que "WHERE" de PostgreSQL y de SQL Server no se vean iguales en el buscador: "WHERE · PostgreSQL | Rafael León". Lo arma `_includes/head.html` para las lecciones de los cuatro cursos; el encabezado de la página no cambia.
+- [x] Descripciones distintas en las lecciones que PostgreSQL y SQL Server repetían: eran 13 parejas (18 descripciones contando las de inglés). Cada una dice ahora lo propio de su curso: la intercalación de SQL Server, `ILIKE`, `IS DISTINCT FROM`, `TRY_CAST` frente a `::`, el promedio de enteros...
+- [x] Más enlaces de los módulos a artículos y proyectos (`practice.posts`). PostgreSQL: filtrar → paginar por llave (APIs REST); agrupar → Reporteador; ventana y modificar datos → PostgreSQL vs SQL Server; índices → Mediateca y Comprobante; transacciones → Cronista y Mediateca; tipos y extensiones → PostgreSQL vs SQL Server y Mediateca. SQL Server: primeros pasos, ventana y concurrencia → PostgreSQL vs SQL Server; filtrar → APIs REST; tipos, diseño de tablas e índices → SQL Server 2025.
 
 ### Fase 5. Fuentes, RSS y licencia
 

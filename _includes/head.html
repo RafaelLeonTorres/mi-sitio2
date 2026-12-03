@@ -10,10 +10,16 @@
   })();
 </script>
 {%- comment -%} `seo_title` (en el front matter) es un título más corto para el buscador, que corta cerca de los 60
-    caracteres; la página sigue mostrando `title` en su encabezado. {%- endcomment -%}
-{%- if page.seo_title %}
+    caracteres; la página sigue mostrando `title` en su encabezado. Las lecciones de los cursos llevan además el
+    nombre del curso ("WHERE · PostgreSQL"), para que la misma lección de dos cursos no se vea igual en el buscador. {%- endcomment -%}
+{%- assign seo_title = page.seo_title %}
+{%- if page.layout == "course" and page.lesson %}
+{%- assign course_entry = site.data.course.courses | where: "id", page.course | first %}
+{%- assign seo_title = page.title | append: " · " | append: course_entry.name %}
+{%- endif %}
+{%- if seo_title %}
 {% seo title=false %}
-<title>{{ page.seo_title | escape }} | {{ site.title }}</title>
+<title>{{ seo_title | escape }} | {{ site.title }}</title>
 {%- else %}
 {% seo %}
 {%- endif %}
