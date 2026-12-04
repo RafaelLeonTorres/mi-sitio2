@@ -103,7 +103,7 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 - [x] Textos del perfil (nombre, bio, sitio y ubicación) y de cada repositorio (descripción, temas y sitio web): anexo A.1 y A.2.
 - [x] README de perfil en un repositorio local `F:\Respaldo\Respaldo\Cursos\RafaelLeonTorres`, listo para subir (un commit en `main`; cómo subirlo, en el anexo A.1).
 - [x] Notas de la versión `v1.0.0` de cada proyecto: anexo A.4, con los comandos de las etiquetas.
-- [ ] **(tú)** Antes de las etiquetas: unir la rama `fase-6-portafolio` de Mediateca, que tiene el README completo, y poner al día el "Estado" de los README de Mediateca y Comprobante (anexo A.3).
+- [ ] **(tú)** Antes de las etiquetas: subir y unir la rama `readme-demo` de Mediateca, Comprobante, Reporteador y Cronista (anexo A.3). `fase-6-portafolio` de Mediateca ya está unida (pull request #3), y el "Estado" de los README de Mediateca y Comprobante ya está al día en esas ramas.
 - [ ] **(tú)** Aplicar los textos en GitHub, fijar los cinco proyectos y el sitio, y archivar o volver privados los repositorios de práctica.
 - [ ] **(tú)** `mi-sitio2`: el sitio web a la raíz (sin `index.html`) y la descripción.
 - [ ] **(tú)** Crear el repositorio `RafaelLeonTorres` en GitHub y subir el README de perfil.
@@ -120,8 +120,8 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ### Fase 8. Demos y videos (etapa B)
 
-- [ ] Video corto (WebM y MP4) de Mediateca, Comprobante, Reporteador y Cronista, grabado con Docker, Edge sin ventana y ffmpeg, en su artículo.
-- [ ] GIF de cada uno para su README (los README son de otros repositorios: el push es tuyo).
+- [x] Video corto (WebM y MP4) de Mediateca, Comprobante, Reporteador y Cronista, grabado con Docker, Edge sin ventana y ffmpeg, en su artículo. Duran de 27 a 37 s, a 1200 × 750 y 30 cuadros por segundo, y pesan de 1 a 2.5 MB. Cada uno lleva su póster, `preload="none"` y un pie que describe el recorrido. Los scripts están en `scripts/videos/` (README, «Video de demostración»). Revisado a 320, 768, 1024 y 1280 px, en claro y en oscuro, sin desbordes.
+- [x] GIF de cada uno para su README (los README son de otros repositorios: el push es tuyo). Están en una rama `readme-demo` de cada proyecto, con un commit. En Mediateca la rama trae además cuatro capturas, el crédito del contenido libre y la fase 6 terminada, y en Comprobante, el estado con la fase 8 publicada. Cómo subirlas: anexo A.3.
 - [ ] **(tú)** Decidir si alguno tiene demo pública.
 
 ### Fase 9. Retos de PostgreSQL y Angular (etapa B)
@@ -210,8 +210,22 @@ Topics:
 
 ### A.3 Antes de la versión 1.0.0
 
-- **Mediateca.** La rama `fase-6-portafolio` tiene dos commits que no están en `main`: el README con la descripción, el diagrama y las decisiones técnicas, y el reconocimiento de videos `.mov`. Abre su pull request y únelo antes de la etiqueta. Antes de unirlo, cambia el "Estado" de ese README, que todavía dice que falta la fase 6, por algo como: "Las fases 0 a 5c están terminadas, y de la fase 6 este README y el [artículo en mi sitio](https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-mediateca/). Faltan los datos de demostración con películas libres, probarlo con un lector de pantalla (lo tiene que hacer una persona) y decidir si habrá demo pública." En el PLAN.md de Mediateca, la casilla del sitio (`url` y `status: done`) ya se puede marcar.
-- **Comprobante.** El "Estado" del README dice que falta la fase 8, ponerlo en el sitio, y ya está. Cambia "La fase 7 (el cierre para el portafolio) tiene hecho este README y le falta decidir si habrá una demo pública. Faltan además la fase 8, ponerlo en [mi sitio](https://rafaelleontorres.github.io/mi-sitio2/) como Mediateca, y probar la interfaz y los PDF con un lector de pantalla, que tiene que hacer una persona." por "La fase 7 (el cierre para el portafolio) tiene hecho este README, y la fase 8 lo puso en [mi sitio](https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-comprobante/). Falta decidir si habrá una demo pública y probar la interfaz y los PDF con un lector de pantalla, que tiene que hacer una persona."
+Cada proyecto tiene una rama `readme-demo`, hecha desde el `main` de GitHub, con un commit: el GIF del recorrido en su README (fase 8).
+
+- **Mediateca.** `fase-6-portafolio` ya está unida (pull request #3). `readme-demo` trae además la sección Capturas (el GIF, cuatro capturas y el crédito del contenido libre), el "Estado" con la fase 6 terminada y su PLAN.md al día.
+- **Comprobante.** `readme-demo` trae además el "Estado" con la fase 8 publicada y las casillas de esa fase marcadas en su PLAN.md.
+- **Reporteador y Cronista.** Solo el GIF.
+
+Súbelas y abre un pull request en cada repositorio; el CI de cada uno lo revisa:
+
+```powershell
+git -C F:\Respaldo\Respaldo\Cursos\JellifinClon push -u mediateca readme-demo
+git -C F:\Respaldo\Respaldo\Cursos\Comprobante push -u comprobante readme-demo
+git -C F:\Respaldo\Respaldo\Cursos\Reporteador push -u reporteador readme-demo
+git -C F:\Respaldo\Respaldo\Cursos\Cronista push -u cronista readme-demo
+```
+
+Las cuatro carpetas quedaron en `readme-demo`. Cuando unas los pull requests, el anexo A.5 dice cómo volver a `main` y borrar las ramas.
 - **Homoclave.** La etiqueta `v1.0.0` dispara `publicar.yml`, que publica en nuget.org: antes configura Trusted Publishing y el secreto `NUGET_USER` (los pasos están al principio de ese archivo). Cuando el paquete esté publicado: la fecha en `CHANGELOG.md` en lugar de "(sin publicar)", el "Estado" del README, la insignia de NuGet en el README y, en el sitio, quitar "Publicar el paquete en nuget.org" del cierre del artículo (es/en). Esto último lo hago yo cuando me digas.
 
 ### A.4 Etiquetas y notas de la versión 1.0.0
@@ -337,7 +351,7 @@ Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-si
 
 ### A.5 Ramas viejas
 
-**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` se queda hasta que se una su pull request.
+**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` y `ajustes-contenido` se quedan hasta que se unan sus pull requests.
 
 ```powershell
 git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026
@@ -347,15 +361,25 @@ git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 lab
 git branch -d curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026 master
 ```
 
-**Proyectos.** Reporteador, Cronista y Homoclave tienen ramas ya unidas. Mediateca no: `fase-6-portafolio` tiene trabajo sin unir (A.3), así que no se borra todavía. En Cronista y Homoclave estás en `implementacion` y tu `main` local está atrás del de GitHub; por eso primero se pasa a `main` y se pone al día:
+**Proyectos.** Primero une las ramas `readme-demo` (A.3). Después, en cada carpeta se pasa a `main`, se pone al día con el de GitHub y se borran las ramas ya unidas: `readme-demo` y las de antes (`fase-6-portafolio` de Mediateca ya está unida, por el pull request #3). Si activaste *Automatically delete head branches* (A.2), GitHub ya borró sus `readme-demo` y el `push --delete` avisa que no existen; las demás se borran igual.
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\Reporteador; git switch main; git merge --ff-only reporteador/main; git branch -d implementacion retoques; git push reporteador --delete implementacion retoques
+cd F:\Respaldo\Respaldo\Cursos\JellifinClon; git fetch mediateca; git switch main; git merge --ff-only mediateca/main; git branch -d fase-6-portafolio readme-demo; git push mediateca --delete fase-6-portafolio readme-demo
 ```
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\Cronista; git fetch cronista; git switch main; git merge --ff-only cronista/main; git branch -d implementacion; git push cronista --delete implementacion
+cd F:\Respaldo\Respaldo\Cursos\Comprobante; git fetch comprobante; git switch main; git merge --ff-only comprobante/main; git branch -d readme-demo; git push comprobante --delete readme-demo
 ```
+
+```powershell
+cd F:\Respaldo\Respaldo\Cursos\Reporteador; git fetch reporteador; git switch main; git merge --ff-only reporteador/main; git branch -d implementacion retoques readme-demo; git push reporteador --delete implementacion retoques readme-demo
+```
+
+```powershell
+cd F:\Respaldo\Respaldo\Cursos\Cronista; git fetch cronista; git switch main; git merge --ff-only cronista/main; git branch -d implementacion readme-demo; git push cronista --delete implementacion readme-demo
+```
+
+En Homoclave estás en `implementacion` y tu `main` local está atrás del de GitHub; por eso primero se pasa a `main` y se pone al día:
 
 ```powershell
 cd F:\Respaldo\Respaldo\Cursos\Homoclave; git fetch homoclave; git switch main; git merge --ff-only homoclave/main; git branch -d implementacion; git push homoclave --delete implementacion

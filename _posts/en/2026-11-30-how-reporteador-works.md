@@ -14,6 +14,14 @@ repo: https://github.com/RafaelLeonTorres/reporteador
 
 [Reporteador](https://github.com/RafaelLeonTorres/reporteador) lets you design a report over a distributor's sales (which columns, which filters, how to group, which chart), see it on screen and download it as **PDF** or **Excel**. The data is made up, but the problem is the one every business system has: the file must say exactly what the screen says, subtotals must add up, and the Excel file must be something you can keep working with. It's a portfolio project, so instead of listing features, this post explains how it's built and why I made each decision. The app's interface and the code are in Spanish.
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Reporteador demo video" poster="{{ '/assets/video/reporteador.webp' | relative_url }}">
+    <source src="{{ '/assets/video/reporteador.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/reporteador.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the sample report of sales by region and category, with its chart and subtotals; the chart switches to a donut by category without reloading, and the PDF downloads with the same content you see on screen.</figcaption>
+</figure>
+
 ## What it does
 
 - **Four data sources:** sales (one row per order line), orders, products and customers, from January 2025 to November 2026.

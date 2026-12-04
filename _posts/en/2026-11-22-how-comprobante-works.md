@@ -14,6 +14,14 @@ repo: https://github.com/RafaelLeonTorres/comprobante
 
 [Comprobante](https://github.com/RafaelLeonTorres/comprobante) builds, calculates, seals and validates **CFDI 4.0**, Mexico's electronic invoice, and draws its printed representation as a PDF. In Mexico an invoice only becomes valid when an authorized certification provider (a PAC) *stamps* it, adding a UUID and the tax authority's own seal. That step is what this project leaves out: it never talks to the SAT (the tax authority) or to a PAC, and it seals with the test certificates the SAT itself publishes, so nothing it produces is a valid invoice. The screen, the names of the downloaded files and the PDF's watermark all say so. It's a portfolio project, so instead of listing features, this post explains how it's built and why I made each decision.
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Comprobante demo video" poster="{{ '/assets/video/comprobante.webp' | relative_url }}">
+    <source src="{{ '/assets/video/comprobante.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/comprobante.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the example with withholdings and a discount fills in the form and the totals are calculated on their own; the CFDI comes out sealed, with its review and its XML; the PDF dialog offers to add a logo, and the validator checks a CFDI with errors, showing the code, node and line of each finding.</figcaption>
+</figure>
+
 ## What it does
 
 - **Builds** income and expense CFDI 4.0 invoices, with taxes (VAT, IEPS, income tax and VAT withholdings, exempt and 0% rate), discounts, related CFDIs, currency and exchange rate.

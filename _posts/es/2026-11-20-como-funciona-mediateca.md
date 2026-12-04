@@ -14,6 +14,14 @@ repo: https://github.com/RafaelLeonTorres/mediateca
 
 [Mediateca](https://github.com/RafaelLeonTorres/mediateca) organiza y reproduce tu propia colección de películas, series, anime y música desde el navegador. Toma como referencia lo básico de Jellyfin, pero el código, el modelo de datos y el diseño son míos. Es un proyecto de portafolio, así que en este post, más que listar funciones, cuento cómo está armado y por qué tomé cada decisión.
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Mediateca" poster="{{ '/assets/video/mediateca.webp' | relative_url }}">
+    <source src="{{ '/assets/video/mediateca.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/mediateca.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el inicio, la búsqueda en la biblioteca de películas, la ficha de Big Buck Bunny con sus datos de OMDb, el reproductor con un salto a los dos minutos (al volver, la ficha ofrece continuar desde ahí) y un álbum que empieza a sonar en el reproductor de abajo.</figcaption>
+</figure>
+
 ## Qué hace
 
 - Bibliotecas de películas, series, anime y música en cualquier carpeta de tus discos, elegidas desde la app. Los discos se montan de solo lectura.
@@ -205,4 +213,4 @@ Hay cosas que dejé fuera a propósito y que la arquitectura ya admite: transcod
 
 El código está en [github.com/RafaelLeonTorres/mediateca](https://github.com/RafaelLeonTorres/mediateca).
 
-*Las capturas usan* Sintel *(Blender Foundation, CC BY 3.0) como contenido de demostración.*
+*Las capturas y el video usan como contenido de demostración* Big Buck Bunny, Sintel *y* Tears of Steel *(Blender Foundation, CC BY 3.0) y el álbum* Ghosts I–IV *de Nine Inch Nails (CC BY-NC-SA 3.0).*

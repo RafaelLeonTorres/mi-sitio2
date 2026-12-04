@@ -16,6 +16,14 @@ repo: https://github.com/RafaelLeonTorres/cronista
 
 > Las tareas de ejemplo no hacen nada útil: llaman a un servicio de práctica incluido que falla a propósito, para que el panel tenga reintentos, tiempos límite y fallos que mostrar. La primera semana de historial es inventada y se marca como «De ejemplo».
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Cronista" poster="{{ '/assets/video/cronista.webp' | relative_url }}">
+    <source src="{{ '/assets/video/cronista.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/cronista.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el resumen, la lista de tareas, una ejecución de «Servicio inestable» que falló dos veces y salió bien a la tercera, y el formulario de una tarea nueva, con la vista previa de sus próximas ejecuciones y la espera de cada reintento.</figcaption>
+</figure>
+
 ## Qué hace
 
 - **Cuatro formas de programar:** cron de 5 campos (o 6, con segundos) con zona horaria y horario de verano; intervalo fijo sin deriva; una sola vez; y a pedido.

@@ -16,6 +16,14 @@ repo: https://github.com/RafaelLeonTorres/cronista
 
 > The sample jobs don't do anything useful: they call a bundled practice service that fails on purpose, so the dashboard has retries, timeouts and failures to show. The first week of history is made up and labeled "Example".
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Cronista demo video" poster="{{ '/assets/video/cronista.webp' | relative_url }}">
+    <source src="{{ '/assets/video/cronista.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/cronista.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the overview, the job list, a run of the “Servicio inestable” job that failed twice and succeeded on the third attempt, and the form for a new job, with a preview of its next runs and the wait before each retry.</figcaption>
+</figure>
+
 ## What it does
 
 - **Four ways to schedule:** 5-field cron (or 6, with seconds) with a time zone and daylight saving time; a fixed interval with no drift; once; and on demand.

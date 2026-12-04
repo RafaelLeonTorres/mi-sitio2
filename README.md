@@ -14,6 +14,7 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Habilidades | `_data/skills.yml` |
 | Formación y cursos | `_data/education.yml` |
 | Proyectos del portafolio | `_data/projects.yml` |
+| Videos de demostración de los proyectos: los guiones y el grabador | `scripts/videos/` (los videos quedan en `assets/video/`) |
 | Entrevista: preguntas, temas con sus enlaces para repasar y textos (ES y EN) | `_data/interview/` (`questions/<tema>.yml`, `topics.yml` y `ui.yml`) |
 | Entrevista: la página, sus estilos y el simulador | `_layouts/interview.html`, `_includes/interview/`, `assets/css/interview.css`, `labs/quiz/`, `entrevista/` y `en/interview/` |
 | Correo, redes y rutas de los CV | `_data/profile.yml` |
@@ -107,6 +108,30 @@ Los proyectos están en `_data/projects.yml`, en el orden de la portada; el come
 2. Dibuja la imagen para compartir su artículo con `npm run og -- NombreDelProyecto` (necesita Edge o Chrome; si no está en su lugar de siempre, su ruta va en `BROWSER`). Queda en `assets/img/blog/<proyecto>/og-es.png` y `og-en.png`; ponla en `image:` de cada versión del artículo.
 
 En el artículo, `repo` en el front matter agrega el botón "Código en GitHub".
+
+### Video de demostración
+
+El artículo de cada proyecto trae un recorrido en video, sin audio, y el README del proyecto lo tiene en GIF. Los graba `scripts/videos/grabar-demos.mjs` con la app corriendo en Docker: `scripts/videos/grabador.mjs` maneja Edge o Chrome sin ventana por el protocolo DevTools, con un puntero que se ve, y arma con ffmpeg el WebM, el MP4 y el póster en `assets/video/` y, si se le da una carpeta, el GIF. No instala nada: necesita Node 22 o más reciente, el navegador y ffmpeg (si no los encuentra, sus rutas van en `NAVEGADOR` y `FFMPEG`).
+
+```bash
+node scripts/videos/grabar-demos.mjs comprobante    # o reporteador, cronista, mediateca o todos
+node scripts/videos/grabar-demos.mjs todos /tmp/gif  # además, un GIF por proyecto en /tmp/gif
+```
+
+- Cada guion está en `grabar-demos.mjs` y busca los botones y los campos por su texto: si la interfaz cambia, dice qué no encontró. Las direcciones son las de cada `docker-compose.yml` (de 8080 a 8083) y se cambian con `COMPROBANTE_URL`, `REPORTEADOR_URL`, `CRONISTA_URL` o `MEDIATECA_URL`.
+- Mediateca pide sesión y contenido libre, así que se graba en una copia aparte: `scripts/videos/mediateca-demo.yml` dice cómo levantarla junto a la tuya y `scripts/videos/preparar-mediateca.mjs` crea sus bibliotecas y baja los metadatos. La cuenta de prueba sale de `MEDIATECA_USUARIO` y `MEDIATECA_CLAVE` y no se guarda.
+- El GIF va en `docs/capturas/demo.gif` del repositorio del proyecto, con una nota en su `docs/capturas/LEEME.md`.
+- En el artículo, el video va en una figura `demo`, más ancha que el texto (hasta 64rem), con `preload="none"` y su póster. El pie describe lo que pasa en el video: es lo que lee quien no lo puede ver.
+
+```html
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Mi proyecto" poster="{{ '/assets/video/mi-proyecto.webp' | relative_url }}">
+    <source src="{{ '/assets/video/mi-proyecto.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/mi-proyecto.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: lo que se ve, en orden.</figcaption>
+</figure>
+```
 
 ## Ver el sitio en tu computadora
 

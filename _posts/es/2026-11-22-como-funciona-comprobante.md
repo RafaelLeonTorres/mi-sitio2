@@ -14,6 +14,14 @@ repo: https://github.com/RafaelLeonTorres/comprobante
 
 [Comprobante](https://github.com/RafaelLeonTorres/comprobante) arma, calcula, sella y valida **CFDI 4.0**, la factura electrónica de México, y dibuja su representación impresa en PDF. No timbra: no se conecta al SAT ni a un proveedor de certificación (PAC) y sella con los certificados de prueba que publica el propio SAT, así que nada de lo que genera es una factura válida. Lo dicen la pantalla, el nombre de los archivos que se descargan y la marca de agua del PDF. Es un proyecto de portafolio, así que en este post, más que listar funciones, cuento cómo está armado y por qué tomé cada decisión.
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Comprobante" poster="{{ '/assets/video/comprobante.webp' | relative_url }}">
+    <source src="{{ '/assets/video/comprobante.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/comprobante.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el ejemplo «Con retenciones y descuento» llena el formulario y los totales se calculan solos; el CFDI sale sellado, con su revisión y su XML; el diálogo del PDF ofrece agregar un logo, y el validador revisa un CFDI con errores, con el código, el nodo y la línea de cada hallazgo.</figcaption>
+</figure>
+
 ## Qué hace
 
 - **Generar** CFDI 4.0 de ingreso y de egreso, con impuestos (IVA, IEPS, retenciones de ISR e IVA, exentos y tasa 0), descuentos, CFDI relacionados, moneda y tipo de cambio.

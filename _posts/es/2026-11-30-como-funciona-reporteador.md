@@ -14,6 +14,14 @@ repo: https://github.com/RafaelLeonTorres/reporteador
 
 [Reporteador](https://github.com/RafaelLeonTorres/reporteador) deja diseñar un reporte sobre las ventas de una distribuidora (qué columnas, qué filtros, cómo agrupar, qué gráfica), verlo en pantalla y descargarlo en **PDF** o en **Excel**. Los datos son inventados, pero el problema es el de cualquier sistema de oficina: que el archivo diga exactamente lo mismo que la pantalla, que los subtotales cuadren y que el Excel sirva para seguir trabajando. Es un proyecto de portafolio, así que en este post, más que listar funciones, cuento cómo está armado y por qué tomé cada decisión.
 
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Reporteador" poster="{{ '/assets/video/reporteador.webp' | relative_url }}">
+    <source src="{{ '/assets/video/reporteador.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/reporteador.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el ejemplo de ventas por región y categoría, con su gráfica y sus subtotales; la gráfica cambia a dona y a categorías sin recargar, y el PDF se descarga con lo mismo que se ve en pantalla.</figcaption>
+</figure>
+
 ## Qué hace
 
 - **Cuatro orígenes:** ventas (un renglón por partida), pedidos, productos y clientes, de enero de 2025 a noviembre de 2026.
