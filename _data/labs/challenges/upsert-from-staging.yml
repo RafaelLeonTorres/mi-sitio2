@@ -1,0 +1,115 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: changes
+  difficulty: medium
+  tables: [products, staging_products]
+  check: table
+  verify: |
+    SELECT sku, name, category_id, price FROM products ORDER BY sku;
+  starter: |
+    INSERT INTO products (sku, name, category_id, price)
+    SELECT sku, name, category_id, price
+    FROM staging_products;
+  solution: |
+    INSERT INTO products (sku, name, category_id, price)
+    SELECT sku, name, category_id, price
+    FROM staging_products
+    ON CONFLICT (sku) DO UPDATE
+    SET name = EXCLUDED.name,
+        category_id = EXCLUDED.category_id,
+        price = EXCLUDED.price;
+  cases:
+    - sample: true
+      tables:
+        products:
+          columns: [id, sku, name, category_id, price]
+          rows:
+            - [1, "CAF-01", "Cafetera", 1, 899]
+            - [2, "LIC-01", "Licuadora", 1, 1299]
+            - [3, "TOS-01", "Tostador", 1, 499]
+        staging_products:
+          columns: [sku, name, category_id, price]
+          rows:
+            - ["LIC-01", "Licuadora 600 W", 1, 1199]
+            - ["TOS-01", "Tostador", 2, 549]
+            - ["BAT-01", "Batidora", 1, 999]
+      expected:
+        columns: [sku, name, category_id, price]
+        rows:
+          - ["BAT-01", "Batidora", 1, 999]
+          - ["CAF-01", "Cafetera", 1, 899]
+          - ["LIC-01", "Licuadora 600 W", 1, 1199]
+          - ["TOS-01", "Tostador", 2, 549]
+    - tables:
+        products:
+          columns: [id, sku, name, category_id, price]
+          rows:
+            - [10, "MON-24", "Monitor 24", 2, 3200]
+            - [11, "TEC-01", "Teclado", 2, 650]
+        staging_products:
+          columns: [sku, name, category_id, price]
+          rows:
+            - ["MON-27", "Monitor 27", 2, 4800]
+            - ["TEC-01", "Teclado inalambrico", 2, 720]
+      expected:
+        columns: [sku, name, category_id, price]
+        rows:
+          - ["MON-24", "Monitor 24", 2, 3200]
+          - ["MON-27", "Monitor 27", 2, 4800]
+          - ["TEC-01", "Teclado inalambrico", 2, 720]
+
+es:
+  slug: cargar-el-catalogo-con-on-conflict
+  title: Cargar el catálogo con ON CONFLICT
+  summary: Insertar lo nuevo y actualizar lo que ya existe en una sola sentencia, con `ON CONFLICT`.
+  statement: >-
+    El proveedor manda su lista de precios a `staging_products`. Cárgala a `products`: los SKU que
+    ya existen toman el nombre, la categoría y el precio de la lista, y los nuevos se agregan (su `id`
+    lo pone la identidad). Los productos que no vienen en la lista se quedan como están. Se revisa
+    cómo queda `products`.
+  hints:
+    - >-
+      El `INSERT` del código inicial falla en cuanto encuentra un SKU que ya existe, y no se guarda
+      nada.
+    - >-
+      `INSERT ... ON CONFLICT (sku) DO UPDATE SET ...` actualiza la fila que ya existe en lugar de
+      fallar.
+    - >-
+      En el `SET`, `EXCLUDED.name`, `EXCLUDED.category_id` y `EXCLUDED.price` son los valores de la
+      fila que se quiso insertar.
+  explanation: >-
+    `ON CONFLICT (sku)` le dice al `INSERT` qué hacer cuando una fila chocaría con la restricción
+    única de `sku`: en lugar de fallar con `duplicate key value violates unique constraint`,
+    `DO UPDATE` actualiza la fila que ya existe. `EXCLUDED` es la fila que se intentó insertar, con
+    los valores de la lista. La columna del `ON CONFLICT` necesita un índice único o una llave
+    primaria; aquí es el `UNIQUE` de `sku`. A diferencia de revisar primero y luego insertar, es
+    atómico aunque otras sesiones inserten al mismo tiempo. `MERGE` (PostgreSQL 15 o más) también lo
+    resuelve, y además podría borrar los productos que no vienen en la lista.
+
+en:
+  slug: upsert-from-staging
+  title: Load the catalog with ON CONFLICT
+  summary: Insert what's new and update what already exists in one statement, with `ON CONFLICT`.
+  statement: >-
+    The supplier sends its price list to `staging_products`. Load it into `products`: SKUs that
+    already exist take the name, category, and price from the list, and new ones are added (the
+    identity sets their `id`). Products that aren't on the list stay as they are. What's checked is
+    how `products` ends up.
+  hints:
+    - >-
+      The starting code's `INSERT` fails as soon as it hits a SKU that already exists, and nothing is
+      saved.
+    - >-
+      `INSERT ... ON CONFLICT (sku) DO UPDATE SET ...` updates the existing row instead of failing.
+    - >-
+      In the `SET`, `EXCLUDED.name`, `EXCLUDED.category_id`, and `EXCLUDED.price` are the values of
+      the row you tried to insert.
+  explanation: >-
+    `ON CONFLICT (sku)` tells the `INSERT` what to do when a row would clash with the unique
+    constraint on `sku`: instead of failing with `duplicate key value violates unique constraint`,
+    `DO UPDATE` updates the row that already exists. `EXCLUDED` is the row you tried to insert, with
+    the list's values. The `ON CONFLICT` column needs a unique index or a primary key; here it's the
+    `UNIQUE` on `sku`. Unlike checking first and then inserting, it's atomic even while other
+    sessions insert at the same time. `MERGE` (PostgreSQL 15 and later) also solves it, and it could
+    also delete the products that aren't on the list.

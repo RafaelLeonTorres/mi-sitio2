@@ -39,6 +39,12 @@ const datasetFile = parse(readFileSync('_data/labs/challenge-datasets.yml', 'utf
   en: { tables: { id: string }[]; generators: { id: string }[] };
 };
 const dataset = datasetFile.shared;
+// Los retos con `dialect: postgresql` usan la base del curso de PostgreSQL.
+const pgDataset = (
+  parse(readFileSync('_data/course/postgresql/dataset.yml', 'utf8')) as { shared: Dataset }
+).shared;
+const datasetOf = (challenge: SqlChallenge) =>
+  challenge.dialect === 'postgresql' ? pgDataset : dataset;
 const ui = parse(readFileSync('_data/labs/challenge-ui.yml', 'utf8')) as {
   shared: { catalog: { language: string; category: string; challenges: string[] }[] };
 };
@@ -57,8 +63,12 @@ const files = new Map(ids.map((id) => [id, parse(sources.get(id) ?? '') as Chall
 const sqlIds = ids.filter((id) => files.get(id)?.shared.language === 'sql');
 const csIds = ids.filter((id) => files.get(id)?.shared.language === 'csharp');
 
-const tableOf = (name: string) => dataset.tables.find((table) => table.id === name);
+const tableOf = (challenge: SqlChallenge, name: string) =>
+  datasetOf(challenge).tables.find((table) => table.id === name);
 const lower = (values: readonly string[]) => values.map((value) => value.toLowerCase());
+/** El grupo del catálogo de un reto: su lenguaje o, en SQL, su dialecto si lo trae. */
+const trackOf = (shared: SqlChallenge | CsChallenge | undefined) =>
+  shared?.language === 'sql' && shared.dialect ? shared.dialect : shared?.language;
 
 /** Las columnas que un INSERT tiene que traer: NOT NULL o clave, sin IDENTITY. */
 function requiredColumns(ddl: string): string[] {
@@ -69,7 +79,11 @@ function requiredColumns(ddl: string): string[] {
   const inline = body
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => /\b(?:NOT NULL|PRIMARY KEY)\b/i.test(line) && !/\bIDENTITY\b/i.test(line))
+    // Una columna con IDENTITY o con DEFAULT toma su valor sola si el INSERT no la trae.
+    .filter(
+      (line) =>
+        /\b(?:NOT NULL|PRIMARY KEY)\b/i.test(line) && !/\b(?:IDENTITY|DEFAULT)\b/i.test(line),
+    )
     .filter((line) => !/^(?:PRIMARY|FOREIGN|UNIQUE|CHECK|CONSTRAINT)\b/i.test(line))
     .map((line) => line.split(/\s+/)[0] ?? '');
   return [...new Set([...inline, ...keys])];
@@ -113,7 +127,7 @@ describe('todos los retos', () => {
     expect([...listed].sort()).toEqual(ids);
     for (const group of ui.shared.catalog) {
       for (const id of group.challenges) {
-        expect(files.get(id)?.shared.language, id).toBe(group.language);
+        expect(trackOf(files.get(id)?.shared), id).toBe(group.language);
         expect(files.get(id)?.shared.category, id).toBe(group.category);
       }
     }
@@ -152,10 +166,13 @@ describe('retos de SQL', () => {
 
     it(`${id}: forma, tablas y forma de revisar`, () => {
       expect(challenge.language).toBe('sql');
+      expect([undefined, 'postgresql']).toContain(challenge.dialect);
+      // La intercalación de SQL Server es del curso de T-SQL; un reto de PostgreSQL usa la suya.
+      if (challenge.dialect) expect(challenge.collation).toBeUndefined();
       expect(CATEGORIES).toContain(challenge.category);
       expect(DIFFICULTIES).toContain(challenge.difficulty);
       expect(challenge.tables.length).toBeGreaterThan(0);
-      for (const name of challenge.tables) expect(tableOf(name), name).toBeDefined();
+      for (const name of challenge.tables) expect(tableOf(challenge, name), name).toBeDefined();
       expect(challenge.starter.trim()).not.toBe('');
       expect(challenge.solution.trim()).not.toBe('');
       expect(challenge.solution.trim()).not.toBe(challenge.starter.trim());
@@ -179,7 +196,7 @@ describe('retos de SQL', () => {
         const where = `caso ${index + 1}`;
         for (const [name, rows] of Object.entries(data.tables ?? {})) {
           expect(challenge.tables, where).toContain(name);
-          const table = tableOf(name);
+          const table = tableOf(challenge, name);
           if (!table) continue;
           const columns = lower(tableColumns(table.ddl));
           for (const column of rows.columns) {
@@ -200,7 +217,7 @@ describe('retos de SQL', () => {
         }
         for (const generator of data.generate ?? []) {
           expect(
-            dataset.generators.some((item) => item.id === generator),
+            datasetOf(challenge).generators.some((item) => item.id === generator),
             `${where}: ${generator}`,
           ).toBe(true);
         }

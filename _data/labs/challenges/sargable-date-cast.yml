@@ -1,0 +1,87 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: optimization
+  difficulty: medium
+  tables: [orders]
+  setup: |
+    CREATE INDEX orders_ordered_at_idx ON orders (ordered_at);
+  check: plan
+  ordered: true
+  plan:
+    - { kind: index, table: orders }
+  starter: |
+    SELECT id, customer_id, total
+    FROM orders
+    WHERE ordered_at::date = date '2023-06-15'
+    ORDER BY id;
+  solution: |
+    SELECT id, customer_id, total
+    FROM orders
+    WHERE ordered_at >= date '2023-06-15'
+      AND ordered_at < date '2023-06-16'
+    ORDER BY id;
+  cases:
+    - sample: true
+      generate: [many_orders]
+      explain: true
+    - tables:
+        orders:
+          columns: [id, ordered_at]
+          rows:
+            - [1, "2023-06-14 23:59:59"]
+            - [2, "2023-06-15 00:00:00"]
+            - [3, "2023-06-15 23:59:59.5"]
+            - [4, "2023-06-16 00:00:00"]
+
+es:
+  slug: fecha-sin-convertir-la-columna
+  title: La fecha sin convertir la columna
+  summary: Un rango sobre la columna tal cual en lugar de `ordered_at::date`, para usar el índice.
+  statement: >-
+    El reporte del día corre la consulta del código inicial. Hay un índice en `ordered_at`, pero el
+    plan lee los 50,000 pedidos: convertir la columna a `date` para compararla impide usar el índice.
+    Reescríbela para que dé lo mismo, también con los pedidos del último segundo del día, y para que
+    su plan use el índice.
+  hints:
+    - >-
+      `ordered_at::date` es un valor calculado; el índice guarda `ordered_at` tal cual.
+    - >-
+      Compara la columna sin tocarla contra un rango: desde que empieza el día hasta antes de que
+      empiece el siguiente.
+    - >-
+      `WHERE ordered_at >= date '2023-06-15' AND ordered_at < date '2023-06-16'`.
+  explanation: >-
+    El índice está ordenado por `ordered_at`, no por `ordered_at::date`: al convertir la columna,
+    PostgreSQL tendría que calcular la conversión de cada fila antes de comparar, así que lee la tabla
+    completa. Con un rango sobre la columna tal cual (`>=` el día y `<` el día siguiente), la
+    condición se puede buscar en el índice. El extremo de arriba es abierto para no perder los pedidos
+    de las 23:59:59.5, como el del segundo caso, que un `BETWEEN` hasta las 23:59:59 dejaría fuera.
+    La otra salida es un índice en la expresión, `CREATE INDEX ... ON orders ((ordered_at::date))`,
+    que solo sirve para esa expresión.
+
+en:
+  slug: sargable-date-cast
+  title: The date without casting the column
+  summary: A range on the column as is instead of `ordered_at::date`, so the index can be used.
+  statement: >-
+    The daily report runs the starting code's query. There's an index on `ordered_at`, but the plan
+    reads all 50,000 orders: casting the column to `date` to compare it prevents using the index.
+    Rewrite it so it returns the same thing, including orders from the day's last second, and so its
+    plan uses the index.
+  hints:
+    - >-
+      `ordered_at::date` is a computed value; the index stores `ordered_at` as is.
+    - >-
+      Compare the untouched column against a range: from the start of the day until just before the
+      next one starts.
+    - >-
+      `WHERE ordered_at >= date '2023-06-15' AND ordered_at < date '2023-06-16'`.
+  explanation: >-
+    The index is sorted by `ordered_at`, not by `ordered_at::date`: by casting the column, PostgreSQL
+    would have to compute the cast for every row before comparing, so it reads the whole table. With a
+    range on the column as is (`>=` the day and `<` the next day), the condition can be looked up in
+    the index. The upper end is open so you don't lose orders from 23:59:59.5, like the one in the
+    second case, which a `BETWEEN` up to 23:59:59 would leave out. The other way out is an index on
+    the expression, `CREATE INDEX ... ON orders ((ordered_at::date))`, which only helps that
+    expression.

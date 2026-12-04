@@ -1,0 +1,106 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: medium
+  tables: [bookings]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT a.room, a.id AS first_id, b.id AS second_id, a.during AS overlap
+    FROM bookings AS a
+    JOIN bookings AS b ON b.room = a.room AND b.id > a.id
+    WHERE lower(b.during) BETWEEN lower(a.during) AND upper(a.during)
+    ORDER BY a.room, a.id, b.id;
+  solution: |
+    SELECT a.room, a.id AS first_id, b.id AS second_id, a.during * b.during AS overlap
+    FROM bookings AS a
+    JOIN bookings AS b ON b.room = a.room AND b.id > a.id
+    WHERE a.during && b.during
+    ORDER BY a.room, a.id, b.id;
+  cases:
+    - sample: true
+      tables:
+        bookings:
+          columns: [id, room, during]
+          rows:
+            - [1, "Roble", "[2026-12-01,2026-12-05)"]
+            - [2, "Roble", "[2026-12-04,2026-12-07)"]
+            - [3, "Roble", "[2026-12-07,2026-12-09)"]
+            - [4, "Pino", "[2026-12-02,2026-12-06)"]
+            - [5, "Pino", "[2026-11-30,2026-12-03)"]
+      expected:
+        columns: [room, first_id, second_id, overlap]
+        rows:
+          - ["Pino", 4, 5, "[2026-12-02,2026-12-03)"]
+          - ["Roble", 1, 2, "[2026-12-04,2026-12-05)"]
+    - tables:
+        bookings:
+          columns: [id, room, during]
+          rows:
+            - [10, "Pino", "[2026-12-10,2026-12-20)"]
+            - [11, "Pino", "[2026-12-12,2026-12-14)"]
+            - [12, "Pino", "[2026-12-19,2026-12-22)"]
+            - [13, "Roble", "[2026-12-10,2026-12-20)"]
+            - [14, "Roble", "[2026-12-20,2026-12-21)"]
+      expected:
+        columns: [room, first_id, second_id, overlap]
+        rows:
+          - ["Pino", 10, 11, "[2026-12-12,2026-12-14)"]
+          - ["Pino", 10, 12, "[2026-12-19,2026-12-20)"]
+
+es:
+  slug: reservaciones-que-chocan
+  title: Las reservaciones que chocan
+  summary: Rangos de fechas que se enciman con `&&` y lo que comparten con `*`.
+  statement: >-
+    Las salas se reservan por días. Encuentra las reservaciones que chocan: dos de la misma sala
+    cuyos periodos se enciman. Cada periodo es un `daterange` como `[2026-12-01,2026-12-05)`: ocupa
+    la sala del día 1 al 4 y el 5 ya está libre, así que una reservación que empieza el 5 no choca
+    con esa. Devuelve `room`, `first_id` y `second_id` (el menor primero) y `overlap`, el rango de
+    días que comparten, ordenados por `room`, `first_id` y `second_id`.
+  hints:
+    - >-
+      El código inicial cuenta como choque a dos reservaciones que solo se tocan (una termina el día
+      que la otra empieza) y no ve la que empezó antes.
+    - >-
+      Los rangos tienen sus propios operadores: `&&` dice si dos rangos tienen algún día en común y
+      `*` devuelve la intersección.
+    - >-
+      `WHERE a.during && b.during`, y en el `SELECT`, `a.during * b.during AS overlap`.
+  explanation: >-
+    `&&` pregunta si dos rangos tienen algún día en común y respeta cómo está escrito cada extremo:
+    `[` incluye la fecha y `)` la deja fuera, así que `[1,5)` y `[5,7)` no chocan. `*` es la
+    intersección, el rango de días que comparten. Con `lower` y `upper` también se puede
+    (`lower(a.during) < upper(b.during) AND lower(b.during) < upper(a.during)`), pero hay que acertar
+    en cada `<`. `b.id > a.id` deja cada pareja una sola vez. En una tabla real, una restricción
+    `EXCLUDE USING gist (room WITH =, during WITH &&)` (con la extensión `btree_gist`) impide guardar
+    reservaciones que choquen.
+
+en:
+  slug: overlapping-bookings
+  title: Overlapping bookings
+  summary: Date ranges that overlap with `&&` and what they share with `*`.
+  statement: >-
+    Rooms are booked by the day. Find the bookings that clash: two for the same room whose periods
+    overlap. Each period is a `daterange` like `[2026-12-01,2026-12-05)`: it takes the room from the
+    1st through the 4th, and the 5th is free again, so a booking that starts on the 5th doesn't clash
+    with it. Return `room`, `first_id` and `second_id` (the lower one first), and `overlap`, the
+    range of days they share, ordered by `room`, `first_id`, and `second_id`.
+  hints:
+    - >-
+      The starting code counts two bookings that only touch (one ends the day the other starts) as a
+      clash, and it misses the one that started earlier.
+    - >-
+      Ranges have their own operators: `&&` tells whether two ranges share any day, and `*` returns
+      the intersection.
+    - >-
+      `WHERE a.during && b.during`, and in the `SELECT`, `a.during * b.during AS overlap`.
+  explanation: >-
+    `&&` asks whether two ranges share any day, and it respects how each end is written: `[` includes
+    the date and `)` leaves it out, so `[1,5)` and `[5,7)` don't overlap. `*` is the intersection, the
+    range of days they share. You can also do it with `lower` and `upper`
+    (`lower(a.during) < upper(b.during) AND lower(b.during) < upper(a.during)`), but you have to get
+    every `<` right. `b.id > a.id` keeps each pair only once. In a real table, an
+    `EXCLUDE USING gist (room WITH =, during WITH &&)` constraint (with the `btree_gist` extension)
+    prevents saving bookings that clash.

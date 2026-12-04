@@ -1,0 +1,106 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: changes
+  difficulty: medium
+  tables: [events]
+  check: table
+  verify: |
+    SELECT id, kind, payload FROM events ORDER BY id;
+  starter: |
+    DELETE FROM events
+    WHERE id NOT IN (SELECT min(id) FROM events GROUP BY kind);
+  solution: |
+    DELETE FROM events AS e
+    USING events AS keep
+    WHERE keep.kind = e.kind
+      AND keep.payload = e.payload
+      AND keep.id < e.id;
+  cases:
+    - sample: true
+      tables:
+        events:
+          columns: [id, kind, payload]
+          rows:
+            - [1, "view", '{"sku": "A-1", "channel": "web"}']
+            - [2, "view", '{"channel": "web", "sku": "A-1"}']
+            - [3, "view", '{"sku": "A-2", "channel": "web"}']
+            - [4, "cart", '{"sku": "A-1", "channel": "web"}']
+            - [5, "view", '{"sku": "A-1", "channel": "web"}']
+      expected:
+        columns: [id, kind, payload]
+        rows:
+          - [1, "view", '{"sku": "A-1", "channel": "web"}']
+          - [3, "view", '{"sku": "A-2", "channel": "web"}']
+          - [4, "cart", '{"sku": "A-1", "channel": "web"}']
+    - tables:
+        events:
+          columns: [id, kind, payload]
+          rows:
+            - [10, "cart", '{"sku": "B-1", "qty": 1}']
+            - [11, "cart", '{"sku": "B-1", "qty": 2}']
+            - [12, "cart", '{"qty": 1, "sku": "B-1"}']
+            - [13, "view", '{"sku": "B-1"}']
+            - [14, "view", '{"sku": "B-1"}']
+            - [15, "view", '{"sku": "B-1"}']
+      expected:
+        columns: [id, kind, payload]
+        rows:
+          - [10, "cart", '{"qty": 1, "sku": "B-1"}']
+          - [11, "cart", '{"qty": 2, "sku": "B-1"}']
+          - [13, "view", '{"sku": "B-1"}']
+
+es:
+  slug: eventos-repetidos
+  title: Los eventos repetidos
+  summary: Borrar duplicados con `DELETE ... USING` y comparar `jsonb` por su contenido.
+  statement: >-
+    Un error en la app mandó algunos eventos dos o tres veces. Dos eventos están repetidos si tienen
+    el mismo `kind` y el mismo `payload`, aunque las llaves del `payload` vengan en otro orden. Borra
+    los repetidos y deja, de cada grupo, el de menor `id`. Se revisa cómo queda `events`.
+  hints:
+    - >-
+      El código inicial agrupa solo por `kind`: borra eventos que tienen otro `payload`.
+    - >-
+      Un `jsonb` se compara por su contenido, así que el orden de las llaves no importa: puedes
+      comparar `payload` directo.
+    - >-
+      `DELETE FROM events AS e USING events AS keep WHERE keep.kind = e.kind AND
+      keep.payload = e.payload AND keep.id < e.id`.
+  explanation: >-
+    `DELETE ... USING` une la tabla con otra (aquí, consigo misma) para decidir qué borrar: se borra
+    cada evento `e` para el que existe otro, `keep`, con el mismo `kind` y `payload` y un `id` menor.
+    El de menor `id` de cada grupo no tiene ninguno así y se queda. Un `jsonb` se guarda ya
+    procesado, con las llaves en un orden propio, así que se compara por su contenido: los `payload`
+    de los eventos 1 y 2 son iguales (con `json`, que guarda el texto tal cual, ni siquiera se podrían
+    comparar con `=`). Otra forma es
+    `DELETE FROM events WHERE id NOT IN (SELECT min(id) FROM events GROUP BY kind, payload)`; el
+    código inicial agrupa solo por `kind` y borra eventos distintos.
+
+en:
+  slug: duplicate-events
+  title: Duplicate events
+  summary: Delete duplicates with `DELETE ... USING` and compare `jsonb` by its contents.
+  statement: >-
+    A bug in the app sent some events two or three times. Two events are duplicates if they have the
+    same `kind` and the same `payload`, even if the `payload` keys come in a different order. Delete
+    the duplicates and keep, from each group, the one with the lowest `id`. What's checked is how
+    `events` ends up.
+  hints:
+    - >-
+      The starting code groups only by `kind`: it deletes events that have a different `payload`.
+    - >-
+      A `jsonb` value is compared by its contents, so key order doesn't matter: you can compare
+      `payload` directly.
+    - >-
+      `DELETE FROM events AS e USING events AS keep WHERE keep.kind = e.kind AND
+      keep.payload = e.payload AND keep.id < e.id`.
+  explanation: >-
+    `DELETE ... USING` joins the table with another one (here, with itself) to decide what to delete:
+    each event `e` goes if there's another one, `keep`, with the same `kind` and `payload` and a lower
+    `id`. The lowest `id` in each group has no such event and stays. A `jsonb` value is stored
+    already parsed, with the keys in an order of its own, so it's compared by its contents: the
+    `payload`s of events 1 and 2 are equal (with `json`, which stores the text as is, you couldn't
+    even compare them with `=`). Another way is
+    `DELETE FROM events WHERE id NOT IN (SELECT min(id) FROM events GROUP BY kind, payload)`; the
+    starting code groups only by `kind` and deletes different events.

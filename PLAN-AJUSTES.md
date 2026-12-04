@@ -126,7 +126,7 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ### Fase 9. Retos de PostgreSQL y Angular (etapa B)
 
-- [ ] Revisar si los retos de SQL del laboratorio pueden declarar el dialecto de PostgreSQL y, con eso, retos para los módulos del curso de PostgreSQL.
+- [x] Revisar si los retos de SQL del laboratorio pueden declarar el dialecto de PostgreSQL y, con eso, retos para los módulos del curso de PostgreSQL. Hecho el 4 de diciembre de 2026: un reto con `dialect: postgresql` corre tal cual sobre la base del curso, y hay 20 (14 de consultas, 3 de optimización y 3 de cambios de datos) en su propia sección del catálogo, en la entrevista y en el cierre de diez módulos del curso.
 - [ ] Para Angular: retos que usen el motor del curso, o al menos un cierre práctico en cada módulo.
 
 ### Fase 10. Curso de SQL Server (etapa B)

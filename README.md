@@ -3,7 +3,7 @@
 Sitio en español e inglés hecho con [Jekyll](https://jekyllrb.com/) y publicado en GitHub Pages:
 <https://rafaelleontorres.github.io/mi-sitio2/>
 
-Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista y el CV en PDF.
+Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C#, SQL Server y PostgreSQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista y el CV en PDF.
 
 ## Dónde se edita cada cosa
 
@@ -223,6 +223,7 @@ Recompila las demos cada vez que guardas; Jekyll ve el cambio y recarga la pági
 
 1. Copia un reto de la misma categoría en `_data/labs/challenges/` y ponle de nombre el id del nuevo, en inglés (`<id>.yml`).
 2. En `shared` van las tablas que usa, la forma de revisarlo (`check`), el código inicial, la solución y los casos; en `es` y `en`, el `slug` de su página, el enunciado, tres pistas y la explicación. Las tablas compartidas están en `_data/labs/challenge-datasets.yml`.
+   - **Un reto de PostgreSQL** lleva además `dialect: postgresql`: su código corre tal cual, sin traducir de T-SQL, y usa la base del curso de PostgreSQL (`_data/course/postgresql/dataset.yml`, con las tablas en minúsculas, como `order_items`, y sus generadores `many_customers`, `many_orders` y `many_events`). En el catálogo va en los grupos de `language: postgresql`, y puede ir en la práctica de un módulo del curso de PostgreSQL.
 3. Agrega el id a su categoría en `shared.catalog` de `_data/labs/challenge-ui.yml`.
 4. `npm run pages` crea sus dos páginas.
 5. `npm test` revisa los datos, que las páginas estén al día y que la solución pase sus casos.
@@ -297,6 +298,7 @@ Usa el mismo adaptador y el mismo motor que el curso de SQL Server, con `dialect
 - **Ejercicios especiales:** un paso de plan (`check: plan` o `index`) usa un caso con `generate` y `explain: true`; un ejercicio cuya solución provoca un error a propósito declara su `sqlstate`; en `check: table`, la consulta `verify` no debe fallar con un código equivocado (usa el catálogo o una función temporal que atrape el error).
 - **Pruebas:** `scripts/postgresql-lessons.test.ts` corre cada solución en todos sus casos, comprueba que el código inicial no pase, compara cada ejemplo del texto y verifica que cada código de `errors.yml` sea el que devuelve PostgreSQL (cada uno tiene ahí su programa mínimo).
 - **Agregar una lección:** igual que en el de SQL Server (pasos 1, 2, 4 y 5), con tablas y columnas de `dataset.yml`; no hay pasos capturados. En los ejemplos, la cabecera va en minúsculas, como la escribe PostgreSQL.
+- **Cierre de módulo:** los retos de PostgreSQL del laboratorio (`dialect: postgresql`, ver "Agregar un reto de SQL") van en `practice.challenges` de cada módulo. Diez módulos tienen retos (20 en total); los de primeros pasos y transacciones solo enlazan publicaciones, y los de diseño de tablas y administración no tienen cierre.
 
 ## Curso de Angular
 

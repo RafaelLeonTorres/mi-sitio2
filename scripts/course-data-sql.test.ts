@@ -84,7 +84,12 @@ describe.each(sqlCourses)('curso $id', ({ id, course }) => {
         for (const challenge of practice!['challenges']!) {
           const file = `_data/labs/challenges/${challenge}.yml`;
           expect(existsSync(file), `${challenge} existe`).toBe(true);
-          expect((read(file)['shared'] as Json)['language'], `${challenge} es de SQL`).toBe('sql');
+          const shared = read(file)['shared'] as Json;
+          expect(shared['language'], `${challenge} es de SQL`).toBe('sql');
+          // Del dialecto del curso: T-SQL en el de SQL Server, PostgreSQL en el de PostgreSQL.
+          expect(shared['dialect'] ?? null, `${challenge} es del dialecto del curso`).toBe(
+            course['dialect'] ?? null,
+          );
         }
       }
     });

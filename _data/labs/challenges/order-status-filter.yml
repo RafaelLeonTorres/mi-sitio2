@@ -1,0 +1,117 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: medium
+  tables: [customers, orders]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT c.name, o.status, count(*) AS orders, sum(o.total) AS total
+    FROM customers AS c
+    JOIN orders AS o ON o.customer_id = c.id
+    GROUP BY c.name, o.status
+    ORDER BY c.name, o.status;
+  solution: |
+    SELECT c.name,
+           count(*) FILTER (WHERE o.status = 'shipped') AS shipped,
+           count(*) FILTER (WHERE o.status = 'pending') AS pending,
+           coalesce(sum(o.total) FILTER (WHERE o.status = 'cancelled'), 0) AS cancelled_total
+    FROM customers AS c
+    LEFT JOIN orders AS o ON o.customer_id = c.id
+    GROUP BY c.id, c.name
+    ORDER BY c.name;
+  cases:
+    - sample: true
+      tables:
+        customers:
+          columns: [id, name]
+          rows:
+            - [1, "Ana"]
+            - [2, "Beto"]
+            - [3, "Carla"]
+        orders:
+          columns: [id, customer_id, status, total]
+          rows:
+            - [10, 1, "shipped", 100]
+            - [11, 1, "shipped", 250]
+            - [12, 1, "cancelled", 80]
+            - [13, 2, "pending", 300]
+            - [14, 2, "cancelled", 120]
+            - [15, 2, "cancelled", 30]
+      expected:
+        columns: [name, shipped, pending, cancelled_total]
+        rows:
+          - ["Ana", 2, 0, 80]
+          - ["Beto", 0, 1, 150]
+          - ["Carla", 0, 0, 0]
+    - tables:
+        customers:
+          columns: [id, name]
+          rows:
+            - [1, "Diego"]
+            - [2, "Eva"]
+        orders:
+          columns: [id, customer_id, status, total]
+          rows:
+            - [20, 2, "pending", 50]
+            - [21, 2, "pending", 70]
+            - [22, 2, "shipped", 90]
+            - [23, 1, "shipped", 40]
+      expected:
+        columns: [name, shipped, pending, cancelled_total]
+        rows:
+          - ["Diego", 1, 0, 0]
+          - ["Eva", 1, 2, 0]
+
+es:
+  slug: pedidos-por-estado-con-filter
+  title: Los pedidos de cada cliente por estado
+  summary: Contar y sumar solo algunas filas de cada grupo con `FILTER (WHERE ...)`.
+  statement: >-
+    Para el tablero de clientes, devuelve una fila por cliente con `name`, `shipped` (cuántos pedidos
+    enviados tiene), `pending` (cuántos pendientes) y `cancelled_total` (la suma de `total` de sus
+    pedidos cancelados, o 0 si no tiene), ordenados por `name`. Los clientes sin pedidos también
+    aparecen, con ceros.
+  hints:
+    - >-
+      El código inicial da una fila por cliente y estado; el resultado pide una por cliente, con cada
+      estado en su columna.
+    - >-
+      Un agregado acepta `FILTER (WHERE ...)` para contar o sumar solo algunas filas del grupo.
+    - >-
+      Usa `LEFT JOIN` para no perder a los clientes sin pedidos, y
+      `coalesce(sum(o.total) FILTER (WHERE ...), 0)` para que la suma vacía dé 0.
+  explanation: >-
+    `FILTER (WHERE ...)` le dice a un agregado qué filas del grupo tomar en cuenta:
+    `count(*) FILTER (WHERE o.status = 'shipped')` cuenta solo los enviados. Es lo mismo que
+    `count(CASE WHEN o.status = 'shipped' THEN 1 END)`, que es como se hace en SQL Server, pero se lee
+    mejor. El `LEFT JOIN` conserva a los clientes sin pedidos: su única fila trae `NULL` en las
+    columnas de `orders`, `count(*) FILTER` da 0 y `sum` da `NULL`, que `coalesce` convierte en 0. Con
+    un `JOIN` normal, Carla desaparecería.
+
+en:
+  slug: order-status-filter
+  title: Each customer's orders by status
+  summary: Count and sum only some rows of each group with `FILTER (WHERE ...)`.
+  statement: >-
+    For the customer dashboard, return one row per customer with `name`, `shipped` (how many shipped
+    orders they have), `pending` (how many pending), and `cancelled_total` (the sum of `total` for
+    their cancelled orders, or 0 if they have none), ordered by `name`. Customers without orders show
+    up too, with zeros.
+  hints:
+    - >-
+      The starting code returns one row per customer and status; the result asks for one per
+      customer, with each status in its own column.
+    - >-
+      An aggregate accepts `FILTER (WHERE ...)` to count or sum only some of the group's rows.
+    - >-
+      Use `LEFT JOIN` so you don't lose customers without orders, and
+      `coalesce(sum(o.total) FILTER (WHERE ...), 0)` so the empty sum gives 0.
+  explanation: >-
+    `FILTER (WHERE ...)` tells an aggregate which rows of the group to consider:
+    `count(*) FILTER (WHERE o.status = 'shipped')` counts only the shipped ones. It's the same as
+    `count(CASE WHEN o.status = 'shipped' THEN 1 END)`, which is how you'd do it in SQL Server, but it
+    reads better. The `LEFT JOIN` keeps customers without orders: their only row has `NULL` in the
+    `orders` columns, `count(*) FILTER` gives 0, and `sum` gives `NULL`, which `coalesce` turns into
+    0. With a plain `JOIN`, Carla would disappear.

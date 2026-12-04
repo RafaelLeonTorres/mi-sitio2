@@ -2,6 +2,9 @@
   La página de un reto de SQL (page.challenge; los de C# usan challenge-csharp.html). El reto está
   en _data/labs/challenges/<id>.yml, los textos de la interfaz en _data/labs/challenge-ui.yml y
   las tablas en challenge-datasets.yml.
+  Un reto con `dialect: postgresql` ya está escrito en PostgreSQL: usa la base del curso de
+  PostgreSQL (_data/course/postgresql/dataset.yml), no se traduce y va en el grupo de PostgreSQL
+  del catálogo.
   Sin JavaScript se lee completo: el enunciado, las tablas, los ejemplos, el código inicial y,
   dentro de <details>, las pistas y la solución. Con JavaScript (labs/challenges/) el código
   inicial se vuelve un editor, las pistas se abren una a una y los casos corren en PostgreSQL
@@ -12,7 +15,13 @@
 {%- assign data = site.data.labs.challenges[page.challenge] -%}
 {%- assign sh = data.shared -%}
 {%- assign t = data[page.lang] -%}
-{%- assign ds = site.data.labs['challenge-datasets'] -%}
+{%- if sh.dialect == "postgresql" -%}
+  {%- assign ds = site.data.course.postgresql.dataset -%}
+  {%- assign track = "postgresql" -%}
+{%- else -%}
+  {%- assign ds = site.data.labs['challenge-datasets'] -%}
+  {%- assign track = sh.language -%}
+{%- endif -%}
 {%- assign used = "" | split: "" -%}
 {%- for name in sh.tables -%}
   {%- assign table = ds.shared.tables | where: "id", name | first -%}
@@ -21,7 +30,7 @@
 {%- assign samples = sh.cases | where: "sample", true -%}
 {%- assign order = "" | split: "" -%}
 {%- for group in ui_data.shared.catalog -%}
-  {%- if group.language == sh.language -%}
+  {%- if group.language == track -%}
     {%- assign order = order | concat: group.challenges -%}
   {%- endif -%}
 {%- endfor -%}
@@ -37,7 +46,7 @@
 {%- assign next = site.data.labs.challenges[next_id][page.lang] -%}
 <div class="ch-page" data-challenge="{{ page.challenge }}" data-language="sql" data-interview="{{ ui.interview_url | relative_url }}">
   <p class="ch-meta" aria-label="{{ ui.challenge.meta_label }}">
-    <span class="ch-chip">{{ ui.languages.sql }}</span>
+    <span class="ch-chip">{{ ui.languages[track] }}</span>
     <span class="ch-chip">{{ ui.categories[sh.category] }}</span>
     <span class="ch-chip ch-level" data-level="{{ sh.difficulty }}">{{ ui.difficulties[sh.difficulty] }}</span>
     <span class="ch-chip ch-badge" data-status="solved" hidden>{% include icon.html name="check" %}{{ ui.catalog.solved }}</span>
@@ -67,15 +76,21 @@
       <h3>{{ ui.challenge.tables }}</h3>
       <dl class="ch-tables">
         {%- for name in sh.tables %}
+        {%- comment %} En la base del curso de PostgreSQL, los textos de las tablas van por nombre. {% endcomment %}
+        {%- if sh.dialect == "postgresql" %}
+        {%- assign text = ds[page.lang].tables[name] %}
+        {%- else %}
         {%- assign info = ds[page.lang].tables | where: "id", name | first %}
+        {%- assign text = info.text %}
+        {%- endif %}
         <div>
           <dt><code>{{ name }}</code></dt>
-          <dd>{{ info.text | markdownify | remove: "<p>" | remove: "</p>" | strip }}</dd>
+          <dd>{{ text | markdownify | remove: "<p>" | remove: "</p>" | strip }}</dd>
         </div>
         {%- endfor %}
       </dl>
       <details class="ch-schema">
-        <summary>{{ ui.challenge.schema }}</summary>
+        <summary>{% if sh.dialect == "postgresql" %}{{ ui.challenge.schema_postgresql }}{% else %}{{ ui.challenge.schema }}{% endif %}</summary>
         {%- capture schema %}{% for table in used %}{{ table.ddl }}
 {% endfor %}{{ sh.setup }}{% endcapture %}
         {% include labs/sql-block.html code=schema %}
@@ -158,6 +173,9 @@
         <p class="ch-help" hidden>{{ ui.challenge.keys }} {{ ui.challenge.saved }}</p>
         <details class="ch-engine">
           <summary>{{ ui.challenge.engine_title }}</summary>
+          {%- if sh.dialect == "postgresql" %}
+          {{ ui.challenge.engine_postgresql | markdownify }}
+          {%- else %}
           {{ ui.challenge.engine | markdownify }}
           <h3>{{ ui.challenge.differences_title }}</h3>
           <ul>
@@ -165,6 +183,7 @@
             <li>{{ item | markdownify | remove: "<p>" | remove: "</p>" | strip }}</li>
             {%- endfor %}
           </ul>
+          {%- endif %}
         </details>
       </section>
 

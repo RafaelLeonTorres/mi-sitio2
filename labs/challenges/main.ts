@@ -58,7 +58,13 @@ if (catalog) {
     startChallenge(page, csharp, { language: csharpLanguage(engine, csharp, lang), ...common });
   } else {
     const sql = data as ChallengePageData;
-    const engine = new SqlEngine({ worker: sql.worker, assets: sql.engine });
+    // Un reto de PostgreSQL prepara de antemano la base sin las funciones de T-SQL.
+    const { dialect } = sql.challenge;
+    const engine = new SqlEngine({
+      worker: sql.worker,
+      assets: sql.engine,
+      ...(dialect ? { warm: { dialect } } : {}),
+    });
     startChallenge(page, sql, { language: sqlLanguage(engine, sql, lang), ...common });
   }
 } else if (playground) {

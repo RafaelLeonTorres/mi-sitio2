@@ -1,0 +1,150 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: changes
+  difficulty: hard
+  tables: [orders, order_items]
+  check: table
+  verify: |
+    CREATE FUNCTION pg_temp.look() RETURNS TABLE (order_total text) LANGUAGE plpgsql AS $$
+    BEGIN
+      INSERT INTO order_items (order_id, line_number, product_id, quantity, unit_price)
+      VALUES (1, 9, 1, 2, 50);
+      UPDATE order_items SET quantity = quantity + 1 WHERE order_id = 2;
+      DELETE FROM order_items WHERE order_id = 3 AND line_number = 1;
+      UPDATE order_items SET order_id = 3 WHERE order_id = 1 AND line_number = 9;
+      RETURN QUERY SELECT concat_ws(' ', id, total) FROM orders ORDER BY id;
+    EXCEPTION WHEN others THEN RETURN QUERY SELECT 'error: ' || SQLERRM;
+    END $$;
+    SELECT order_total FROM pg_temp.look();
+  starter: |
+    CREATE FUNCTION sync_order_total() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      UPDATE orders
+      SET total = total + NEW.quantity * NEW.unit_price
+      WHERE id = NEW.order_id;
+      RETURN NULL;
+    END $$;
+
+    CREATE TRIGGER order_items_sync_total
+    AFTER INSERT ON order_items
+    FOR EACH ROW EXECUTE FUNCTION sync_order_total();
+  solution: |
+    CREATE FUNCTION sync_order_total() RETURNS trigger
+    LANGUAGE plpgsql AS $$
+    BEGIN
+      UPDATE orders AS o
+      SET total = coalesce((SELECT sum(i.quantity * i.unit_price)
+                            FROM order_items AS i
+                            WHERE i.order_id = o.id), 0)
+      WHERE o.id IN (OLD.order_id, NEW.order_id);
+      RETURN NULL;
+    END $$;
+
+    CREATE TRIGGER order_items_sync_total
+    AFTER INSERT OR UPDATE OR DELETE ON order_items
+    FOR EACH ROW EXECUTE FUNCTION sync_order_total();
+  cases:
+    - sample: true
+      tables:
+        orders:
+          columns: [id, total]
+          rows:
+            - [1, 300]
+            - [2, 150]
+            - [3, 500]
+        order_items:
+          columns: [order_id, line_number, quantity, unit_price]
+          rows:
+            - [1, 1, 2, 100]
+            - [1, 2, 1, 100]
+            - [2, 1, 1, 150]
+            - [3, 1, 2, 200]
+            - [3, 2, 1, 100]
+      expected:
+        columns: [order_total]
+        rows:
+          - ["1 300.00"]
+          - ["2 300.00"]
+          - ["3 200.00"]
+    - tables:
+        orders:
+          columns: [id, total]
+          rows:
+            - [1, 0]
+            - [2, 90]
+            - [3, 60]
+        order_items:
+          columns: [order_id, line_number, quantity, unit_price]
+          rows:
+            - [2, 1, 3, 30]
+            - [3, 1, 1, 60]
+      expected:
+        columns: [order_total]
+        rows:
+          - ["1 0.00"]
+          - ["2 120.00"]
+          - ["3 100.00"]
+
+es:
+  slug: total-del-pedido-con-un-trigger
+  title: El total del pedido con un trigger
+  summary: Un trigger que escucha `INSERT`, `UPDATE` y `DELETE` y recalcula con `OLD` y `NEW`.
+  statement: >-
+    Cada pedido guarda su `total`, que siempre debe ser la suma de `quantity * unit_price` de sus
+    renglones en `order_items`. Escribe la función y el trigger que lo mantengan al día solos cuando
+    se agrega, se cambia o se borra un renglón, aunque un renglón pase de un pedido a otro. Un pedido
+    sin renglones queda en 0. Para revisarlo, después de tu código se agrega un renglón al pedido 1,
+    se suben las cantidades del 2, se borra un renglón del 3 y el renglón nuevo pasa del pedido 1 al
+    3; luego se leen los totales.
+  hints:
+    - >-
+      El trigger del código inicial solo escucha los `INSERT` y suma lo nuevo en lugar de recalcular:
+      los cambios y los borrados no tocan el total.
+    - >-
+      Un trigger puede escuchar `AFTER INSERT OR UPDATE OR DELETE`. Recalcular con `sum` es más
+      seguro que sumar y restar. En un `INSERT`, `OLD` es `NULL`; en un `DELETE`, `NEW`.
+    - >-
+      `UPDATE orders AS o SET total = coalesce((SELECT sum(i.quantity * i.unit_price) FROM
+      order_items AS i WHERE i.order_id = o.id), 0) WHERE o.id IN (OLD.order_id, NEW.order_id);`
+  explanation: >-
+    El trigger escucha las tres operaciones (`AFTER INSERT OR UPDATE OR DELETE ... FOR EACH ROW`) y,
+    en lugar de sumar o restar la diferencia, recalcula con `sum` el total de los pedidos afectados:
+    así no importa qué cambió. Los pedidos afectados son `OLD.order_id` y `NEW.order_id`: en un
+    `INSERT` solo existe `NEW` y en un `DELETE` solo `OLD` (el otro es `NULL`, y `IN` no lo
+    encuentra), y en un `UPDATE` que mueve el renglón son dos pedidos distintos. `coalesce(..., 0)`
+    cubre al pedido que se queda sin renglones, porque la suma de ninguna fila es `NULL`. Es un
+    trigger `AFTER`: cuando corre, el renglón ya está en la tabla (o ya no está), y lo que devuelve la
+    función no se usa, así que se acostumbra `RETURN NULL`.
+
+en:
+  slug: order-total-trigger
+  title: Keep the order total with a trigger
+  summary: A trigger that listens to `INSERT`, `UPDATE`, and `DELETE` and recalculates with `OLD` and `NEW`.
+  statement: >-
+    Each order stores its `total`, which must always be the sum of `quantity * unit_price` of its
+    lines in `order_items`. Write the function and the trigger that keep it up to date on their own
+    when a line is added, changed, or deleted, even if a line moves from one order to another. An
+    order without lines stays at 0. To check it, after your code a line is added to order 1, the
+    quantities of order 2 go up, a line of order 3 is deleted, and the new line moves from order 1 to
+    order 3; then the totals are read.
+  hints:
+    - >-
+      The starting code's trigger only listens to `INSERT`s and adds the new amount instead of
+      recalculating: changes and deletes don't touch the total.
+    - >-
+      A trigger can listen to `AFTER INSERT OR UPDATE OR DELETE`. Recalculating with `sum` is safer
+      than adding and subtracting. In an `INSERT`, `OLD` is `NULL`; in a `DELETE`, `NEW` is.
+    - >-
+      `UPDATE orders AS o SET total = coalesce((SELECT sum(i.quantity * i.unit_price) FROM
+      order_items AS i WHERE i.order_id = o.id), 0) WHERE o.id IN (OLD.order_id, NEW.order_id);`
+  explanation: >-
+    The trigger listens to all three operations (`AFTER INSERT OR UPDATE OR DELETE ... FOR EACH ROW`)
+    and, instead of adding or subtracting the difference, recalculates the affected orders' totals
+    with `sum`: that way it doesn't matter what changed. The affected orders are `OLD.order_id` and
+    `NEW.order_id`: in an `INSERT` only `NEW` exists and in a `DELETE` only `OLD` (the other one is
+    `NULL`, and `IN` doesn't match it), and in an `UPDATE` that moves the line they're two different
+    orders. `coalesce(..., 0)` covers the order left without lines, because the sum of no rows is
+    `NULL`. It's an `AFTER` trigger: when it runs, the line is already in the table (or already
+    gone), and what the function returns isn't used, so `RETURN NULL` is customary.

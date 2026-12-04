@@ -1,0 +1,147 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: medium
+  tables: [customers, products, orders, order_items]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT DISTINCT p.id, p.name
+    FROM products AS p
+    JOIN order_items AS oi ON oi.product_id = p.id
+    JOIN orders AS o ON o.id = oi.order_id
+    JOIN customers AS c ON c.id = o.customer_id
+    WHERE c.city <> 'Monterrey'
+    ORDER BY p.id;
+  solution: |
+    SELECT p.id, p.name
+    FROM products AS p
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM order_items AS oi
+      JOIN orders AS o ON o.id = oi.order_id
+      JOIN customers AS c ON c.id = o.customer_id
+      WHERE oi.product_id = p.id
+        AND c.city = 'Monterrey'
+        AND o.status <> 'cancelled'
+    )
+    ORDER BY p.id;
+  cases:
+    - sample: true
+      tables:
+        customers:
+          columns: [id, name, city]
+          rows:
+            - [1, "Ana", "Monterrey"]
+            - [2, "Beto", "CDMX"]
+        products:
+          columns: [id, sku, name]
+          rows:
+            - [1, "A-1", "Cafetera"]
+            - [2, "A-2", "Licuadora"]
+            - [3, "A-3", "Tostador"]
+            - [4, "A-4", "Batidora"]
+        orders:
+          columns: [id, customer_id, status]
+          rows:
+            - [10, 1, "shipped"]
+            - [11, 2, "shipped"]
+            - [12, 1, "cancelled"]
+        order_items:
+          columns: [order_id, line_number, product_id]
+          rows:
+            - [10, 1, 1]
+            - [11, 1, 1]
+            - [11, 2, 2]
+            - [12, 1, 3]
+      expected:
+        columns: [id, name]
+        rows:
+          - [2, "Licuadora"]
+          - [3, "Tostador"]
+          - [4, "Batidora"]
+    - tables:
+        customers:
+          columns: [id, name, city]
+          rows:
+            - [1, "Carla", "Monterrey"]
+            - [2, "Diego", "Monterrey"]
+            - [3, "Eva", "Puebla"]
+        products:
+          columns: [id, sku, name]
+          rows:
+            - [1, "B-1", "Plancha"]
+            - [2, "B-2", "Ventilador"]
+            - [3, "B-3", "Secadora"]
+        orders:
+          columns: [id, customer_id, status]
+          rows:
+            - [20, 2, "pending"]
+            - [21, 3, "shipped"]
+        order_items:
+          columns: [order_id, line_number, product_id]
+          rows:
+            - [20, 1, 2]
+            - [21, 1, 1]
+            - [21, 2, 2]
+      expected:
+        columns: [id, name]
+        rows:
+          - [1, "Plancha"]
+          - [3, "Secadora"]
+
+es:
+  slug: productos-sin-ventas-en-una-ciudad
+  title: Los productos que no se venden en Monterrey
+  summary: '"Nunca" en SQL: `NOT EXISTS` con todas las condiciones de la venta adentro.'
+  statement: >-
+    Ventas quiere saber qué productos nunca se han vendido a clientes de Monterrey
+    (`city = 'Monterrey'`), sin contar los pedidos cancelados. Devuelve `id` y `name` de esos
+    productos, ordenados por `id`. Un producto que no se ha vendido nunca también cuenta.
+  hints:
+    - >-
+      El código inicial responde otra pregunta: qué productos se vendieron fuera de Monterrey. Un
+      producto puede venderse en las dos partes.
+    - >-
+      Busca los productos para los que no existe ninguna venta a un cliente de Monterrey en un pedido
+      no cancelado.
+    - >-
+      `WHERE NOT EXISTS (SELECT 1 FROM order_items AS oi JOIN orders AS o ... JOIN customers AS c ...
+      WHERE oi.product_id = p.id AND c.city = 'Monterrey' AND o.status <> 'cancelled')`.
+  explanation: >-
+    "Nunca se vendió en Monterrey" no es lo mismo que "se vendió fuera de Monterrey": el código
+    inicial se queda con los productos que tienen alguna venta en otra ciudad, aunque también se
+    vendan en Monterrey, y pierde los que no se han vendido nunca. Lo que se pide es un anti-join: los
+    productos para los que no existe ninguna venta que cumpla todo a la vez (cliente de Monterrey,
+    pedido no cancelado). `NOT EXISTS` con una subconsulta correlacionada lo dice tal cual, con todas
+    las condiciones de la venta adentro. Con `LEFT JOIN` también se puede, pero esas condiciones
+    tendrían que ir en el `ON` de cada unión y no en el `WHERE`, o la unión externa se volvería
+    interna.
+
+en:
+  slug: products-not-sold-in-city
+  title: Products never sold in Monterrey
+  summary: '"Never" in SQL: `NOT EXISTS` with every condition of the sale inside.'
+  statement: >-
+    Sales wants to know which products have never been sold to customers in Monterrey
+    (`city = 'Monterrey'`), not counting cancelled orders. Return `id` and `name` for those products,
+    ordered by `id`. A product that has never been sold at all counts too.
+  hints:
+    - >-
+      The starting code answers a different question: which products sold outside Monterrey. A
+      product can sell in both places.
+    - >-
+      Look for the products for which there is no sale to a Monterrey customer in an order that
+      isn't cancelled.
+    - >-
+      `WHERE NOT EXISTS (SELECT 1 FROM order_items AS oi JOIN orders AS o ... JOIN customers AS c ...
+      WHERE oi.product_id = p.id AND c.city = 'Monterrey' AND o.status <> 'cancelled')`.
+  explanation: >-
+    "Never sold in Monterrey" isn't the same as "sold outside Monterrey": the starting code keeps the
+    products with some sale in another city, even if they also sell in Monterrey, and it loses the
+    ones that have never sold. What's asked for is an anti-join: the products for which no sale meets
+    everything at once (Monterrey customer, order not cancelled). `NOT EXISTS` with a correlated
+    subquery says exactly that, with every condition of the sale inside. You can also do it with
+    `LEFT JOIN`, but those conditions would have to go in each join's `ON`, not in the `WHERE`, or
+    the outer join would turn into an inner one.

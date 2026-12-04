@@ -1,0 +1,102 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: medium
+  tables: [articles]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT id, title
+    FROM articles
+    WHERE body ILIKE '%envios rapidos%'
+    ORDER BY id;
+  solution: |
+    SELECT id, title
+    FROM articles
+    WHERE to_tsvector('spanish', title || ' ' || body)
+          @@ plainto_tsquery('spanish', 'envios rapidos')
+    ORDER BY id;
+  cases:
+    - sample: true
+      tables:
+        articles:
+          columns: [id, title, body]
+          rows:
+            - [1, "Envios rapidos a todo el pais", "Llegamos en dos dias."]
+            - [2, "Novedades", "Ahora el envio es mas rapido en la ciudad."]
+            - [3, "Devoluciones", "Los envios tardan una semana."]
+            - [4, "Pagos", "Pagos rapidos con tarjeta."]
+      expected:
+        columns: [id, title]
+        rows:
+          - [1, "Envios rapidos a todo el pais"]
+          - [2, "Novedades"]
+    - tables:
+        articles:
+          columns: [id, title, body]
+          rows:
+            - [10, "Logistica", "Hicimos mas rapidos nuestros envios internacionales."]
+            - [11, "Tienda", "Envio gratis en compras grandes."]
+            - [12, "Paqueteria", "Un envio rapido cambia todo."]
+            - [13, "Ofertas", "Precios rapidos de entender."]
+      expected:
+        columns: [id, title]
+        rows:
+          - [10, "Logistica"]
+          - [12, "Paqueteria"]
+
+es:
+  slug: buscar-articulos
+  title: Buscar artículos
+  summary: Búsqueda de texto completo en español con `to_tsvector`, `plainto_tsquery` y `@@`.
+  statement: >-
+    El buscador del blog debe encontrar los artículos que hablan de lo que escribe el lector, aunque
+    las palabras aparezcan en otra forma (singular o plural, por ejemplo) o en otro orden, en el
+    título o en el cuerpo. Devuelve `id` y `title` de los artículos que contienen todas las palabras
+    de la búsqueda `envios rapidos`, ordenados por `id`. Los artículos están en español y sin
+    acentos.
+  hints:
+    - >-
+      `ILIKE '%envios rapidos%'` solo encuentra esas dos palabras juntas, en ese orden y en esa forma,
+      y solo en el cuerpo.
+    - >-
+      La búsqueda de texto completo compara las raíces de las palabras: `to_tsvector('spanish', ...)`
+      para el texto y `plainto_tsquery('spanish', ...)` para la búsqueda.
+    - >-
+      `WHERE to_tsvector('spanish', title || ' ' || body) @@ plainto_tsquery('spanish',
+      'envios rapidos')`.
+  explanation: >-
+    `to_tsvector('spanish', texto)` parte el texto en palabras, quita las que no aportan ("el", "a",
+    "en") y reduce cada una a su raíz con las reglas del español, así que "envios" y "envio" quedan
+    iguales. `plainto_tsquery` hace lo mismo con la búsqueda y une las palabras con "y" (`&`), en
+    cualquier orden. `@@` pregunta si el documento cumple la búsqueda. El título y el cuerpo se juntan
+    con un espacio para buscar en los dos. En una tabla grande, el `tsvector` se guarda en una columna
+    generada con un índice GIN, para no calcularlo en cada búsqueda.
+
+en:
+  slug: search-articles
+  title: Search articles
+  summary: Full-text search in Spanish with `to_tsvector`, `plainto_tsquery`, and `@@`.
+  statement: >-
+    The blog's search box must find the articles about what the reader types, even if the words show
+    up in another form (singular or plural, for example) or in another order, in the title or the
+    body. Return `id` and `title` for the articles that contain every word of the search
+    `envios rapidos` ("fast shipping"), ordered by `id`. The articles are in Spanish, without accents.
+  hints:
+    - >-
+      `ILIKE '%envios rapidos%'` only finds those two words together, in that order and in that form,
+      and only in the body.
+    - >-
+      Full-text search compares word stems: `to_tsvector('spanish', ...)` for the text and
+      `plainto_tsquery('spanish', ...)` for the search.
+    - >-
+      `WHERE to_tsvector('spanish', title || ' ' || body) @@ plainto_tsquery('spanish',
+      'envios rapidos')`.
+  explanation: >-
+    `to_tsvector('spanish', text)` splits the text into words, drops the ones that add nothing ("el",
+    "a", "en"), and reduces each one to its stem with Spanish rules, so "envios" and "envio" end up
+    the same. `plainto_tsquery` does the same with the search and joins the words with "and" (`&`), in
+    any order. `@@` asks whether the document matches the search. The title and the body are joined
+    with a space to search both. In a large table, the `tsvector` is stored in a generated column with
+    a GIN index, so it isn't computed on every search.

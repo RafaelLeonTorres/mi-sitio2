@@ -1,0 +1,109 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: easy
+  tables: [orders, shipments]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT o.id, o.customer_id, o.shipped_at
+    FROM orders AS o
+    JOIN shipments AS s ON s.order_id = o.id
+    WHERE o.shipped_at IS NOT NULL
+    ORDER BY o.id;
+  solution: |
+    SELECT o.id, o.customer_id, o.shipped_at
+    FROM orders AS o
+    LEFT JOIN shipments AS s ON s.order_id = o.id
+    WHERE o.shipped_at IS NOT NULL
+      AND s.order_id IS NULL
+    ORDER BY o.id;
+  cases:
+    - sample: true
+      tables:
+        orders:
+          columns: [id, customer_id, shipped_at]
+          rows:
+            - [1, 7, "2026-11-02 09:00:00"]
+            - [2, 8, null]
+            - [3, 7, "2026-11-03 12:00:00"]
+            - [4, 9, "2026-11-04 16:30:00"]
+        shipments:
+          columns: [order_id, carrier]
+          rows:
+            - [1, "DHL"]
+            - [4, "Estafeta"]
+      expected:
+        columns: [id, customer_id, shipped_at]
+        rows:
+          - [3, 7, "2026-11-03 12:00:00"]
+    - tables:
+        orders:
+          columns: [id, customer_id, shipped_at]
+          rows:
+            - [10, 1, "2026-11-10 08:00:00"]
+            - [11, 2, "2026-11-11 09:00:00"]
+            - [12, 3, null]
+            - [13, 4, "2026-11-12 10:00:00"]
+        shipments:
+          columns: [order_id, carrier]
+          rows:
+            - [12, "DHL"]
+      expected:
+        columns: [id, customer_id, shipped_at]
+        rows:
+          - [10, 1, "2026-11-10 08:00:00"]
+          - [11, 2, "2026-11-11 09:00:00"]
+          - [13, 4, "2026-11-12 10:00:00"]
+
+es:
+  slug: enviados-sin-paqueteria
+  title: Los enviados sin paquetería
+  summary: Un anti-join con `LEFT JOIN` e `IS NULL` para encontrar lo que falta.
+  statement: >-
+    Algunos pedidos tienen fecha de envío, pero nadie registró con qué paquetería salieron. Devuelve
+    `id`, `customer_id` y `shipped_at` de los pedidos con `shipped_at` que no tienen fila en
+    `shipments`, ordenados por `id`.
+  hints:
+    - >-
+      Un `JOIN` normal se queda con los pedidos que sí tienen envío registrado; buscas los que no.
+    - >-
+      Con `LEFT JOIN`, un pedido sin fila en `shipments` trae `NULL` en las columnas de esa tabla.
+    - >-
+      `LEFT JOIN shipments AS s ON s.order_id = o.id` y
+      `WHERE o.shipped_at IS NOT NULL AND s.order_id IS NULL`.
+  explanation: >-
+    Es un anti-join: las filas de una tabla que no tienen pareja en la otra. Con `LEFT JOIN`, los
+    pedidos sin envío registrado se quedan con `NULL` en las columnas de `shipments`, y
+    `s.order_id IS NULL` se queda solo con esos (conviene revisar la columna del `ON`, que nunca es
+    nula cuando sí hay pareja). `NOT EXISTS (SELECT 1 FROM shipments AS s WHERE s.order_id = o.id)`
+    dice lo mismo, y PostgreSQL ejecuta los dos con el mismo plan, un Hash Anti Join. Evita
+    `NOT IN (SELECT order_id FROM shipments)`: si la subconsulta trajera un `NULL`, no devolvería
+    ninguna fila.
+
+en:
+  slug: shipped-without-carrier
+  title: Shipped without a carrier
+  summary: An anti-join with `LEFT JOIN` and `IS NULL` to find what's missing.
+  statement: >-
+    Some orders have a ship date, but nobody recorded which carrier took them. Return `id`,
+    `customer_id`, and `shipped_at` for the orders with `shipped_at` that have no row in
+    `shipments`, ordered by `id`.
+  hints:
+    - >-
+      A plain `JOIN` keeps the orders that do have a shipment recorded; you're looking for the ones
+      that don't.
+    - >-
+      With `LEFT JOIN`, an order without a row in `shipments` gets `NULL` in that table's columns.
+    - >-
+      `LEFT JOIN shipments AS s ON s.order_id = o.id` and
+      `WHERE o.shipped_at IS NOT NULL AND s.order_id IS NULL`.
+  explanation: >-
+    It's an anti-join: the rows of one table that have no match in the other. With `LEFT JOIN`,
+    orders without a recorded shipment end up with `NULL` in the `shipments` columns, and
+    `s.order_id IS NULL` keeps only those (it's best to check the `ON` column, which is never null
+    when there is a match). `NOT EXISTS (SELECT 1 FROM shipments AS s WHERE s.order_id = o.id)` says
+    the same, and PostgreSQL runs both with the same plan, a Hash Anti Join. Avoid
+    `NOT IN (SELECT order_id FROM shipments)`: if the subquery returned a `NULL`, it would return no
+    rows at all.
