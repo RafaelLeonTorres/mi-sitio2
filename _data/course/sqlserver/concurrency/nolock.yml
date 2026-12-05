@@ -1,0 +1,292 @@
+shared:
+  minutes: 12
+  steps:
+    - id: what
+      kind: read
+    - id: dirty-read
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = 0.00 WHERE Id = 1;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WITH (NOLOCK) WHERE Id = 1;
+        GO
+        -- Session A
+        ROLLBACK;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["0.00"]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+    - id: wrong-total
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 500 WHERE Id = 1;
+        GO
+        -- Session B
+        SELECT SUM(Balance) AS TotalWithNolock FROM dbo.Accounts WITH (NOLOCK);
+        GO
+        -- Session A
+        UPDATE dbo.Accounts SET Balance = Balance + 500 WHERE Id = 2;
+        COMMIT;
+        GO
+        -- Session B
+        SELECT SUM(Balance) AS TotalAfter FROM dbo.Accounts;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [TotalWithNolock]
+                rows:
+                  - ["2100.00"]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [TotalAfter]
+                rows:
+                  - ["2600.00"]
+            messages: []
+    - id: read-uncommitted
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        DELETE FROM dbo.Accounts WHERE Id = 3;
+        GO
+        -- Session B
+        SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED;
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts;
+        GO
+        -- Session A
+        ROLLBACK;
+        GO
+        -- Session B
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [2]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [3]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 3
+es:
+  slug: nolock-y-sus-riesgos
+  title: NOLOCK y sus riesgos
+  summary: Qué hace el hint NOLOCK, por qué parece una solución a las esperas y qué datos puede mostrarte.
+  steps:
+    what:
+      title: Leer sin esperar, a cambio de qué
+      text: |
+        En la lección anterior viste que un lector espera a un escritor. Para no esperar, mucha gente agrega `WITH (NOLOCK)` a sus consultas:
+
+        ```tsql
+        SELECT Balance FROM dbo.Accounts WITH (NOLOCK) WHERE Id = 1;
+        ```
+
+        El hint `NOLOCK` es lo mismo que `READ UNCOMMITTED` aplicado a esa tabla: la lectura **no pide bloqueos compartidos y no respeta los exclusivos** de los demás. Por eso no espera nunca. Pero a cambio, puede:
+
+        - Leer **cambios sin confirmar** (lecturas sucias), que la otra sesión quizá deshaga: datos que nunca existieron.
+        - Ver una **mezcla** de antes y después de una operación que toca varias filas, y por lo tanto totales que no cuadran.
+        - Leer una fila **dos veces** o **saltarse** otra, si mientras recorre el índice se mueven filas (por ejemplo, por una división de página). A veces termina con un error (601).
+
+        Y nada lo avisa: la consulta devuelve su resultado como si fuera correcto. Hay usos aceptables (estimar un conteo en un tablero de monitoreo, donde un error pequeño no importa), pero no para dinero, inventario o cualquier decisión. Casi siempre, la solución buena a las esperas es otra: transacciones más cortas, mejores índices o el versionado de filas de la lección siguiente.
+
+        Los pasos usan la **Sesión A** y la **Sesión B**; predice antes de ver cada salida.
+    dirty-read:
+      title: Leer un cambio que se deshace
+      text: |
+        La Sesión A pone en 0 el saldo de Ana, sin confirmar. La Sesión B lo lee con `NOLOCK`. Después, la Sesión A **deshace** el cambio, y la B vuelve a leer, ahora sin hint.
+      predict:
+        question: ¿Qué lee la Sesión B con `NOLOCK`, mientras A no termina?
+        options:
+          - 1500.00, el último valor confirmado.
+          - 0.00, el cambio de la Sesión A que todavía no está confirmado.
+          - "Nada: se queda esperando hasta que A termine."
+        explanation: |
+          Lee **0.00**, sin esperar. Es una lectura sucia: B vio un valor que A después deshizo con `ROLLBACK`. Si B hubiera mostrado ese saldo a un cliente o lo hubiera guardado en otra tabla, habría usado un dato que nunca existió. La última lectura de B, sin hint, ya ve 1500.00.
+    wrong-total:
+      title: Un total que nunca fue cierto
+      text: |
+        Ana le transfiere 500 a Luis, en dos instrucciones dentro de una transacción. En medio de las dos, la Sesión B calcula el total de todos los saldos con `NOLOCK`. Antes de la transferencia suman 2600.00 (1500 + 300 + 800).
+      predict:
+        question: ¿Cuánto suma la Sesión B con `NOLOCK`, y cuánto suma después, sin hint?
+        options:
+          - "2600.00 las dos veces: una transferencia no cambia el total."
+          - 3100.00 con `NOLOCK` (cuenta dos veces los 500) y 2600.00 después.
+          - 2100.00 con `NOLOCK` (le falta la mitad de la transferencia) y 2600.00 después.
+          - "Nada con `NOLOCK`: el `SUM` espera a que la transferencia termine."
+        explanation: |
+          Con `NOLOCK` suma **2100.00**: ya ve que Ana perdió 500, pero todavía no ve que Luis los recibió. Desaparecieron 500 que nunca estuvieron perdidos. Después de que A confirma, la lectura normal suma 2600.00, como debe. Un reporte financiero hecho así sería correcto o no según el momento en que se ejecute, y nadie se enteraría.
+    read-uncommitted:
+      title: NOLOCK y READ UNCOMMITTED son lo mismo
+      text: |
+        `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` hace lo mismo que `NOLOCK`, pero para **todas** las tablas de la conexión, no solo una. Aquí la Sesión A borra la fila de Maria sin confirmar; la Sesión B cuenta las cuentas con ese nivel; después A deshace el borrado y B cuenta otra vez.
+      predict:
+        question: ¿Cuántas cuentas cuenta la Sesión B la primera vez, y cuántas la segunda?
+        options:
+          - "2 y 3: la primera vez no ve la fila que A borró sin confirmar."
+          - "3 y 3: la primera vez ve la fila, porque el borrado no está confirmado."
+          - Se queda esperando a que A termine, y cuenta 3 las dos veces.
+        explanation: |
+          Cuenta **2** y luego **3**. Con `READ UNCOMMITTED`, B ve el borrado como si ya fuera definitivo, aunque A lo deshizo después. Como en el paso anterior, el resultado depende del instante, y por eso conviene usar `NOLOCK` solo donde de verdad no importa.
+    quiz:
+      title: Por qué NOLOCK no es gratis
+      text: |
+        Un compañero agrega `NOLOCK` a todos los reportes "para que vayan más rápido".
+      question: ¿Cuál es el riesgo real?
+      options:
+        - "Ninguno: `NOLOCK` solo cambia el orden en que se leen las filas."
+        - Los reportes fallan con el error 1205 de interbloqueo.
+        - Los reportes bloquean a los escritores mientras leen.
+        - Pueden mostrar datos que luego se deshacen, o una mezcla que nunca existió, sin avisar.
+      explanation: |
+        Pueden mostrar datos que se deshacen o mezclas inconsistentes, sin ningún error que lo diga. `NOLOCK` no bloquea a los escritores (al contrario: ignora sus bloqueos), y no provoca el 1205 por sí mismo. Si las esperas son el problema, mira primero el versionado de filas.
+en:
+  slug: nolock-and-its-risks
+  title: NOLOCK and its risks
+  summary: What the NOLOCK hint does, why it looks like a fix for waiting, and what data it can show you.
+  steps:
+    what:
+      title: Reading without waiting, in exchange for what
+      text: |
+        In the previous lesson you saw a reader wait for a writer. To avoid waiting, many people add `WITH (NOLOCK)` to their queries:
+
+        ```tsql
+        SELECT Balance FROM dbo.Accounts WITH (NOLOCK) WHERE Id = 1;
+        ```
+
+        The `NOLOCK` hint is the same as `READ UNCOMMITTED` applied to that table: the read **doesn't ask for shared locks and doesn't respect other sessions' exclusive ones**. That's why it never waits. But in exchange, it can:
+
+        - Read **unconfirmed changes** (dirty reads), which the other session may roll back: data that never existed.
+        - See a **mix** of before and after of an operation that touches several rows, and therefore totals that don't add up.
+        - Read a row **twice** or **skip** another one, if rows move while it walks the index (for example, because of a page split). Sometimes it ends with an error (601).
+
+        And nothing warns you: the query returns its result as if it were correct. There are acceptable uses (estimating a count on a monitoring dashboard, where a small error doesn't matter), but not for money, inventory, or any decision. Almost always, the good fix for the waiting is something else: shorter transactions, better indexes, or the row versioning of the next lesson.
+
+        The steps use **Session A** and **Session B**; predict before you see each output.
+    dirty-read:
+      title: Reading a change that gets rolled back
+      text: |
+        Session A sets Ana's balance to 0, without confirming. Session B reads it with `NOLOCK`. Then Session A **rolls back** the change, and B reads again, this time without the hint.
+      predict:
+        question: What does Session B read with `NOLOCK`, while A isn't done?
+        options:
+          - 1500.00, the last confirmed value.
+          - 0.00, Session A's change that isn't confirmed yet.
+          - "Nothing: it waits until A is done."
+        explanation: |
+          It reads **0.00**, without waiting. It's a dirty read: B saw a value that A later undid with `ROLLBACK`. If B had shown that balance to a customer or saved it in another table, it would have used data that never existed. B's last read, without the hint, already sees 1500.00.
+    wrong-total:
+      title: A total that was never true
+      text: |
+        Ana transfers 500 to Luis, in two statements inside a transaction. Between the two, Session B calculates the total of all the balances with `NOLOCK`. Before the transfer they add up to 2600.00 (1500 + 300 + 800).
+      predict:
+        question: What does Session B add up with `NOLOCK`, and what after, without the hint?
+        options:
+          - "2600.00 both times: a transfer doesn't change the total."
+          - 3100.00 with `NOLOCK` (it counts the 500 twice) and 2600.00 after.
+          - 2100.00 with `NOLOCK` (it's missing half the transfer) and 2600.00 after.
+          - "Nothing with `NOLOCK`: the `SUM` waits for the transfer to finish."
+        explanation: |
+          With `NOLOCK` it adds up **2100.00**: it already sees that Ana lost 500, but not yet that Luis received them. 500 vanished that were never lost. After A commits, the normal read adds up 2600.00, as it should. A financial report built like this would be right or wrong depending on the moment it runs, and nobody would find out.
+    read-uncommitted:
+      title: NOLOCK and READ UNCOMMITTED are the same thing
+      text: |
+        `SET TRANSACTION ISOLATION LEVEL READ UNCOMMITTED` does the same as `NOLOCK`, but for **all** the tables of the connection, not just one. Here Session A deletes Maria's row without confirming; Session B counts the accounts at that level; then A rolls back the delete and B counts again.
+      predict:
+        question: How many accounts does Session B count the first time, and how many the second?
+        options:
+          - "2 and 3: the first time it doesn't see the row A deleted without confirming."
+          - "3 and 3: the first time it sees the row, because the delete isn't confirmed."
+          - It waits for A to finish, and counts 3 both times.
+        explanation: |
+          It counts **2** and then **3**. With `READ UNCOMMITTED`, B sees the delete as if it were final, even though A undid it afterwards. As in the previous step, the result depends on the moment, which is why `NOLOCK` should be used only where it truly doesn't matter.
+    quiz:
+      title: Why NOLOCK isn't free
+      text: |
+        A coworker adds `NOLOCK` to every report "to make them faster".
+      question: What's the real risk?
+      options:
+        - "None: `NOLOCK` only changes the order the rows are read in."
+        - The reports fail with deadlock error 1205.
+        - The reports block writers while they read.
+        - They can show data that is later rolled back, or a mix that never existed, without warning.
+      explanation: |
+        They can show data that gets rolled back or inconsistent mixes, with no error saying so. `NOLOCK` doesn't block writers (on the contrary: it ignores their locks), and it doesn't cause 1205 by itself. If the waiting is the problem, look at row versioning first.

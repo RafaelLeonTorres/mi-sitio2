@@ -1,0 +1,373 @@
+shared:
+  minutes: 15
+  steps:
+    - id: what
+      kind: read
+    - id: half-applied
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(50) NOT NULL,
+            Balance decimal(12, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00);
+        GO
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 2000 WHERE Id = 1;
+        UPDATE dbo.Accounts SET Balance = Balance + 2000 WHERE Id = 2;
+        COMMIT;
+        GO
+        SELECT Id, Holder, Balance FROM dbo.Accounts ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 547, level: 16, state: 0, line: 2, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+              - { text: "The statement has been terminated." }
+          - results:
+              - columns: [Id, Holder, Balance]
+                rows:
+                  - [1, "Ana", "1500.00"]
+                  - [2, "Luis", "2300.00"]
+            messages: []
+    - id: xact-abort
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(50) NOT NULL,
+            Balance decimal(12, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00);
+        GO
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 2000 WHERE Id = 1;
+        UPDATE dbo.Accounts SET Balance = Balance + 2000 WHERE Id = 2;
+        COMMIT;
+        GO
+        SELECT @@TRANCOUNT AS OpenTransactions;
+        SELECT Id, Holder, Balance FROM dbo.Accounts ORDER BY Id;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 547, level: 16, state: 0, line: 3, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+          - results:
+              - columns: [OpenTransactions]
+                rows:
+                  - [0]
+              - columns: [Id, Holder, Balance]
+                rows:
+                  - [1, "Ana", "1500.00"]
+                  - [2, "Luis", "300.00"]
+            messages: []
+    - id: row-locks
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 100 WHERE Id = 1;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = Balance + 10 WHERE Id = 2;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = Balance + 10 WHERE Id = 1;
+        GO
+        -- Session A
+        COMMIT;
+        GO
+        -- Session A
+        SELECT Id, Balance FROM dbo.Accounts ORDER BY Id;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "B"
+            waited: true
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "1410.00"]
+                  - [2, "310.00"]
+                  - [3, "800.00"]
+            messages: []
+    - id: reader-waits
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 100 WHERE Id = 1;
+        GO
+        -- Session A
+        SELECT resource_type, request_mode, request_status, COUNT(*) AS Locks
+        FROM sys.dm_tran_locks
+        WHERE resource_database_id = DB_ID() AND request_session_id = @@SPID AND resource_type <> 'DATABASE'
+        GROUP BY resource_type, request_mode, request_status
+        ORDER BY resource_type;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session A
+        COMMIT;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [resource_type, request_mode, request_status, Locks]
+                rows:
+                  - ["KEY", "X", "GRANT", 1]
+                  - ["OBJECT", "IX", "GRANT", 1]
+                  - ["PAGE", "IX", "GRANT", 1]
+            messages: []
+          - session: "B"
+            waited: true
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1400.00"]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: acid-y-bloqueos
+  title: ACID y bloqueos
+  summary: Qué garantiza una transacción y cómo SQL Server bloquea filas para que dos sesiones no se pisen.
+  steps:
+    what:
+      title: Qué promete una transacción
+      text: |
+        Una **transacción** agrupa varias instrucciones para que cuenten como una sola. Se describe con cuatro promesas, las siglas **ACID**:
+
+        - **Atomicidad:** todo o nada. O se aplican todas las instrucciones de la transacción, o ninguna.
+        - **Consistencia:** la transacción lleva la base de un estado válido a otro válido. Las restricciones (`CHECK`, llaves, `NOT NULL`) son las que dicen qué es válido.
+        - **Aislamiento:** dos transacciones al mismo tiempo no se estorban de formas que rompan sus resultados. Cuánto se aíslan lo eliges tú (siguiente lección).
+        - **Durabilidad:** lo confirmado con `COMMIT` sobrevive a un apagón, porque SQL Server lo escribe primero en el registro de transacciones.
+
+        Para el aislamiento, SQL Server usa **bloqueos**. Antes de leer o cambiar una fila, la transacción pide un bloqueo y lo conserva hasta que termina (o menos, según el nivel de aislamiento). Los dos que importan al empezar:
+
+        - **Compartido (`S`):** lo toma una lectura. Varios lectores pueden compartir el mismo.
+        - **Exclusivo (`X`):** lo toma un cambio (`INSERT`, `UPDATE`, `DELETE`). Nadie más puede tener un bloqueo, ni siquiera compartido, sobre lo mismo.
+
+        Un bloqueo puede ser de una fila, de una página o de una tabla entera. Para bloquear una fila, SQL Server avisa antes en la página y en la tabla con **bloqueos de intención** (`IS` e `IX`), así sabe rápido si alguien tiene algo dentro.
+
+        **Cómo leer esta lección.** El código no corre en tu navegador: cada paso muestra lo que grabó un SQL Server real. Los escenarios de concurrencia usan **dos conexiones** a la misma base, la **Sesión A** y la **Sesión B**, y cada lote del script dice en cuál corre. Los lotes se ejecutan en el orden en que están escritos; si uno se queda esperando a otra sesión, la salida lo dice y lo muestra en su lugar. Antes de ver cada salida, **predice** qué va a pasar.
+    half-applied:
+      title: Una transacción no es todo o nada por sí sola
+      text: |
+        Ana tiene 1,500 y Luis 300. La tabla impide saldos negativos con un `CHECK`. Este código intenta pasar 2,000 de Ana a Luis dentro de una transacción: primero le resta a Ana y después le suma a Luis.
+
+        Ana no tiene tanto, así que la primera instrucción rompe el `CHECK`.
+      predict:
+        question: ¿Cómo quedan los saldos después del `COMMIT`?
+        options:
+          - Luis sigue con 300.00, porque el error deshace toda la transacción.
+          - Ana se queda con 1500.00 y Luis termina con 2300.00.
+          - Los dos quedan igual, porque el `COMMIT` no se ejecuta si hubo un error.
+          - El lote se detiene en el error y la transacción queda abierta.
+        explanation: |
+          Ana conserva sus 1500.00 y Luis termina con **2300.00**: aparecieron 2,000 de la nada. El error 547 cancela solo la instrucción que lo provocó, no la transacción. La segunda instrucción corre, y el `COMMIT` confirma lo que quedó. Una transacción por sí sola no garantiza atomicidad si el código sigue después de un error; hay que pedirle a SQL Server que la deshaga, que es lo que hace el siguiente paso.
+    xact-abort:
+      title: Deshacer todo con XACT_ABORT
+      text: |
+        La misma transferencia, con una línea más: `SET XACT_ABORT ON`. Con esa opción, cualquier error en tiempo de ejecución **deshace la transacción completa** y cancela el lote. Es lo que casi siempre quieres dentro de una transacción (en la lección de `TRY...CATCH` viste la otra forma de manejar errores).
+
+        Como un error cancela el lote, la revisión de los saldos va en un lote aparte, después de `GO`.
+      predict:
+        question: ¿Cómo quedan las cuentas, y cuántas transacciones siguen abiertas?
+        options:
+          - "Igual que antes del cambio: Luis con 2300.00."
+          - Ana con 1500.00 y Luis con 300.00, pero la transacción sigue abierta esperando un `ROLLBACK`.
+          - Ana con 1500.00 y Luis con 300.00, y ninguna transacción abierta.
+        explanation: |
+          Los saldos quedan como al principio y `@@TRANCOUNT` es 0. El error 547 deshizo la transacción y cortó el lote: la segunda instrucción ni siquiera se ejecutó. Fíjate en que aquí el mensaje no trae "The statement has been terminated.": ese texto lo da SQL Server cuando el error cancela solo la instrucción y el lote sigue.
+    row-locks:
+      title: Dos escrituras en filas distintas no se estorban
+      text: |
+        Ahora dos sesiones. La Sesión A inicia una transacción y cambia la fila 1 **sin confirmar**: tiene un bloqueo exclusivo sobre ella. Después la Sesión B intenta cambiar la fila 2 y luego la fila 1.
+
+        Mira en la salida cuál de las dos instrucciones de la Sesión B se queda esperando. Al final, la Sesión A confirma y se revisa la tabla.
+      predict:
+        question: ¿Cuál de las dos actualizaciones de la Sesión B se queda esperando?
+        options:
+          - "Ninguna: SQL Server deja pasar las dos."
+          - Las dos, porque la Sesión A tiene una transacción abierta.
+          - Solo la de la fila 1, que es la que la Sesión A tiene bloqueada.
+          - Solo la de la fila 2.
+        explanation: |
+          Se queda esperando solo la de la **fila 1**. El bloqueo exclusivo es de esa fila, no de la tabla, así que la Sesión B cambió la fila 2 sin problema. La instrucción sobre la fila 1 espera hasta que la Sesión A termina con `COMMIT`, y entonces se ejecuta sobre el valor ya confirmado: 1500 − 100 + 10 = 1410.00. Dos transacciones que escriben la misma fila se ponen en fila; así se evita que una pise a la otra.
+    reader-waits:
+      title: Un lector espera a un escritor
+      text: |
+        En el aislamiento predeterminado de SQL Server (`READ COMMITTED`), una lectura pide un bloqueo compartido, y un bloqueo compartido **no es compatible** con uno exclusivo. Mira los bloqueos que tiene la Sesión A después de su `UPDATE` (se consulta `sys.dm_tran_locks`, agrupado para no mostrar identificadores internos): un `X` sobre la fila (`KEY`) y un `IX` de intención en su página y en la tabla (`OBJECT`).
+
+        Luego la Sesión B intenta un `SELECT` normal de esa misma fila.
+      predict:
+        question: ¿Qué hace la Sesión B con su `SELECT`?
+        options:
+          - Lee 1500.00, el valor anterior, sin esperar.
+          - Lee 1400.00, el valor nuevo aunque todavía no esté confirmado.
+          - Se queda esperando a que la Sesión A confirme o deshaga, y entonces lee 1400.00.
+          - Falla de inmediato con un error de bloqueo.
+        explanation: |
+          Se queda esperando. Mientras la Sesión A no termine, la B no puede leer esa fila; cuando A confirma, B lee **1400.00**. Es el comportamiento clásico de SQL Server: *los escritores bloquean a los lectores*. Evita leer datos que podrían deshacerse, pero hace que una transacción larga detenga a quien solo quiere consultar. Las dos últimas lecciones del módulo muestran las salidas: bajar el aislamiento (`NOLOCK`) o cambiar a versiones de fila.
+    quiz:
+      title: Quién espera a quién
+      text: |
+        Recuerda cómo se llevan los bloqueos.
+      question: La Sesión A actualizó la fila 1 y no ha confirmado. Con el aislamiento predeterminado, ¿cuál de estas instrucciones de la Sesión B **no** se queda esperando?
+      options:
+        - "`SELECT Balance FROM dbo.Accounts WHERE Id = 1;`"
+        - "`UPDATE dbo.Accounts SET Balance = 0 WHERE Id = 1;`"
+        - "`UPDATE dbo.Accounts SET Balance = 0 WHERE Id = 2;`"
+        - "`DELETE FROM dbo.Accounts WHERE Id = 1;`"
+      explanation: |
+        La que cambia la fila 2. El `SELECT` de la fila 1 necesita un bloqueo compartido y choca con el exclusivo de la Sesión A; el `UPDATE` y el `DELETE` de la fila 1 necesitan uno exclusivo y también chocan. La fila 2 no tiene ningún bloqueo de la Sesión A, así que sigue libre. Esa es la ventaja de bloquear filas y no tablas enteras.
+en:
+  slug: acid-and-locks
+  title: ACID and locks
+  summary: What a transaction guarantees, and how SQL Server locks rows so two sessions don't trample each other.
+  steps:
+    what:
+      title: What a transaction promises
+      text: |
+        A **transaction** groups several statements so they count as one. It's described with four promises, the **ACID** acronym:
+
+        - **Atomicity:** all or nothing. Either every statement in the transaction is applied, or none is.
+        - **Consistency:** the transaction takes the database from one valid state to another. Constraints (`CHECK`, keys, `NOT NULL`) are what say what valid means.
+        - **Isolation:** two transactions at the same time don't get in each other's way in ways that break their results. How isolated they are is your choice (next lesson).
+        - **Durability:** what you confirmed with `COMMIT` survives a power failure, because SQL Server writes it to the transaction log first.
+
+        For isolation, SQL Server uses **locks**. Before reading or changing a row, the transaction asks for a lock and keeps it until it ends (or less, depending on the isolation level). The two that matter first:
+
+        - **Shared (`S`):** taken by a read. Several readers can share the same one.
+        - **Exclusive (`X`):** taken by a change (`INSERT`, `UPDATE`, `DELETE`). Nobody else can hold a lock on the same thing, not even a shared one.
+
+        A lock can cover a row, a page, or a whole table. To lock a row, SQL Server first announces it on the page and on the table with **intent locks** (`IS` and `IX`), so it can quickly tell whether somebody holds something inside.
+
+        **How to read this lesson.** The code doesn't run in your browser: each step shows what a real SQL Server recorded. The concurrency scenarios use **two connections** to the same database, **Session A** and **Session B**, and each batch of the script says which one it runs on. Batches run in the order they're written; if one is left waiting for another session, the output says so and shows it in its place. Before you see each output, **predict** what will happen.
+    half-applied:
+      title: A transaction isn't all-or-nothing by itself
+      text: |
+        Ana has 1,500 and Luis has 300. The table forbids negative balances with a `CHECK`. This code tries to move 2,000 from Ana to Luis inside a transaction: first it subtracts from Ana, then it adds to Luis.
+
+        Ana doesn't have that much, so the first statement breaks the `CHECK`.
+      predict:
+        question: What are the balances after the `COMMIT`?
+        options:
+          - Luis still has 300.00, because the error rolls back the whole transaction.
+          - Ana keeps 1500.00 and Luis ends up with 2300.00.
+          - Both are unchanged, because the `COMMIT` doesn't run after an error.
+          - The batch stops at the error and the transaction is left open.
+        explanation: |
+          Ana keeps her 1500.00 and Luis ends up with **2300.00**: 2,000 appeared out of nowhere. Error 547 cancels only the statement that caused it, not the transaction. The second statement runs, and the `COMMIT` confirms what's left. A transaction by itself doesn't guarantee atomicity if the code keeps going after an error; you have to ask SQL Server to roll it back, which is what the next step does.
+    xact-abort:
+      title: Roll everything back with XACT_ABORT
+      text: |
+        The same transfer, with one more line: `SET XACT_ABORT ON`. With that option, any run-time error **rolls back the whole transaction** and cancels the batch. It's what you almost always want inside a transaction (in the `TRY...CATCH` lesson you saw the other way to handle errors).
+
+        Because an error cancels the batch, the check of the balances goes in a separate batch, after `GO`.
+      predict:
+        question: What are the accounts like, and how many transactions are still open?
+        options:
+          - "The same as before the change: Luis with 2300.00."
+          - Ana with 1500.00 and Luis with 300.00, but the transaction is still open waiting for a `ROLLBACK`.
+          - Ana with 1500.00 and Luis with 300.00, and no open transaction.
+        explanation: |
+          The balances are as they were at the start and `@@TRANCOUNT` is 0. Error 547 rolled the transaction back and cut the batch: the second statement never even ran. Notice that this time the message doesn't include "The statement has been terminated.": SQL Server gives that text when the error cancels only the statement and the batch keeps going.
+    row-locks:
+      title: Two writes on different rows don't get in each other's way
+      text: |
+        Now two sessions. Session A starts a transaction and changes row 1 **without confirming**: it holds an exclusive lock on it. Then Session B tries to change row 2 and then row 1.
+
+        Look at the output to see which of Session B's two statements is left waiting. At the end, Session A confirms and the table is checked.
+      predict:
+        question: Which of Session B's two updates is left waiting?
+        options:
+          - "Neither: SQL Server lets both through."
+          - Both, because Session A has an open transaction.
+          - Only the one on row 1, the row Session A has locked.
+          - Only the one on row 2.
+        explanation: |
+          Only the one on **row 1** waits. The exclusive lock is on that row, not on the table, so Session B changed row 2 without trouble. The statement on row 1 waits until Session A ends with `COMMIT`, and then runs on the already confirmed value: 1500 − 100 + 10 = 1410.00. Two transactions that write the same row line up; that's how one avoids overwriting the other.
+    reader-waits:
+      title: A reader waits for a writer
+      text: |
+        In SQL Server's default isolation (`READ COMMITTED`), a read asks for a shared lock, and a shared lock is **not compatible** with an exclusive one. Look at the locks Session A holds after its `UPDATE` (the query reads `sys.dm_tran_locks`, grouped so it doesn't show internal identifiers): an `X` on the row (`KEY`) and an `IX` intent lock on its page and on the table (`OBJECT`).
+
+        Then Session B tries a plain `SELECT` of that same row.
+      predict:
+        question: What does Session B do with its `SELECT`?
+        options:
+          - It reads 1500.00, the old value, without waiting.
+          - It reads 1400.00, the new value even though it isn't confirmed yet.
+          - It waits for Session A to commit or roll back, and then reads 1400.00.
+          - It fails right away with a lock error.
+        explanation: |
+          It waits. While Session A isn't done, B can't read that row; when A commits, B reads **1400.00**. It's SQL Server's classic behavior: *writers block readers*. It avoids reading data that might be rolled back, but it means a long transaction stops anyone who only wants to query. The last two lessons of the module show the ways out: lowering the isolation (`NOLOCK`) or switching to row versions.
+    quiz:
+      title: Who waits for whom
+      text: |
+        Remember how locks get along.
+      question: Session A updated row 1 and hasn't committed. With the default isolation, which of these statements from Session B does **not** get left waiting?
+      options:
+        - "`SELECT Balance FROM dbo.Accounts WHERE Id = 1;`"
+        - "`UPDATE dbo.Accounts SET Balance = 0 WHERE Id = 1;`"
+        - "`UPDATE dbo.Accounts SET Balance = 0 WHERE Id = 2;`"
+        - "`DELETE FROM dbo.Accounts WHERE Id = 1;`"
+      explanation: |
+        The one that changes row 2. The `SELECT` of row 1 needs a shared lock and clashes with Session A's exclusive one; the `UPDATE` and the `DELETE` on row 1 need an exclusive one and clash too. Row 2 has no lock from Session A, so it's still free. That's the advantage of locking rows instead of whole tables.

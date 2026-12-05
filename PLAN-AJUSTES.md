@@ -142,6 +142,15 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
   - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 11: T-SQL programable (5 nuevas, con la piloto). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 12: Objetos programables (5). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 13: Concurrencia (5). Hecho el 4 de diciembre de 2026.
+  - [ ] Módulo 14: Seguridad y operación (4).
+  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 11: T-SQL programable (5 nuevas, con la piloto). Hecho el 4 de diciembre de 2026.
+  - [x] Módulo 12: Objetos programables (5). Hecho el 4 de diciembre de 2026.
   - [ ] Módulo 13: Concurrencia (5).
   - [ ] Módulo 14: Seguridad y operación (4).
   - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.

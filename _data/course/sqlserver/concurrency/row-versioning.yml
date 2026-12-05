@@ -1,0 +1,366 @@
+shared:
+  minutes: 15
+  steps:
+    - id: what
+      kind: read
+    - id: enable
+      kind: captured
+      script: |
+        SELECT is_read_committed_snapshot_on, snapshot_isolation_state_desc
+        FROM sys.databases
+        WHERE database_id = DB_ID();
+        GO
+        ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
+        ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;
+        GO
+        SELECT is_read_committed_snapshot_on, snapshot_isolation_state_desc
+        FROM sys.databases
+        WHERE database_id = DB_ID();
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [is_read_committed_snapshot_on, snapshot_isolation_state_desc]
+                rows:
+                  - [0, "OFF"]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [is_read_committed_snapshot_on, snapshot_isolation_state_desc]
+                rows:
+                  - [1, "ON"]
+            messages: []
+    - id: rcsi
+      kind: captured
+      script: |
+        -- Session A
+        ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON;
+        GO
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 100 WHERE Id = 1;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session A
+        COMMIT;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1400.00"]
+            messages: []
+    - id: snapshot
+      kind: captured
+      script: |
+        -- Session A
+        ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;
+        GO
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
+        BEGIN TRANSACTION;
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = 1000.00 WHERE Id = 1;
+        GO
+        -- Session A
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        COMMIT;
+        GO
+        -- Session A
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1000.00"]
+            messages: []
+    - id: update-conflict
+      kind: captured
+      script: |
+        -- Session A
+        ALTER DATABASE CURRENT SET ALLOW_SNAPSHOT_ISOLATION ON;
+        GO
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
+        BEGIN TRANSACTION;
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = 1000.00 WHERE Id = 1;
+        GO
+        -- Session A
+        UPDATE dbo.Accounts SET Balance = Balance + 1 WHERE Id = 1;
+        GO
+        -- Session A
+        SELECT @@TRANCOUNT AS OpenTransactions;
+      predict:
+        answer: 3
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages:
+              - { number: 3960, level: 16, state: 2, line: 2, text: "Snapshot isolation transaction aborted due to update conflict. You cannot use snapshot isolation to access table 'dbo.Accounts' directly or indirectly in database 'CourseDb' to update, delete, or insert the row that has been modified or deleted by another transaction. Retry the transaction or change the isolation level for the update/delete statement." }
+          - session: "A"
+            results:
+              - columns: [OpenTransactions]
+                rows:
+                  - [0]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 0
+es:
+  slug: versionado-de-filas
+  title: Versionado de filas
+  summary: Cómo READ_COMMITTED_SNAPSHOT y SNAPSHOT dejan que los lectores no esperen a los escritores, y su costo.
+  steps:
+    what:
+      title: Leer la versión anterior en lugar de esperar
+      text: |
+        Con bloqueos, un lector espera a un escritor porque no hay forma de saber qué valor es el bueno hasta que termine. Con el **versionado de filas**, SQL Server guarda la versión anterior de una fila cada vez que se cambia, y un lector puede leer **la última versión confirmada** sin esperar. Las versiones viven en `tempdb` (el almacén de versiones), y cada fila de la tabla lleva unos bytes extra para apuntar a ellas.
+
+        Hay dos formas de usarlo, y las dos se activan por base de datos:
+
+        - **`READ_COMMITTED_SNAPSHOT` (RCSI):** el nivel predeterminado, `READ COMMITTED`, deja de usar bloqueos compartidos y lee versiones. No cambia ninguna consulta: cada instrucción ve los datos confirmados **en el momento en que empieza**. Es la forma más usada, y la que Azure SQL Database trae encendida.
+        - **`SNAPSHOT`:** es un nivel de aislamiento aparte, que hay que pedir con `SET TRANSACTION ISOLATION LEVEL SNAPSHOT` (antes se permite con `ALLOW_SNAPSHOT_ISOLATION`). La transacción completa ve los datos tal como estaban cuando empezó, como un `REPEATABLE READ` que no bloquea a nadie, y los fantasmas tampoco la alcanzan.
+
+        Lo que **no** cambia: los escritores siguen bloqueando a los escritores (dos `UPDATE` de la misma fila se ponen en fila). Y hay un costo: más `tempdb`, y una transacción que se queda abierta mucho tiempo impide limpiar versiones viejas.
+
+        Los pasos usan la **Sesión A** y la **Sesión B**, y cada escenario activa lo que necesita en su propia base temporal. Predice antes de ver cada salida.
+    enable:
+      title: Encender el versionado
+      text: |
+        Las dos opciones se encienden con `ALTER DATABASE`, y se pueden revisar en `sys.databases`. Este script mira las columnas antes y después de activarlas en la base temporal del ejemplo. (En una base real, `READ_COMMITTED_SNAPSHOT` pide que no haya otras conexiones activas en ese momento: se enciende en una ventana de mantenimiento.)
+      predict:
+        question: ¿Cómo salen las dos consultas?
+        options:
+          - Antes, 0 y OFF; después, 1 y ON.
+          - Antes, 1 y ON; después, 0 y OFF.
+          - Las dos veces, 0 y OFF, porque el cambio pide reiniciar el servidor.
+        explanation: |
+          Antes, una base nueva trae `is_read_committed_snapshot_on = 0` y `snapshot_isolation_state_desc = OFF`; después del `ALTER DATABASE`, 1 y ON. No hace falta reiniciar nada. Los cambios afectan solo a esa base de datos, y no cambian las consultas que ya existen: cambian cómo se comportan sus lecturas.
+    rcsi:
+      title: Un lector que ya no espera
+      text: |
+        Es el escenario de la lección de bloqueos: la Sesión A cambia el saldo de Ana sin confirmar, y la Sesión B lo lee. La diferencia es que esta base tiene encendido `READ_COMMITTED_SNAPSHOT`.
+      predict:
+        question: ¿Qué lee la Sesión B mientras A no confirma, y qué lee después del `COMMIT`?
+        options:
+          - Se queda esperando, como sin versionado, y después lee 1400.00.
+          - Lee 1500.00 sin esperar (la versión confirmada); después del `COMMIT`, 1400.00.
+          - Lee 1400.00 sin esperar, aunque no esté confirmado.
+        explanation: |
+          Lee **1500.00** sin esperar: la última versión confirmada, que SQL Server toma del almacén de versiones. Cuando A confirma, la siguiente lectura de B ya ve 1400.00. El lector no bloquea al escritor ni el escritor al lector, y tampoco hay lecturas sucias: lo que ves siempre estuvo confirmado.
+    snapshot:
+      title: Una transacción que ve una foto
+      text: |
+        Con `SNAPSHOT`, la Sesión A ve los datos como estaban cuando empezó su transacción. La Sesión B cambia el saldo de Ana y confirma mientras A sigue abierta. Después de que A termina, lee otra vez, fuera de la transacción.
+      predict:
+        question: ¿Qué lee la Sesión A la segunda vez, dentro de su transacción, y qué lee al final?
+        options:
+          - 1000.00 las dos veces, porque B ya confirmó.
+          - 1500.00 la segunda vez y 1500.00 al final.
+          - 1500.00 la segunda vez, y 1000.00 al final.
+          - La Sesión B se queda esperando a que A termine, así que A lee 1500.00.
+        explanation: |
+          La segunda lectura da **1500.00**: dentro de la transacción, A sigue viendo la foto de cuando empezó, aunque B ya confirmó un cambio, y B no tuvo que esperar. Al terminar la transacción, la lectura normal ve **1000.00**. A diferencia de `REPEATABLE READ`, nadie esperó: la repetibilidad viene de las versiones, no de los bloqueos.
+    update-conflict:
+      title: "El precio: el conflicto de actualización"
+      text: |
+        La foto tiene un límite. Si la Sesión A, dentro de su transacción `SNAPSHOT`, intenta **cambiar** una fila que otra sesión ya cambió y confirmó después de que A empezó, cambiaría datos que A nunca vio. SQL Server no lo permite.
+
+        Mira qué le pasa a la Sesión A en su `UPDATE` y cuántas transacciones le quedan abiertas.
+      predict:
+        question: ¿Qué pasa con el `UPDATE` de la Sesión A?
+        options:
+          - Se aplica sobre 1500.00, la foto de A, y pisa el cambio de B.
+          - Se aplica sobre 1000.00, el valor actual de la fila.
+          - Se queda esperando para siempre.
+          - Falla con el error 3960 y la transacción de A queda deshecha.
+        explanation: |
+          Falla con el **error 3960** (conflicto de actualización de aislamiento de instantáneas) y SQL Server **deshace la transacción** de A: `@@TRANCOUNT` es 0. Es el reemplazo de la pérdida de actualizaciones: en lugar de pisar el cambio de B, A tiene que empezar de nuevo y leer la fila actual. La aplicación debe prever este error y reintentar, igual que con el 1205.
+    quiz:
+      title: Qué cambia y qué no
+      text: |
+        Tu base tiene encendido `READ_COMMITTED_SNAPSHOT`.
+      question: ¿Qué sigue pasando?
+      options:
+        - "Dos sesiones que actualizan la misma fila siguen poniéndose en fila: la segunda espera a la primera."
+        - Los lectores esperan a los escritores, igual que antes.
+        - Las lecturas sucias son posibles, como con `NOLOCK`.
+        - Ya no se usa `tempdb` para nada relacionado con las transacciones.
+      explanation: |
+        Los escritores siguen bloqueando a los escritores: el versionado cambia lo que lee un lector, no cómo se protegen dos cambios de la misma fila. Los lectores ya no esperan, no hay lecturas sucias (se lee lo confirmado) y se usa **más** `tempdb`, para el almacén de versiones.
+en:
+  slug: row-versioning
+  title: Row versioning
+  summary: How READ_COMMITTED_SNAPSHOT and SNAPSHOT let readers avoid waiting for writers, and what it costs.
+  steps:
+    what:
+      title: Reading the previous version instead of waiting
+      text: |
+        With locks, a reader waits for a writer because there's no way to know which value is the right one until it finishes. With **row versioning**, SQL Server keeps the previous version of a row each time it changes, and a reader can read **the last confirmed version** without waiting. The versions live in `tempdb` (the version store), and each row in the table carries a few extra bytes to point to them.
+
+        There are two ways to use it, and both are turned on per database:
+
+        - **`READ_COMMITTED_SNAPSHOT` (RCSI):** the default level, `READ COMMITTED`, stops using shared locks and reads versions. It changes no query: each statement sees the confirmed data **as of the moment it starts**. It's the most common way, and the one Azure SQL Database has turned on.
+        - **`SNAPSHOT`:** a separate isolation level, which you have to ask for with `SET TRANSACTION ISOLATION LEVEL SNAPSHOT` (it's first allowed with `ALLOW_SNAPSHOT_ISOLATION`). The whole transaction sees the data as it was when it started, like a `REPEATABLE READ` that blocks nobody, and phantoms don't reach it either.
+
+        What does **not** change: writers still block writers (two `UPDATE`s of the same row line up). And there's a cost: more `tempdb`, and a transaction that stays open for a long time prevents old versions from being cleaned up.
+
+        The steps use **Session A** and **Session B**, and each scenario turns on what it needs in its own temporary database. Predict before you see each output.
+    enable:
+      title: Turning versioning on
+      text: |
+        Both options are turned on with `ALTER DATABASE`, and you can check them in `sys.databases`. This script looks at the columns before and after turning them on in the example's temporary database. (In a real database, `READ_COMMITTED_SNAPSHOT` needs no other active connections at that moment: you turn it on in a maintenance window.)
+      predict:
+        question: What do the two queries return?
+        options:
+          - Before, 0 and OFF; after, 1 and ON.
+          - Before, 1 and ON; after, 0 and OFF.
+          - Both times, 0 and OFF, because the change requires restarting the server.
+        explanation: |
+          Before, a new database has `is_read_committed_snapshot_on = 0` and `snapshot_isolation_state_desc = OFF`; after the `ALTER DATABASE`, 1 and ON. Nothing needs restarting. The changes affect only that database, and they don't change the queries that already exist: they change how their reads behave.
+    rcsi:
+      title: A reader that no longer waits
+      text: |
+        It's the scenario from the locks lesson: Session A changes Ana's balance without confirming, and Session B reads it. The difference is that this database has `READ_COMMITTED_SNAPSHOT` turned on.
+      predict:
+        question: What does Session B read while A hasn't committed, and what does it read after the `COMMIT`?
+        options:
+          - It waits, as without versioning, and then reads 1400.00.
+          - It reads 1500.00 without waiting (the confirmed version); after the `COMMIT`, 1400.00.
+          - It reads 1400.00 without waiting, even though it isn't confirmed.
+        explanation: |
+          It reads **1500.00** without waiting: the last confirmed version, which SQL Server takes from the version store. When A commits, B's next read already sees 1400.00. The reader doesn't block the writer or the writer the reader, and there are no dirty reads either: what you see was always confirmed.
+    snapshot:
+      title: A transaction that sees a photo
+      text: |
+        With `SNAPSHOT`, Session A sees the data as it was when its transaction started. Session B changes Ana's balance and commits while A is still open. After A ends, it reads again, outside the transaction.
+      predict:
+        question: What does Session A read the second time, inside its transaction, and what does it read at the end?
+        options:
+          - 1000.00 both times, because B already committed.
+          - 1500.00 the second time and 1500.00 at the end.
+          - 1500.00 the second time, and 1000.00 at the end.
+          - Session B is left waiting for A to finish, so A reads 1500.00.
+        explanation: |
+          The second read gives **1500.00**: inside the transaction, A still sees the photo from when it started, even though B already committed a change, and B didn't have to wait. When the transaction ends, the normal read sees **1000.00**. Unlike `REPEATABLE READ`, nobody waited: the repeatability comes from the versions, not from the locks.
+    update-conflict:
+      title: "The price: the update conflict"
+      text: |
+        The photo has a limit. If Session A, inside its `SNAPSHOT` transaction, tries to **change** a row that another session already changed and committed after A began, it would be changing data A never saw. SQL Server doesn't allow it.
+
+        Look at what happens to Session A on its `UPDATE`, and how many transactions it has left open.
+      predict:
+        question: What happens to Session A's `UPDATE`?
+        options:
+          - It's applied on 1500.00, A's photo, and overwrites B's change.
+          - It's applied on 1000.00, the row's current value.
+          - It waits forever.
+          - It fails with error 3960 and A's transaction is rolled back.
+        explanation: |
+          It fails with **error 3960** (snapshot isolation update conflict) and SQL Server **rolls back** A's transaction: `@@TRANCOUNT` is 0. It's the replacement for the lost update: instead of overwriting B's change, A has to start over and read the current row. The application should expect this error and retry, just like with 1205.
+    quiz:
+      title: What changes and what doesn't
+      text: |
+        Your database has `READ_COMMITTED_SNAPSHOT` turned on.
+      question: What still happens?
+      options:
+        - "Two sessions updating the same row still line up: the second waits for the first."
+        - Readers wait for writers, just like before.
+        - Dirty reads are possible, as with `NOLOCK`.
+        - "`tempdb` is no longer used for anything related to transactions."
+      explanation: |
+        Writers still block writers: versioning changes what a reader reads, not how two changes to the same row are protected. Readers no longer wait, there are no dirty reads (what's read is confirmed), and **more** `tempdb` is used, for the version store.
