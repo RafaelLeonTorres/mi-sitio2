@@ -46,7 +46,7 @@ Navegador
 web: nginx con el build de Angular
     |   /api
     v
-api: ASP.NET Core 11  ---->  db: PostgreSQL 18  <----  worker: .NET 11 con Quartz
+api: ASP.NET Core 11  ---->  db: PostgreSQL 19  <----  worker: .NET 11 con Quartz
                                                        (escaneos y metadatos)
 ```
 

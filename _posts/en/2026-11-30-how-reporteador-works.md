@@ -45,7 +45,7 @@ Browser (Angular 22)
 web: nginx with the Angular build
     |   /api
     v
-api: ASP.NET Core 11  ---->  db: PostgreSQL 18 (fictitious sales)
+api: ASP.NET Core 11  ---->  db: PostgreSQL 19 (fictitious sales)
 ```
 
 The database is seeded at startup with **deterministic** data: a generator with a fixed seed makes up 11,729 orders and 46,230 order lines, with seasons, cancelled orders and customers who stop buying, and loads them with binary `COPY` in about 2 seconds. Because the rows are always the same, tests can compare against known totals.

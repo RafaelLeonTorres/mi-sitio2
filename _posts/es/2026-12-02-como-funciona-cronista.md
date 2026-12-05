@@ -38,7 +38,7 @@ repo: https://github.com/RafaelLeonTorres/cronista
 
 ## La base de datos es la cola
 
-Cinco contenedores con Docker Compose, igual que en [Reporteador]({{ '/blog/como-funciona-reporteador/' | relative_url }}): `web` (nginx con Angular, y el único origen que ve el navegador), `api`, **dos** `trabajador` y `db` (PostgreSQL 18). Los trabajadores no se hablan entre sí ni con la API: se coordinan con filas y bloqueos de la base, y por eso se pueden multiplicar o matar sin ceremonia. No hay un agente de mensajes: los reintentos, el historial y el panel salen de las mismas tablas. A cambio, el techo es el de PostgreSQL (miles de ejecuciones por minuto, no cientos de miles), que para este caso sobra.
+Cinco contenedores con Docker Compose, igual que en [Reporteador]({{ '/blog/como-funciona-reporteador/' | relative_url }}): `web` (nginx con Angular, y el único origen que ve el navegador), `api`, **dos** `trabajador` y `db` (PostgreSQL 19). Los trabajadores no se hablan entre sí ni con la API: se coordinan con filas y bloqueos de la base, y por eso se pueden multiplicar o matar sin ceremonia. No hay un agente de mensajes: los reintentos, el historial y el panel salen de las mismas tablas. A cambio, el techo es el de PostgreSQL (miles de ejecuciones por minuto, no cientos de miles), que para este caso sobra.
 
 Una ejecución nace `pendiente`; un trabajador la reclama (`en_curso`); sale `exitosa`, o `fallida`, o queda `esperando_reintento` con la hora del siguiente intento anotada **en la fila**, no en la memoria de un proceso. Por eso un reinicio no pierde ningún reintento.
 
@@ -126,7 +126,7 @@ Dos detalles que se aprenden con el uso. nginx tiene que servir esa respuesta si
 
 ## Pruebas
 
-El backend tiene 388 pruebas unitarias y 191 de integración, y el panel, 281. Las que más valen son las de integración, contra un PostgreSQL 18 real y desechable (Testcontainers): planificadores que compiten por la misma ocurrencia, trabajadores que reclaman en paralelo, un arrendamiento vencido que se recupera, un «zombi» al que se le impide escribir, un trabajador que muere a media ejecución, el apagado ordenado y el flujo completo de reintentos adelantando el reloj. Además, una **prueba de humo** corre en la CI con los cinco contenedores y a través de nginx: crea una tarea que falla dos veces, comprueba que se reintentó, que la guardia corta la dirección de metadatos, que el aviso del trabajador llega por la base, la API y nginx hasta el cliente, y que nginx pone las cabeceras y los límites.
+El backend tiene 388 pruebas unitarias y 191 de integración, y el panel, 281. Las que más valen son las de integración, contra un PostgreSQL 19 real y desechable (Testcontainers): planificadores que compiten por la misma ocurrencia, trabajadores que reclaman en paralelo, un arrendamiento vencido que se recupera, un «zombi» al que se le impide escribir, un trabajador que muere a media ejecución, el apagado ordenado y el flujo completo de reintentos adelantando el reloj. Además, una **prueba de humo** corre en la CI con los cinco contenedores y a través de nginx: crea una tarea que falla dos veces, comprueba que se reintentó, que la guardia corta la dirección de metadatos, que el aviso del trabajador llega por la base, la API y nginx hasta el cliente, y que nginx pone las cabeceras y los límites.
 
 ## Lo que dejé fuera
 

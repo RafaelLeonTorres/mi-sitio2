@@ -45,7 +45,7 @@ Navegador (Angular 22)
 web: nginx con el build de Angular
     |   /api
     v
-api: ASP.NET Core 11  ---->  db: PostgreSQL 18 (ventas ficticias)
+api: ASP.NET Core 11  ---->  db: PostgreSQL 19 (ventas ficticias)
 ```
 
 La base se siembra al arrancar con datos **deterministas**: un generador con semilla fija inventa 11,729 pedidos y 46,230 partidas, con temporadas, pedidos cancelados y clientes que dejan de comprar, y los carga con `COPY` binario en unos 2 segundos. Que siempre salgan las mismas filas deja que las pruebas comparen contra totales conocidos.

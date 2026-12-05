@@ -47,7 +47,7 @@ Navegador (Angular 22)
 web: nginx con el build de Angular
     |   /api
     v
-api: ASP.NET Core 11  ---->  db: PostgreSQL 18 (catálogos del SAT)
+api: ASP.NET Core 11  ---->  db: PostgreSQL 19 (catálogos del SAT)
     |
     +-- sat/: XSD, XSLT, certificados de prueba y catálogos en CSV
 ```

@@ -22,7 +22,7 @@ Cada casilla se marca al terminar.
 
 La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B es contenido nuevo y grande; va después, en su propio pull request. Las ramas de la etapa C se unen después de las dos (fase 12).
 
-**Dónde vamos (4 de diciembre de 2026, 19:50).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. De la B, las fases 7 a 10 tienen sus commits en `ajustes-contenido`, y la 11 quedó a medias, sin commit, en los cuatro proyectos. La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
+**Dónde vamos (4 de diciembre de 2026, 20:35).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. La B también: las fases 7 a 10, y lo que la 11 cambia en el sitio, tienen sus commits en `ajustes-contenido`; en cada proyecto, la 11 tiene el suyo en la rama `postgresql-19`. La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
 
 ## 2. Decisiones
 
@@ -151,12 +151,13 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ### Fase 11. PostgreSQL 19 en los proyectos (opcional)
 
-- [ ] Cambiar las imágenes de Docker, Testcontainers y CI de Mediateca, Comprobante, Reporteador y Cronista, correr sus pruebas y actualizar sus artículos. El push de cada repositorio es tuyo.
-  - **En curso, sin commit (se detuvo el 4 de diciembre hacia las 18:16).** Cada proyecto tiene una rama `postgresql-19`, creada desde `readme-demo` (las dos apuntan al mismo commit), y las cuatro carpetas están en ella. Ya cambiaron: `postgres:19` en `docker-compose.yml` y en Testcontainers, los comentarios de la CI, el PLAN.md, el README y, en Reporteador y Cronista, el banner.
-  - Solo en Mediateca el plan dice que las pruebas (unitarias, de integración y de Angular) pasaron con la 19, y su README trae la sección «Pasar de PostgreSQL 18 a 19» para quien ya tenga datos: la 19 no arranca con el volumen de la 18. En Comprobante, Reporteador y Cronista no hay constancia de que se hayan corrido.
-  - Al retomar: correr las pruebas de los cuatro, un commit en cada `postgresql-19` y actualizar los artículos del sitio, que todavía dicen PostgreSQL 18, igual que el CV en Mediateca y Comprobante (`latex/*/proyectos.tex`). En el plan de Cronista, la línea «Dónde vamos (2 de diciembre de 2026)» se había cambiado a la 19; ya se regresó a la 18, porque esas pruebas corrieron con la 18.
-  - [ ] **(tú)** Antes de levantar tus contenedores con esta rama: migrar los datos de Mediateca como dice su README. Comprobante, Reporteador y Cronista siembran sus datos de ejemplo en una base vacía; lo que hayas creado a mano en ellos se queda en el volumen de la 18.
-  - [ ] **(tú)** Subir cada `postgresql-19` y unirla después de `readme-demo`.
+- [x] Cambiar las imágenes de Docker, Testcontainers y CI de Mediateca, Comprobante, Reporteador y Cronista, correr sus pruebas y actualizar sus artículos. Hecho el 4 de diciembre de 2026.
+  - Un commit en la rama `postgresql-19` de cada proyecto, que sale de `readme-demo`: Mediateca `98c2d4e`, Comprobante `f7e18db`, Reporteador `975243d` y Cronista `715d71f`. Traen `postgres:19` en `docker-compose.yml` y en Testcontainers, los comentarios de la CI, el PLAN.md, el README y, en Reporteador y Cronista, el banner, vuelto a dibujar.
+  - Pruebas del backend contra la 19, todas en verde: Mediateca 602 unitarias y 137 de integración; Comprobante 571 y 94; Reporteador 106 y 44; Cronista 388 y 191. Además, Cronista completo en Docker, como proyecto aparte (`cronista-pg19`, ya borrado), pasó lo esencial de su prueba de humo: dos trabajadores latiendo, los reintentos, un error permanente que no se reintenta y los avisos en vivo a través de nginx.
+  - Comprobado en un volumen desechable: la imagen de la 19 no arranca sobre datos de la 18. Se detiene con un error que dice que hay datos en `/var/lib/postgresql/18/docker` (no con «database files are incompatible», como decían los README antes de corregirlos). El README de Mediateca trae la sección «Pasar de PostgreSQL 18 a 19». El respaldo se hace dentro del contenedor (`pg_dumpall -f` y `docker compose cp`), porque en Windows PowerShell 5.1 `>` guarda en UTF-16 y la tubería hacia `docker` cambia los acentos por `?`. Solo se borra `mediateca_pgdata`; `appdata` se queda.
+  - En el sitio (`ajustes-contenido`): la ficha de los cuatro proyectos (`_data/projects.yml`) y sus imágenes para compartir (`npm run og`), los ocho artículos y el CV (`latex/*/proyectos.tex`; sigue en dos hojas, 93 % y 96 % de la segunda). Los PDF de la raíz no se tocaron.
+  - [ ] **(tú)** Antes de levantar tus contenedores con esta rama: pasar los datos de Mediateca como dice su README. En Comprobante, Reporteador y Cronista, `docker compose down -v` antes de levantar: siembran de nuevo sus datos de ejemplo, y se pierde lo que hayas creado a mano en ellos (en Cronista, tus tareas).
+  - [ ] **(tú)** Subir cada `postgresql-19` y unirla después de `readme-demo` (los comandos están en A.3). La etiqueta `v1.0.0` va al final (A.4).
 
 ### Fase 12. Ramas de los agentes en el sitio (etapa C)
 
@@ -274,12 +275,21 @@ git -C F:\Respaldo\Respaldo\Cursos\Reporteador push -u reporteador readme-demo
 git -C F:\Respaldo\Respaldo\Cursos\Cronista push -u cronista readme-demo
 ```
 
-Las cuatro carpetas quedaron en `readme-demo` y después pasaron a `postgresql-19`, con cambios sin commit (fase 11). Los comandos de arriba suben `readme-demo` por su nombre, así que funcionan igual. Cuando unas los pull requests, el anexo A.5 dice cómo volver a `main` y borrar las ramas.
+Las cuatro carpetas están en `postgresql-19`, que sale de `readme-demo` con un commit más: PostgreSQL 19 (fase 11). Los comandos de arriba suben `readme-demo` por su nombre, así que funcionan igual. Cuando esté unida `readme-demo`, sube `postgresql-19` y abre otro pull request en cada repositorio (si lo abres antes, mostrará también el commit del GIF):
+
+```powershell
+git -C F:\Respaldo\Respaldo\Cursos\JellifinClon push -u mediateca postgresql-19
+git -C F:\Respaldo\Respaldo\Cursos\Comprobante push -u comprobante postgresql-19
+git -C F:\Respaldo\Respaldo\Cursos\Reporteador push -u reporteador postgresql-19
+git -C F:\Respaldo\Respaldo\Cursos\Cronista push -u cronista postgresql-19
+```
+
+Cuando unas los pull requests, el anexo A.5 dice cómo volver a `main` y borrar las ramas.
 - **Homoclave.** La etiqueta `v1.0.0` dispara `publicar.yml`, que publica en nuget.org: antes configura Trusted Publishing y el secreto `NUGET_USER` (los pasos están al principio de ese archivo). Cuando el paquete esté publicado: la fecha en `CHANGELOG.md` en lugar de "(sin publicar)", el "Estado" del README, la insignia de NuGet en el README y, en el sitio, quitar "Publicar el paquete en nuget.org" del cierre del artículo (es/en). Esto último lo hago yo cuando me digas.
 
 ### A.4 Etiquetas y notas de la versión 1.0.0
 
-Una etiqueta `v1.0.0` sobre el `main` de GitHub de cada proyecto. Por ejemplo, para Cronista (en los demás cambia la carpeta y el remoto: `mediateca` está en `JellifinClon`, y cada remoto se llama como su repositorio):
+Una etiqueta `v1.0.0` sobre el `main` de GitHub de cada proyecto, después de unir `readme-demo` y `postgresql-19` (A.3): las notas de abajo ya dicen PostgreSQL 19. Por ejemplo, para Cronista (en los demás cambia la carpeta y el remoto: `mediateca` está en `JellifinClon`, y cada remoto se llama como su repositorio):
 
 ```powershell
 git -C F:\Respaldo\Respaldo\Cursos\Cronista fetch cronista
@@ -311,7 +321,7 @@ Primera versión de Mediateca: un gestor para tu colección de películas, serie
 Con Docker Desktop, en Windows: `powershell -ExecutionPolicy Bypass -File .\setup.ps1`, y abre http://localhost:8080. Los pasos para macOS y Linux están en el README.
 
 ### Con qué está hecho
-.NET 11, EF Core 11, PostgreSQL 18 y Angular 22, en cuatro contenedores. Pruebas unitarias, de integración (con un PostgreSQL real, por Testcontainers) y de Angular en cada pull request.
+.NET 11, EF Core 11, PostgreSQL 19 y Angular 22, en cuatro contenedores. Pruebas unitarias, de integración (con un PostgreSQL real, por Testcontainers) y de Angular en cada pull request.
 
 Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-mediateca/
 ```
@@ -332,7 +342,7 @@ Primera versión de Comprobante: genera y valida XML de CFDI 4.0, sin timbrado, 
 Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8081.
 
 ### Con qué está hecho
-.NET 11, EF Core 11, PostgreSQL 18, Angular 22 y QuestPDF, en tres contenedores. 571 pruebas unitarias y 94 de integración en el backend (contra un PostgreSQL 18 real) y 262 en Angular.
+.NET 11, EF Core 11, PostgreSQL 19, Angular 22 y QuestPDF, en tres contenedores. 571 pruebas unitarias y 94 de integración en el backend (contra un PostgreSQL 19 real) y 262 en Angular.
 
 Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-comprobante/
 ```
@@ -353,7 +363,7 @@ Primera versión de Reporteador: reportes en PDF y Excel sobre las ventas de una
 Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8082.
 
 ### Con qué está hecho
-.NET 11, EF Core 11, PostgreSQL 18, Angular 22, QuestPDF y Open XML SDK, en tres contenedores. 106 pruebas unitarias y 44 de integración en el backend y 65 en Angular; los libros abren en Excel sin pedir reparación.
+.NET 11, EF Core 11, PostgreSQL 19, Angular 22, QuestPDF y Open XML SDK, en tres contenedores. 106 pruebas unitarias y 44 de integración en el backend y 65 en Angular; los libros abren en Excel sin pedir reparación.
 
 Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-reporteador/
 ```
@@ -374,7 +384,7 @@ Primera versión de Cronista: un servicio de tareas programadas con reintentos y
 Con Docker: `docker compose up -d --build --wait`, y abre http://localhost:8083. Las tareas de ejemplo empiezan a correr solas.
 
 ### Con qué está hecho
-.NET 11, EF Core 11, PostgreSQL 18 y Angular 22, en cinco contenedores. 388 pruebas unitarias y 191 de integración en el backend (contra un PostgreSQL 18 real), 281 en Angular y una prueba de humo en la CI.
+.NET 11, EF Core 11, PostgreSQL 19 y Angular 22, en cinco contenedores. 388 pruebas unitarias y 191 de integración en el backend (contra un PostgreSQL 19 real), 281 en Angular y una prueba de humo en la CI.
 
 Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-sitio2/blog/como-funciona-cronista/
 ```
@@ -410,22 +420,22 @@ git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 lab
 git branch -d curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026 master
 ```
 
-**Proyectos.** Primero une las ramas `readme-demo` (A.3) y termina la fase 11: mientras una carpeta tenga cambios sin commit en `postgresql-19`, `git switch main` no te dejará cambiar de rama o se llevará esos cambios. Después, en cada carpeta se pasa a `main`, se pone al día con el de GitHub y se borran las ramas ya unidas: `readme-demo` y las de antes (`fase-6-portafolio` de Mediateca ya está unida, por el pull request #3). Si activaste *Automatically delete head branches* (A.2), GitHub ya borró sus `readme-demo` y el `push --delete` avisa que no existen; las demás se borran igual.
+**Proyectos.** Primero une las ramas `readme-demo` y `postgresql-19` (A.3). Después, en cada carpeta se pasa a `main`, se pone al día con el de GitHub y se borran las ramas ya unidas: `readme-demo`, `postgresql-19` y las de antes (`fase-6-portafolio` de Mediateca ya está unida, por el pull request #3). Si activaste *Automatically delete head branches* (A.2), GitHub ya borró sus `readme-demo` y `postgresql-19`, y el `push --delete` avisa que no existen; las demás se borran igual.
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\JellifinClon; git fetch mediateca; git switch main; git merge --ff-only mediateca/main; git branch -d fase-6-portafolio readme-demo; git push mediateca --delete fase-6-portafolio readme-demo
+cd F:\Respaldo\Respaldo\Cursos\JellifinClon; git fetch mediateca; git switch main; git merge --ff-only mediateca/main; git branch -d fase-6-portafolio readme-demo postgresql-19; git push mediateca --delete fase-6-portafolio readme-demo postgresql-19
 ```
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\Comprobante; git fetch comprobante; git switch main; git merge --ff-only comprobante/main; git branch -d readme-demo; git push comprobante --delete readme-demo
+cd F:\Respaldo\Respaldo\Cursos\Comprobante; git fetch comprobante; git switch main; git merge --ff-only comprobante/main; git branch -d readme-demo postgresql-19; git push comprobante --delete readme-demo postgresql-19
 ```
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\Reporteador; git fetch reporteador; git switch main; git merge --ff-only reporteador/main; git branch -d implementacion retoques readme-demo; git push reporteador --delete implementacion retoques readme-demo
+cd F:\Respaldo\Respaldo\Cursos\Reporteador; git fetch reporteador; git switch main; git merge --ff-only reporteador/main; git branch -d implementacion retoques readme-demo postgresql-19; git push reporteador --delete implementacion retoques readme-demo postgresql-19
 ```
 
 ```powershell
-cd F:\Respaldo\Respaldo\Cursos\Cronista; git fetch cronista; git switch main; git merge --ff-only cronista/main; git branch -d implementacion readme-demo; git push cronista --delete implementacion readme-demo
+cd F:\Respaldo\Respaldo\Cursos\Cronista; git fetch cronista; git switch main; git merge --ff-only cronista/main; git branch -d implementacion readme-demo postgresql-19; git push cronista --delete implementacion readme-demo postgresql-19
 ```
 
 En Homoclave estás en `implementacion` y tu `main` local está atrás del de GitHub; por eso primero se pasa a `main` y se pone al día:

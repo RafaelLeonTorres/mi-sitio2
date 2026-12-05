@@ -47,7 +47,7 @@ Browser (Angular 22)
 web: nginx serving the Angular build
     |   /api
     v
-api: ASP.NET Core 11  ---->  db: PostgreSQL 18 (the SAT's catalogs)
+api: ASP.NET Core 11  ---->  db: PostgreSQL 19 (the SAT's catalogs)
     |
     +-- sat/: XSD, XSLT, test certificates and catalogs as CSV
 ```

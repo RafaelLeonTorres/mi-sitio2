@@ -38,7 +38,7 @@ repo: https://github.com/RafaelLeonTorres/cronista
 
 ## The database is the queue
 
-Five containers with Docker Compose, like in [Reporteador]({{ '/en/blog/how-reporteador-works/' | relative_url }}): `web` (nginx with Angular, and the only origin the browser sees), `api`, **two** `trabajador` (workers) and `db` (PostgreSQL 18). The workers don't talk to each other or to the API: they coordinate through database rows and locks, so you can multiply them or kill them without ceremony. There is no message broker: retries, history and the dashboard all come from the same tables. In exchange, the ceiling is PostgreSQL's (thousands of runs per minute, not hundreds of thousands), which is plenty here.
+Five containers with Docker Compose, like in [Reporteador]({{ '/en/blog/how-reporteador-works/' | relative_url }}): `web` (nginx with Angular, and the only origin the browser sees), `api`, **two** `trabajador` (workers) and `db` (PostgreSQL 19). The workers don't talk to each other or to the API: they coordinate through database rows and locks, so you can multiply them or kill them without ceremony. There is no message broker: retries, history and the dashboard all come from the same tables. In exchange, the ceiling is PostgreSQL's (thousands of runs per minute, not hundreds of thousands), which is plenty here.
 
 A run is born `pendiente` (pending); a worker claims it (`en_curso`); it ends `exitosa` (succeeded) or `fallida` (failed), or it sits in `esperando_reintento` (waiting for a retry) with the time of the next attempt written **in the row**, not in some process's memory. That's why a restart loses no retries.
 
@@ -126,7 +126,7 @@ Two details you learn by using it. nginx has to serve that response unbuffered (
 
 ## Tests
 
-The backend has 388 unit tests and 191 integration tests, and the dashboard has 281. The ones that matter most are the integration tests, against a real, disposable PostgreSQL 18 (Testcontainers): schedulers competing for the same occurrence, workers claiming in parallel, an expired lease that gets recovered, a "zombie" that is prevented from writing, a worker that dies mid-run, graceful shutdown and the whole retry flow by moving the clock forward. On top of that, a **smoke test** runs in CI with the five containers and through nginx: it creates a job that fails twice, checks that it was retried, that the guard blocks the metadata address, that the worker's notice travels through the database, the API and nginx all the way to the client, and that nginx sets the headers and the limits.
+The backend has 388 unit tests and 191 integration tests, and the dashboard has 281. The ones that matter most are the integration tests, against a real, disposable PostgreSQL 19 (Testcontainers): schedulers competing for the same occurrence, workers claiming in parallel, an expired lease that gets recovered, a "zombie" that is prevented from writing, a worker that dies mid-run, graceful shutdown and the whole retry flow by moving the clock forward. On top of that, a **smoke test** runs in CI with the five containers and through nginx: it creates a job that fails twice, checks that it was retried, that the guard blocks the metadata address, that the worker's notice travels through the database, the API and nginx all the way to the client, and that nginx sets the headers and the limits.
 
 ## What I left out
 
