@@ -5,7 +5,7 @@ El 3 de diciembre de 2026 se auditó el sitio completo: la portada, los 26 artí
 Dónde vive cada cosa:
 
 - **Este plan:** `PLAN-AJUSTES.md` en la raíz del repositorio. Jekyll no lo publica (está en `exclude` de `_config.yml`).
-- **Ramas:** la etapa A va en `ajustes-auditoria`, creada desde `origin/main`; la etapa B, en una rama que sale de esa (ver la sección 1).
+- **Ramas:** la etapa A va en `ajustes-auditoria`, creada desde `origin/main`; la etapa B, en una rama que sale de esa, y la etapa C, en las ramas `worktree-agent-*` y en un repositorio por cada proyecto nuevo (ver la sección 1).
 - **Quién hace qué:** lo marcado con **(tú)** depende de tus cuentas (GitHub, NuGet) o de una decisión tuya. Lo demás lo hace Claude en la rama, con commits. El push y los pull requests los haces tú.
 
 Cada casilla se marca al terminar.
@@ -18,8 +18,11 @@ Cada casilla se marca al terminar.
 |---|---|---|
 | A | Fases 1 a 6: portada, artículos, CV y cartas, cursos, fuentes y RSS, y lo de GitHub preparado | `ajustes-auditoria` |
 | B | Fases 7 a 11: entrevista, demos y videos, retos de PostgreSQL y Angular, curso de SQL Server y PostgreSQL 19 | `ajustes-contenido`, que sale de `ajustes-auditoria` |
+| C | Fases 12 y 13: lo que hicieron los agentes del 4 de diciembre (índice de cursos, retos de entrevista, panel local y cursos de React, C++ y Java) y los cinco proyectos nuevos | Ramas `worktree-agent-*`, que salen de `d78b672` (el `main` de GitHub), y un repositorio por proyecto, en carpetas hermanas |
 
-La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B es contenido nuevo y grande; va después, en su propio pull request.
+La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B es contenido nuevo y grande; va después, en su propio pull request. Las ramas de la etapa C se unen después de las dos (fase 12).
+
+**Dónde vamos (4 de diciembre de 2026, 19:50).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. De la B, las fases 7 a 10 tienen sus commits en `ajustes-contenido`, y la 11 quedó a medias, sin commit, en los cuatro proyectos. En esta carpeta hay además cambios sin commit en el CV (fase 3). La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
 
 ## 2. Decisiones
 
@@ -27,7 +30,7 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 2. **Proyectos terminados primero y con tarjeta completa.** Cada tarjeta lleva el nombre, qué resuelve en una línea, el stack, el banner del repositorio (claro u oscuro, según el tema) y dos enlaces: el artículo y el código. Los cinco que vienen pasan a un bloque "En camino", más chico y sin enlaces.
 3. **El stack sale del título.** El nombre del proyecto va en `name` y el stack en `stack`. El Inventario de farmacia se anuncia con el stack que usan los terminados (.NET 11, Angular 22 y PostgreSQL), no con .NET 9 y Angular 19.
 4. **Los años de experiencia se calculan.** El sitio los calcula al compilar, a partir de `career_start` en `_data/profile.yml`; el CV y la carta, a partir del año en que se compilan. Para que el número cambie solo en enero, el workflow vuelve a publicar el sitio el día 1 de cada mes.
-5. **Los PDF del CV se compilan al publicar.** En esta computadora no hay TeX, y el workflow ya compila los cuatro documentos con TeX Live en cada pull request. Ahora también los compila antes de construir el sitio, y el sitio publica esos PDF. Los de la raíz quedan para ver el sitio en local (se actualizan con `latex/compilar.ps1`).
+5. **Los PDF del CV se compilan al publicar.** En esta computadora no hay TeX, y el workflow ya compila los cuatro documentos con TeX Live en cada pull request. Ahora también los compila antes de construir el sitio, y el sitio publica esos PDF. Los de la raíz quedan para ver el sitio en local (se actualizan con `latex/compilar.ps1`). Desde el 4 de diciembre sí hay TeX aquí: MiKTeX, fuera del PATH, en `%LOCALAPPDATA%\Programs\MiKTeX\miktex\bin\x64`.
 6. **Las cartas genéricas salen del sitio.** Son plantillas ("su equipo") y nada las enlaza. Se quitan de lo que publica Jekyll; siguen en el repositorio y en el artefacto `cv-y-cartas` de cada pull request.
 7. **Sin notas de trabajo en los artículos.** La prueba con lector de pantalla y la demo pública son tareas tuyas. En los artículos queda, si hace falta, una línea de "limitaciones conocidas" que describe el estado sin hablar de pendientes internos.
 8. **Títulos en inglés en minúscula de oración y con coma de Oxford**, como el resto del sitio; los cinco artículos de proyecto ya lo usan.
@@ -82,6 +85,7 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 - [x] Cartas (es/en): la frase sobre el sitio menciona los proyectos y los cursos (el laboratorio y el simulador quedaron en el CV para no alargar la carta).
 - [x] Workflow: compilar los PDF antes de construir el sitio y publicarlos; las cartas genéricas, fuera del sitio y del mapa del sitio; publicación mensual. Los cuatro documentos se compilan en el trabajo `build` (el trabajo `latex` aparte ya no hace falta) y en los pull requests quedan como artefacto `cv-y-cartas`. No se pudo compilar aquí (no hay TeX): revisa el artefacto del pull request, sobre todo si el CV pasó a otra página.
 - [x] README: cómo se publican ahora los PDF.
+- [ ] El CV en dos hojas (al compilarlo aquí salió de 3) y «más de 700 preguntas» de entrevista en lugar de «más de 500». Los cambios están sin commit en `latex/yaac-rl.cls` (márgenes de 1.3 y 1.2 cm, menos espacio entre puestos, y cada grupo de habilidades y cada proyecto en un solo párrafo) y en `habilidades.tex` y `proyectos.tex` (es/en). Compilados el 4 de diciembre con MiKTeX en una carpeta temporal: los dos CV salen en 2 hojas y sin errores. Falta revisarlos a ojo, el commit y, si quieres, actualizar los PDF de la raíz con `latex/compilar.ps1`.
 - [ ] **(tú)** Borrar del repositorio los PDF de las cartas de la raíz si ya no los quieres ahí (`git rm`): el sitio ya no los publica.
 
 ### Fase 4. Cursos: títulos, descripciones y enlaces
@@ -134,7 +138,7 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 
 ### Fase 10. Curso de SQL Server (etapa B)
 
-- [ ] Las 48 lecciones que faltan (módulos 6 a 14), según `PLAN-CURSO-SQLSERVER.md`, verificadas contra el SQL Server local y con sus capturas.
+- [x] Las 48 lecciones que faltan (módulos 6 a 14), según `PLAN-CURSO-SQLSERVER.md`, verificadas contra el SQL Server local y con sus capturas. El curso tiene ya sus 76 lecciones. Cada módulo tiene su commit (de `f848b20` a `12cdd19`), después del de las sesiones y los planes en el ejecutor (`3987de8`). Lo que queda del curso (los dos mini-proyectos, los retos al cierre de cada módulo, el visor de planes y el cierre) sigue en `PLAN-CURSO-SQLSERVER.md`.
   - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
@@ -144,82 +148,43 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
   - [x] Módulo 12: Objetos programables (5). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 13: Concurrencia (5). Hecho el 4 de diciembre de 2026.
   - [x] Módulo 14: Seguridad y operación (4). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 11: T-SQL programable (5 nuevas, con la piloto). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 12: Objetos programables (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 13: Concurrencia (5). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 11: T-SQL programable (5 nuevas, con la piloto). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 12: Objetos programables (5). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 11: T-SQL programable (5 nuevas, con la piloto). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 10: Índices y planes (6). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 11: T-SQL programable (5 nuevas, con la piloto).
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 9: Diseñar tablas (6). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 10: Índices y planes (6).
-  - [ ] Módulo 11: T-SQL programable (5 nuevas, con la piloto).
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 8: Modificar datos (6). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 9: Diseñar tablas (6).
-  - [ ] Módulo 10: Índices y planes (6).
-  - [ ] Módulo 11: T-SQL programable (5 nuevas, con la piloto).
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [x] Módulo 7: Funciones de ventana (5). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 8: Modificar datos (6).
-  - [ ] Módulo 9: Diseñar tablas (6).
-  - [ ] Módulo 10: Índices y planes (6).
-  - [ ] Módulo 11: T-SQL programable (5 nuevas, con la piloto).
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
-  - [x] Módulo 6: Subconsultas y CTE (6 lecciones). Hecho el 4 de diciembre de 2026.
-  - [ ] Módulo 7: Funciones de ventana (5).
-  - [ ] Módulo 8: Modificar datos (6).
-  - [ ] Módulo 9: Diseñar tablas (6).
-  - [ ] Módulo 10: Índices y planes (6).
-  - [ ] Módulo 11: T-SQL programable (5 nuevas, con la piloto).
-  - [ ] Módulo 12: Objetos programables (5).
-  - [ ] Módulo 13: Concurrencia (5).
-  - [ ] Módulo 14: Seguridad y operación (4).
 
 ### Fase 11. PostgreSQL 19 en los proyectos (opcional)
 
 - [ ] Cambiar las imágenes de Docker, Testcontainers y CI de Mediateca, Comprobante, Reporteador y Cronista, correr sus pruebas y actualizar sus artículos. El push de cada repositorio es tuyo.
+  - **En curso, sin commit (se detuvo el 4 de diciembre hacia las 18:16).** Cada proyecto tiene una rama `postgresql-19`, creada desde `readme-demo` (las dos apuntan al mismo commit), y las cuatro carpetas están en ella. Ya cambiaron: `postgres:19` en `docker-compose.yml` y en Testcontainers, los comentarios de la CI, el PLAN.md, el README y, en Reporteador y Cronista, el banner.
+  - Solo en Mediateca el plan dice que las pruebas (unitarias, de integración y de Angular) pasaron con la 19, y su README trae la sección «Pasar de PostgreSQL 18 a 19» para quien ya tenga datos: la 19 no arranca con el volumen de la 18. En Comprobante, Reporteador y Cronista no hay constancia de que se hayan corrido.
+  - Al retomar: correr las pruebas de los cuatro, un commit en cada `postgresql-19` y actualizar los artículos del sitio, que todavía dicen PostgreSQL 18. En el plan de Cronista, la línea «Dónde vamos (2 de diciembre de 2026)» se había cambiado a la 19; ya se regresó a la 18, porque esas pruebas corrieron con la 18.
+  - [ ] **(tú)** Antes de levantar tus contenedores con esta rama: migrar los datos de Mediateca como dice su README. Comprobante, Reporteador y Cronista siembran sus datos de ejemplo en una base vacía; lo que hayas creado a mano en ellos se queda en el volumen de la 18.
+  - [ ] **(tú)** Subir cada `postgresql-19` y unirla después de `readme-demo`.
+
+### Fase 12. Ramas de los agentes en el sitio (etapa C)
+
+El 4 de diciembre trabajaron agentes en paralelo, en worktrees (`.claude/worktrees/agent-*`, ramas `worktree-agent-*`). Salieron de `d78b672`, no de `ajustes-contenido`, así que cada rama se une aparte y choca donde la auditoría también cambió. Unirlas es tuyo. No borres los worktrees de C++ y de Java: su motor sin commit solo está ahí.
+
+- [x] **Índice de cursos con ilustraciones** (`worktree-agent-af7886939f0318c1b`, commits `0cfc30c` y `d0081fd`): tarjetas con una ilustración original, sus módulos y sus lecciones, iguales en la portada y en el índice, para los siete cursos (también React, C++ y Java, que aún no se publican). Choca con `ajustes-contenido` en `_layouts/home.html`, `assets/css/main.css` y `assets/css/course.css`.
+- [x] **Retos de entrevista** (`worktree-agent-a7b0c575ed245b446`, `363d5f5`): una API de tareas en C# (`tasks-api`, categoría `api` del laboratorio) y una app de tareas en Angular, con pruebas ocultas. Verificado con `npm run check` y la suite completa; solo fallaron 3 pruebas de `labs/course/engines/angular/engine.test.ts` por tiempo, con varios agentes corriendo (solas pasan). Choca con `ajustes-contenido` en `README.md`, `_data/course/catalog.yml`, `_data/labs/challenge-ui.yml` y `scripts/challenges-data.test.ts`.
+  - [ ] **(tú)** Decidir si aceptas `System.Text.Json` en el motor de C# del navegador (`dotnet/challenges/Core/Challenges.Core.csproj`) y el módulo 15, «Retos de entrevista», en el curso de Angular.
+- [x] **Panel de administración local** (`worktree-agent-ae08bc8d1c2b1447a`, `52b73af`, `d28f8ec` y `85b12a9`): `npm run admin` abre `http://127.0.0.1:4470/` para editar el CV, las preguntas de Entrevista y los retos; el sitio publicado no lo incluye. Verificado: 6,825 pruebas en verde, y compila el CV con `xelatex`. Choca en `README.md`, `_config.yml` y `package.json`.
+  - [ ] **(tú)** Elegir la contraseña con `npm run admin:clave` (solo se guarda su hash, fuera de git). Para «Compilar a PDF», `xelatex` tiene que estar en el PATH (MiKTeX ya está instalado) o descargada la imagen de TeX Live de Docker.
+- [ ] **Curso de React** (`worktree-agent-aa1a588626473f2dd`, `edb60f2`, `12a70d0` y `40445ac`, sin cambios pendientes): el plan, el motor y el módulo 1 (7 lecciones), con el curso en `status: preview`. Siguen los módulos 2 a 14 y el cierre, según `PLAN-CURSO-REACT.md` de esa rama. Choca en `_config.yml`, `_data/course/catalog.yml` y `package.json`.
+- [ ] **Curso de C++** (`worktree-agent-a01704876f67d3df4`, `09a3bb2`): el plan está hecho. El motor (fase 1 de `PLAN-CURSO-CPP.md`) quedó empezado y sin commit: las dependencias en `package.json`, cinco archivos de `labs/course/engines/cpp/` (`toolchain`, `wasi`, `sysroot`, `diagnostics` y `rules`) y `scripts/cpp-sysroot.mjs`. Faltan `program`, `worker`, `engine` y `scripts/cpp-engine.mjs`, el registro del motor y las pruebas.
+- [ ] **Curso de Java** (`worktree-agent-aeb09691c76375720`, `f26c308`): el plan está hecho. El motor (fase 1 de `PLAN-CURSO-JAVA.md`) quedó empezado y sin commit: `labs/course/engines/java/`, `scripts/java-engine*` y su registro en archivos compartidos (`engine.ts`, `types.ts`, `main.ts`, `lesson.html`, `editor-api.ts`, `budget.mjs`, `build-labs.mjs` y `course-pages.mjs`). Son los mismos archivos donde se registra el motor de React: conviene unir React primero y rehacer encima el registro de Java.
+- [ ] **(tú)** Unir las ramas, en este orden: `ajustes-auditoria` y `ajustes-contenido` (etapas A y B); después el índice de cursos, el panel, los retos y React; C++ y Java, cuando su motor tenga commit.
+- [ ] Después de cada unión: `npm run check`, `npm test` y la revisión en el navegador sobre la rama unida. Si fallan pruebas de `engine.test.ts` de Angular por tiempo, repetir ese archivo solo antes de culpar al cambio.
+
+### Fase 13. Proyectos nuevos (etapa C)
+
+Son los cinco que la portada anuncia "En camino". Cada uno tiene su carpeta junto a los demás proyectos (`F:\Respaldo\Respaldo\Cursos\<Nombre>`), con su repositorio local en `main`, todavía sin remoto, y un PLAN.md que manda. Cada uno deja su artículo (es/en), `tarjeta.yml` y `tarjeta.webp` en `docs/articulo/` para pasarlos al sitio. Revisado el 4 de diciembre a las 19:50: todos compilan y sus pruebas unitarias pasan, salvo donde se dice. Las de integración (con Testcontainers) no se volvieron a correr.
+
+- [ ] **Anaquel**, inventario de farmacia con lotes y caducidades (puerto 8084). La fase 1 (núcleo) tiene su commit; pasan 164 pruebas unitarias. La fase 2 (datos) está escrita y sin commit; según su plan, sus 53 pruebas de integración pasaron contra PostgreSQL 19. Sigue: el commit de la fase 2 y la API (fase 3).
+- [ ] **Consultorio**, agenda de citas con JWT y roles (8085). La fase 1 (núcleo) tiene su commit; pasan 125 unitarias. La fase 2 (datos: migración, repositorios y siete archivos de pruebas de integración) está escrita y sin commit, y esas pruebas no se han corrido. Sigue: correrlas, el commit y la API.
+- [ ] **Trama**, inspector de mensajes HL7 v2 (8086). Se llamaba Segmento, pero chocaba con la clase `Segmento` de su propio modelo. La fase 1 (analizador) tiene su commit. La fase 2 (diccionario, perfiles, validación, anonimizador, ACK y comparación) está escrita y sin commit, y fallan 4 de sus 214 pruebas unitarias: OBX-5 con el tipo de OBX-2, el código de PID-8, las fechas con zona horaria en el anonimizador y el nulo explícito. Sigue: corregirlas, probar el comparador y el ACK, y el commit.
+- [ ] **Centinela**, monitor de consultas lentas en SQL Server (8087). Las fases 0 a 2 (núcleo de análisis y generador de carga con planes reales) tienen su commit; pasan 125 unitarias. La fase 3 (almacén, migración, recolector y lector del servidor) está escrita y sin commit, todavía sin pruebas de integración. Sigue: esas pruebas, el commit y la API.
+- [ ] **Dictamen**, revisión de pull requests con IA (8088). Las fases 0 y 1 tienen su commit, y de la 2, los clientes de Claude y de GitHub; no hay cambios sin commit y pasan 285 unitarias. La solución completa no compila porque `Dictamen.Api` todavía no tiene `Program.cs` (error CS5001); se arregla con la API. Sigue: el esquema y las migraciones (lo que falta de la fase 2) y la API.
+- [ ] **(tú)** Crear en GitHub los repositorios `anaquel`, `consultorio`, `trama`, `centinela` y `dictamen` cuando quieras publicarlos; el remoto local se llama como el proyecto.
+- [ ] **(tú)** Decidir: la EULA de la imagen de SQL Server en la CI de Centinela, si alguno tiene demo pública y la prueba de Dictamen con una clave real de Anthropic.
+- [ ] Ponerlos en el sitio conforme terminen: su tarjeta sale de "En camino", y entran el artículo, las imágenes para redes y el video del recorrido.
 
 ## 4. Criterios de aceptación
 
@@ -309,7 +274,7 @@ git -C F:\Respaldo\Respaldo\Cursos\Reporteador push -u reporteador readme-demo
 git -C F:\Respaldo\Respaldo\Cursos\Cronista push -u cronista readme-demo
 ```
 
-Las cuatro carpetas quedaron en `readme-demo`. Cuando unas los pull requests, el anexo A.5 dice cómo volver a `main` y borrar las ramas.
+Las cuatro carpetas quedaron en `readme-demo` y después pasaron a `postgresql-19`, con cambios sin commit (fase 11). Los comandos de arriba suben `readme-demo` por su nombre, así que funcionan igual. Cuando unas los pull requests, el anexo A.5 dice cómo volver a `main` y borrar las ramas.
 - **Homoclave.** La etiqueta `v1.0.0` dispara `publicar.yml`, que publica en nuget.org: antes configura Trusted Publishing y el secreto `NUGET_USER` (los pasos están al principio de ese archivo). Cuando el paquete esté publicado: la fecha en `CHANGELOG.md` en lugar de "(sin publicar)", el "Estado" del README, la insignia de NuGet en el README y, en el sitio, quitar "Publicar el paquete en nuget.org" del cierre del artículo (es/en). Esto último lo hago yo cuando me digas.
 
 ### A.4 Etiquetas y notas de la versión 1.0.0
@@ -435,7 +400,7 @@ Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-si
 
 ### A.5 Ramas viejas
 
-**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` y `ajustes-contenido` se quedan hasta que se unan sus pull requests.
+**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` y `ajustes-contenido` se quedan hasta que se unan sus pull requests, igual que las ramas `worktree-agent-*` (fase 12), que además necesitan `git worktree remove` antes de borrarse.
 
 ```powershell
 git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026
@@ -445,7 +410,7 @@ git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 lab
 git branch -d curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026 master
 ```
 
-**Proyectos.** Primero une las ramas `readme-demo` (A.3). Después, en cada carpeta se pasa a `main`, se pone al día con el de GitHub y se borran las ramas ya unidas: `readme-demo` y las de antes (`fase-6-portafolio` de Mediateca ya está unida, por el pull request #3). Si activaste *Automatically delete head branches* (A.2), GitHub ya borró sus `readme-demo` y el `push --delete` avisa que no existen; las demás se borran igual.
+**Proyectos.** Primero une las ramas `readme-demo` (A.3) y termina la fase 11: mientras una carpeta tenga cambios sin commit en `postgresql-19`, `git switch main` no te dejará cambiar de rama o se llevará esos cambios. Después, en cada carpeta se pasa a `main`, se pone al día con el de GitHub y se borran las ramas ya unidas: `readme-demo` y las de antes (`fase-6-portafolio` de Mediateca ya está unida, por el pull request #3). Si activaste *Automatically delete head branches* (A.2), GitHub ya borró sus `readme-demo` y el `push --delete` avisa que no existen; las demás se borran igual.
 
 ```powershell
 cd F:\Respaldo\Respaldo\Cursos\JellifinClon; git fetch mediateca; git switch main; git merge --ff-only mediateca/main; git branch -d fase-6-portafolio readme-demo; git push mediateca --delete fase-6-portafolio readme-demo

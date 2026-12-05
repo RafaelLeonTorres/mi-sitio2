@@ -467,13 +467,15 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 
 **Dónde vamos (19 de noviembre de 2026).** Las fases 0 a 5 tienen su commit, cada una en su rama: de `laboratorio-fase-0` a `laboratorio-fase-5`. Para publicar falta mezclar a `main`: un PR desde `laboratorio-fase-0` lleva el rediseño, los CV y la fase 0 (antes de mezclarlo, Pages cambia a GitHub Actions), y después va un PR por fase. Los retos de código entraron al plan como fases 5 y 6, y el cierre pasó a la fase 7.
 
+**Dónde vamos (4 de diciembre de 2026).** Las fases 0 a 6 están en `main` y publicadas: `laboratorio-fase-0` a `laboratorio-fase-6`, `rediseno-jekyll-2026` y `cv-carta-latex` ya están en `origin/main`. Faltan la fase 7 (cierre) y los opcionales. Después entraron, sin subir todavía: 20 retos de PostgreSQL (fase 9 de `PLAN-AJUSTES.md`, en `ajustes-contenido`) y el reto de API en C# `tasks-api` (fase 12, en una rama de agente).
+
 ### Fase 0. Preparación
-- [ ] Integrar `rediseno-jekyll-2026` y `cv-carta-latex` en `main`, con el cambio pendiente de `_data/projects.yml`. El cambio ya está en `cv-carta-latex` (`7e55717`); falta el PR, que puede ser el mismo de la fase 0, desde `laboratorio-fase-0`.
+- [x] Integrar `rediseno-jekyll-2026` y `cv-carta-latex` en `main`, con el cambio pendiente de `_data/projects.yml`. El cambio ya está en `cv-carta-latex` (`7e55717`); falta el PR, que puede ser el mismo de la fase 0, desde `laboratorio-fase-0`. (Hecho: las dos ramas están en `origin/main`.)
 - [x] Confirmar las decisiones de la sección 2.
 - [x] `package.json`, `tsconfig.json` (strict), esbuild, Vitest y Prettier, con los scripts `dev`, `build`, `test` y `check`.
 - [x] `_config.yml` (`exclude`) y `.gitignore` (`node_modules/` y `assets/js/labs/`).
 - [x] Con la opción A: workflow `sitio.yml` en `.github/workflows/`, en lugar de `validar-jekyll.yml`.
-- [ ] Cambiar *Settings → Pages → Source* a **GitHub Actions** antes de mezclar el PR de esta fase.
+- [x] Cambiar *Settings → Pages → Source* a **GitHub Actions** antes de mezclar el PR de esta fase. (Hecho: el sitio publicado sirve los motores del laboratorio, como `assets/js/labs/architecture.js`, que no están en git; solo el workflow los publica.)
 - [x] README y tarea de VS Code para correr el sitio y el laboratorio en local.
 
 **Entregable:** un push a `main` compila, prueba y publica el sitio igual que hoy.
@@ -548,9 +550,9 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 **Entregable:** los 35 retos de C# publicados, con el modo entrevista.
 
 ### Fase 7. Cierre
-- [ ] Revisión de accesibilidad y rendimiento.
-- [ ] Revisión en español e inglés, tema claro y oscuro, escritorio y móvil.
-- [ ] README: cómo está hecho el laboratorio y cómo agregar un escenario, una arquitectura o un reto.
+- [ ] Revisión de accesibilidad y rendimiento. (La parte automática, con contraste, desbordes y foco, se revisó el 3 de diciembre en la fase 1 de `PLAN-AJUSTES.md`; faltan el lector de pantalla y medir el rendimiento.)
+- [x] Revisión en español e inglés, tema claro y oscuro, escritorio y móvil. (3 de diciembre de 2026, a 320, 375, 768, 1024 y 1280 px, en la fase 1 de `PLAN-AJUSTES.md`.)
+- [ ] README: cómo está hecho el laboratorio y cómo agregar un escenario, una arquitectura o un reto. (Ya están «Agregar un reto de SQL» y «Agregar un reto de C#»; faltan cómo está hecho y cómo agregar un escenario o una arquitectura.)
 - [ ] Revisar el sitio publicado.
 
 **Entregable:** las tres demos y los retos publicados y documentados.
