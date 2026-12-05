@@ -40,6 +40,8 @@ Dónde vive cada cosa:
 
 **Estado (27 de noviembre de 2026, módulo 5):** **el módulo 5 está completo**: "Llaves y relaciones", "INNER JOIN", "LEFT, RIGHT y FULL", "Autouniones y CROSS JOIN", "CROSS APPLY y OUTER APPLY" y "Semi y anti-joins con EXISTS", en español e inglés, con la violación de una llave foránea (547) como paso capturado. Cierra con cinco retos del laboratorio, de lo fácil a lo difícil. **Con esto, las 27 lecciones de la versión 1 (módulos 1 a 5) están hechas**; falta el mini-proyecto del módulo 5. Verificado en el SQL Server local y en el navegador, en los dos idiomas y a 375 px.
 
+**Estado (4 de diciembre de 2026, módulo 6):** Subconsultas y CTE: «Subconsultas escalares», «IN y EXISTS», «Correlacionadas y tablas derivadas», «WITH», «CTE recursivas» y «UNION, INTERSECT y EXCEPT», en español e inglés (36 pasos: 22 ejercicios ejecutables, 2 capturados). Los capturados son el error 512 (una subconsulta que devuelve más de un valor), el 530 (el límite de 100 niveles de una CTE recursiva, y el mismo script con `OPTION (MAXRECURSION 200)`) y el 4108 (una función de ventana en el `WHERE`, y la versión con CTE). Todo lo ejecutable corre sin ampliar la traducción. Verificado: cada solución da lo mismo en PGlite y en el SQL Server local (16.0.1000.6) y los ejemplos del texto son exactos. Cierra con los retos `second-highest-salary` y `departments-above-average`. Verificado en el SQL Server local (16.0.1000.6): `npm run sqlserver:check` y las pruebas de las lecciones con `MSSQL_CONNECTION`.
+
 ---
 
 ## 1. Alcance

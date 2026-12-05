@@ -1,0 +1,334 @@
+shared:
+  minutes: 12
+  steps:
+    - id: combine
+      kind: read
+    - id: union
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION ALL
+        SELECT CustomerId FROM Orders WHERE Status = 'pending';
+      solution: |
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION
+        SELECT CustomerId FROM Orders WHERE Status = 'pending';
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Status]
+              rows: [[1, 5, shipped], [2, 5, pending], [3, 6, shipped]]
+    - id: intersect
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped';
+      solution: |
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        INTERSECT
+        SELECT CustomerId FROM Orders WHERE Status = 'cancelled';
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Status]
+              rows: [[1, 5, shipped], [2, 5, cancelled], [3, 6, shipped], [4, 7, cancelled]]
+    - id: except
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers, Orders]
+      starter: |
+        SELECT Id FROM Customers;
+      solution: |
+        SELECT Id FROM Customers
+        EXCEPT
+        SELECT CustomerId FROM Orders;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Zoe], [2, Iván], [3, Eva]]
+            Orders:
+              columns: [Id, CustomerId]
+              rows: [[7, 1]]
+    - id: order-and-names
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Categories, Departments]
+      starter: |
+        -- Show, in one column, the names of the categories and of the departments, without repeats.
+      solution: |
+        SELECT Name FROM Categories
+        UNION
+        SELECT Name FROM Departments;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Categories:
+              columns: [Id, Name]
+              rows: [[1, Ventas], [2, Arte]]
+            Departments:
+              columns: [Id, Name]
+              rows: [[1, Ventas], [2, Legal]]
+es:
+  slug: union-intersect-y-except
+  title: UNION, INTERSECT y EXCEPT
+  summary: Combinar, cruzar y restar los resultados de dos consultas con las operaciones entre conjuntos.
+  steps:
+    combine:
+      title: Dos resultados, uno solo
+      text: |
+        Las operaciones entre conjuntos ponen **un resultado debajo de otro** (no al lado, como un `JOIN`). `UNION` los une y **quita los repetidos**; `UNION ALL` los une tal cual:
+
+        ```sql
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION
+        SELECT CustomerId FROM Orders WHERE Status = 'pending'
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId
+        ------------
+                  1
+                  2
+                  3
+                  4
+        (4 filas)
+        ```
+
+        ```sql
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION ALL
+        SELECT CustomerId FROM Orders WHERE Status = 'pending'
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId
+        ------------
+                  1
+                  1
+                  2
+                  3
+                  4
+        (5 filas)
+        ```
+
+        El cliente 1 tiene dos pedidos enviados: `UNION ALL` lo deja dos veces, `UNION` una. Como `UNION` tiene que buscar repetidos, es más lento: si sabes que no los hay, usa `UNION ALL`.
+
+        Las reglas son las mismas para las tres operaciones: las dos consultas devuelven **el mismo número de columnas**, de tipos compatibles, y los nombres de las columnas son los de la primera consulta. `INTERSECT` deja solo lo que está en las dos, y `EXCEPT` lo que está en la primera y no en la segunda.
+    union:
+      title: UNION
+      text: |
+        La consulta de abajo usa `UNION ALL` y repite a los clientes que aparecen en más de un pedido.
+      differences: |
+        En SQL Server, `ORDER BY` va una sola vez, al final de todo, y solo puede usar los nombres de la primera consulta. Sin `ORDER BY`, ni `UNION` garantiza el orden de las filas.
+      instructions: |
+        Muestra, una sola vez cada uno, los clientes (`CustomerId`) que tienen algún pedido enviado (`shipped`) o algún pedido pendiente (`pending`).
+      hints:
+        - Cada consulta filtra `Orders` por un estado.
+        - Para quitar los repetidos se usa `UNION`, no `UNION ALL`.
+        - Cambia `UNION ALL` por `UNION`.
+      explanation: |
+        `UNION` quita las filas repetidas del resultado, no solo las que se repiten entre las dos consultas: por eso el cliente 1, que tiene dos pedidos enviados, sale una sola vez.
+      failure: Los clientes con pedidos enviados o pendientes, cada uno una vez.
+    intersect:
+      title: INTERSECT
+      text: |
+        Un cliente puede tener pedidos enviados y también cancelados. La consulta de abajo solo trae los de los pedidos enviados.
+      instructions: |
+        Muestra los clientes (`CustomerId`) que tienen al menos un pedido enviado y al menos un pedido cancelado.
+      hints:
+        - Escribe una consulta para cada estado.
+        - "Únelas con `INTERSECT`: queda lo que está en las dos."
+        - La consulta completa es `SELECT CustomerId FROM Orders WHERE Status = 'shipped' INTERSECT SELECT CustomerId FROM Orders WHERE Status = 'cancelled';`.
+      explanation: |
+        Solo Luis (cliente 2) tiene un pedido enviado y uno cancelado. `INTERSECT` también quita repetidos, como `UNION`.
+      failure: Solo los clientes que tienen pedidos enviados y cancelados.
+    except:
+      title: EXCEPT
+      text: |
+        `EXCEPT` resta: lo que está en la primera consulta y **no** está en la segunda. Es otra forma de escribir un anti-join.
+      instructions: |
+        Muestra el `Id` de los clientes que no tienen ningún pedido, restando a todos los clientes los que aparecen en `Orders`.
+      hints:
+        - La primera consulta lista todos los `Id` de `Customers`.
+        - La segunda lista los `CustomerId` de `Orders`.
+        - La consulta completa es `SELECT Id FROM Customers EXCEPT SELECT CustomerId FROM Orders;`.
+      explanation: |
+        Salen los clientes 5 y 6. A diferencia de `NOT IN`, `EXCEPT` trata los `NULL` como iguales entre sí, así que un `NULL` en la segunda lista no vacía el resultado.
+      failure: Los clientes que no aparecen en ningún pedido.
+    order-and-names:
+      title: El orden y los nombres
+      text: |
+        Combinas dos consultas con nombres de columna distintos y quieres ordenar el resultado:
+
+        ```tsql
+        SELECT Id AS CustomerNumber FROM Customers
+        UNION
+        SELECT Id FROM Employees
+        ORDER BY CustomerNumber;
+        ```
+      question: ¿Cómo funciona esto en SQL Server?
+      options:
+        - Cada `SELECT` lleva su propio `ORDER BY`, y la columna se llama como el último.
+        - Hay un solo `ORDER BY`, al final, para todo el resultado; la columna se llama como en el primer `SELECT`.
+        - No se permite `ORDER BY` con `UNION`; el resultado sale siempre ordenado.
+        - Hay un solo `ORDER BY`, y la columna lleva los dos nombres.
+      explanation: |
+        El `ORDER BY` va una sola vez, al final, y se aplica al resultado completo. Los nombres de las columnas vienen de la primera consulta, por eso `ORDER BY CustomerNumber` funciona. `UNION` no promete ningún orden por sí solo.
+    your-turn:
+      title: "Tu turno: una sola lista de nombres"
+      starter: |
+        -- Muestra, en una columna, los nombres de las categorías y de los departamentos, sin repetir.
+      text: |
+        Las categorías y los departamentos son tablas distintas, pero las dos tienen una columna `Name`.
+      instructions: |
+        Muestra, en una sola columna, los nombres de todas las categorías y de todos los departamentos, sin repetir ninguno.
+      hints:
+        - Una consulta lee `Categories` y la otra, `Departments`.
+        - "Quieres quitar los repetidos: `UNION`."
+        - La consulta completa es `SELECT Name FROM Categories UNION SELECT Name FROM Departments;`.
+      explanation: |
+        Con los datos de ejemplo salen siete nombres. Si una categoría y un departamento se llamaran igual, el nombre saldría una vez.
+      failure: Los nombres de categorías y de departamentos, sin repetir.
+en:
+  slug: union-intersect-and-except
+  title: UNION, INTERSECT, and EXCEPT
+  summary: Combine, intersect, and subtract the results of two queries with the set operators.
+  steps:
+    combine:
+      title: Two results, one
+      text: |
+        Set operators put **one result under another** (not beside it, like a `JOIN`). `UNION` joins them and **removes duplicates**; `UNION ALL` joins them as they are:
+
+        ```sql
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION
+        SELECT CustomerId FROM Orders WHERE Status = 'pending'
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId
+        ------------
+                  1
+                  2
+                  3
+                  4
+        (4 rows)
+        ```
+
+        ```sql
+        SELECT CustomerId FROM Orders WHERE Status = 'shipped'
+        UNION ALL
+        SELECT CustomerId FROM Orders WHERE Status = 'pending'
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId
+        ------------
+                  1
+                  1
+                  2
+                  3
+                  4
+        (5 rows)
+        ```
+
+        Customer 1 has two shipped orders: `UNION ALL` leaves them twice, `UNION` once. Since `UNION` has to look for duplicates, it's slower: if you know there are none, use `UNION ALL`.
+
+        The rules are the same for the three operators: both queries return **the same number of columns**, of compatible types, and the column names are those of the first query. `INTERSECT` keeps only what is in both, and `EXCEPT` what is in the first and not in the second.
+    union:
+      title: UNION
+      text: |
+        The query below uses `UNION ALL` and repeats the customers that appear in more than one order.
+      differences: |
+        In SQL Server, `ORDER BY` goes only once, at the very end, and can only use the names from the first query. Without `ORDER BY`, not even `UNION` guarantees the order of the rows.
+      instructions: |
+        Show, once each, the customers (`CustomerId`) who have some shipped (`shipped`) order or some pending (`pending`) order.
+      hints:
+        - Each query filters `Orders` by one status.
+        - To remove duplicates you use `UNION`, not `UNION ALL`.
+        - Change `UNION ALL` to `UNION`.
+      explanation: |
+        `UNION` removes the repeated rows from the result, not only those repeated between the two queries: that's why customer 1, who has two shipped orders, comes out only once.
+      failure: The customers with shipped or pending orders, each one once.
+    intersect:
+      title: INTERSECT
+      text: |
+        A customer can have shipped orders and also cancelled ones. The query below only brings those of the shipped orders.
+      instructions: |
+        Show the customers (`CustomerId`) who have at least one shipped order and at least one cancelled order.
+      hints:
+        - Write one query for each status.
+        - "Join them with `INTERSECT`: what is in both stays."
+        - The whole query is `SELECT CustomerId FROM Orders WHERE Status = 'shipped' INTERSECT SELECT CustomerId FROM Orders WHERE Status = 'cancelled';`.
+      explanation: |
+        Only Luis (customer 2) has a shipped order and a cancelled one. `INTERSECT` also removes duplicates, like `UNION`.
+      failure: Only the customers who have shipped and cancelled orders.
+    except:
+      title: EXCEPT
+      text: |
+        `EXCEPT` subtracts: what is in the first query and is **not** in the second. It's another way to write an anti-join.
+      instructions: |
+        Show the `Id` of the customers who have no orders at all, subtracting from all customers those that appear in `Orders`.
+      hints:
+        - The first query lists every `Id` in `Customers`.
+        - The second lists the `CustomerId` values in `Orders`.
+        - The whole query is `SELECT Id FROM Customers EXCEPT SELECT CustomerId FROM Orders;`.
+      explanation: |
+        Customers 5 and 6 come out. Unlike `NOT IN`, `EXCEPT` treats `NULL`s as equal to each other, so a `NULL` in the second list doesn't empty the result.
+      failure: The customers that appear in no order.
+    order-and-names:
+      title: The order and the names
+      text: |
+        You combine two queries with different column names and you want to sort the result:
+
+        ```tsql
+        SELECT Id AS CustomerNumber FROM Customers
+        UNION
+        SELECT Id FROM Employees
+        ORDER BY CustomerNumber;
+        ```
+      question: How does this work in SQL Server?
+      options:
+        - Each `SELECT` has its own `ORDER BY`, and the column is named after the last one.
+        - There's a single `ORDER BY`, at the end, for the whole result; the column is named after the first `SELECT`.
+        - "`ORDER BY` isn't allowed with `UNION`; the result always comes out sorted."
+        - There's a single `ORDER BY`, and the column has both names.
+      explanation: |
+        `ORDER BY` goes only once, at the end, and applies to the complete result. The column names come from the first query, which is why `ORDER BY CustomerNumber` works. `UNION` doesn't promise any order on its own.
+    your-turn:
+      title: "Your turn: a single list of names"
+      starter: |
+        -- Show, in one column, the names of the categories and of the departments, without repeats.
+      text: |
+        Categories and departments are different tables, but both have a `Name` column.
+      instructions: |
+        Show, in a single column, the names of all the categories and all the departments, without repeating any.
+      hints:
+        - One query reads `Categories` and the other, `Departments`.
+        - "You want to remove duplicates: `UNION`."
+        - The whole query is `SELECT Name FROM Categories UNION SELECT Name FROM Departments;`.
+      explanation: |
+        With the sample data seven names come out. If a category and a department had the same name, it would come out once.
+      failure: The names of categories and departments, without repeats.

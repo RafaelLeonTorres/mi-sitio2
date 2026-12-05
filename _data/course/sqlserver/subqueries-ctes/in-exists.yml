@@ -1,0 +1,285 @@
+shared:
+  minutes: 12
+  steps:
+    - id: list-from-query
+      kind: read
+    - id: big-buyers
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers, Orders]
+      starter: |
+        SELECT Name FROM Customers;
+      solution: |
+        SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE Total > 300);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Zoe], [2, Iván], [3, Eva]]
+            Orders:
+              columns: [Id, CustomerId, Total]
+              rows: [[7, 1, 500], [8, 1, 450], [9, 2, 50]]
+    - id: same-department
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        SELECT Name FROM Employees WHERE Salary > 90000;
+      solution: |
+        SELECT Name FROM Employees
+        WHERE DepartmentId IN (SELECT DepartmentId FROM Employees WHERE Salary > 90000);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, DepartmentId, Salary]
+              rows: [[1, Ana, 1, 95000], [2, Beto, 1, 40000], [3, Cris, 2, 50000], [4, Dani, null, 99000]]
+    - id: null-trap
+      kind: choice
+      answer: 2
+    - id: safe-not-in
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Departments, Employees]
+      starter: |
+        SELECT Name FROM Departments
+        WHERE Id NOT IN (SELECT DepartmentId FROM Employees);
+      solution: |
+        SELECT Name FROM Departments
+        WHERE Id NOT IN (SELECT DepartmentId FROM Employees WHERE DepartmentId IS NOT NULL);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Departments:
+              columns: [Id, Name]
+              rows: [[1, Compras], [2, Soporte], [3, Legal]]
+            Employees:
+              columns: [Id, Name, DepartmentId]
+              rows: [[1, Zoe, 1], [2, Iván, null]]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers, Orders]
+      starter: |
+        -- Show the name of the customers that have a pending or a cancelled order.
+      solution: |
+        SELECT Name FROM Customers
+        WHERE Id IN (SELECT CustomerId FROM Orders WHERE Status IN ('pending', 'cancelled'));
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Zoe], [2, Iván], [3, Eva]]
+            Orders:
+              columns: [Id, CustomerId, Status]
+              rows: [[7, 1, pending], [8, 1, cancelled], [9, 2, shipped]]
+es:
+  slug: in-y-exists
+  title: IN y EXISTS
+  summary: Filtrar con una lista que sale de otra consulta, y la trampa de NOT IN cuando la lista trae un NULL.
+  steps:
+    list-from-query:
+      title: Una lista que sale de otra consulta
+      text: |
+        `IN` acepta, en lugar de una lista escrita a mano, una **subconsulta** que devuelve una columna. La fila pasa si su valor está entre los que devuelve la subconsulta:
+
+        ```sql
+        SELECT Name
+        FROM Customers
+        WHERE Id IN (SELECT CustomerId FROM Orders WHERE Status = 'shipped')
+        ORDER BY Id;
+        ```
+
+        ```text
+              Name
+        ----------------
+         Ana Torres
+         Luis Hernández
+         Jorge Ramírez
+        (3 filas)
+        ```
+
+        A diferencia de un `JOIN`, la subconsulta de `IN` no repite al cliente aunque tenga varios pedidos enviados: `IN` solo pregunta si el valor está o no. Si lo que necesitas son columnas de la otra tabla, entonces sí hace falta el `JOIN`.
+
+        `EXISTS` (módulo 5) hace una pregunta parecida, pero con una subconsulta que mira la fila de afuera. Con `IN`, la subconsulta se calcula sola; con `EXISTS`, depende de cada fila. La diferencia más importante aparece con `NULL`, más abajo.
+    big-buyers:
+      title: Con un pedido grande
+      text: |
+        La consulta de abajo muestra a todos los clientes. Hay que quedarse con los que tienen algún pedido de más de 300.
+      instructions: |
+        Muestra el nombre de los clientes que tienen al menos un pedido con un `Total` mayor que 300.
+      hints:
+        - Filtra `Customers` con `WHERE Id IN (...)`.
+        - La subconsulta devuelve los `CustomerId` de los pedidos con `Total > 300`.
+        - La consulta completa es `SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE Total > 300);`.
+      explanation: |
+        Ana, María y Jorge tienen un pedido de más de 300. Ana tiene dos pedidos, pero sale una sola vez.
+      failure: Solo los clientes con algún pedido de más de 300, cada uno una vez.
+    same-department:
+      title: Los del mismo departamento
+      text: |
+        La subconsulta puede leer la misma tabla que la consulta de afuera.
+      instructions: |
+        Muestra el nombre de todos los empleados que trabajan en un departamento donde alguien gana más de 90000, incluidos los que ganan menos.
+      hints:
+        - Busca primero los departamentos de quienes ganan más de 90000.
+        - Filtra con `DepartmentId IN (SELECT DepartmentId FROM Employees WHERE Salary > 90000)`.
+        - La consulta completa es `SELECT Name FROM Employees WHERE DepartmentId IN (SELECT DepartmentId FROM Employees WHERE Salary > 90000);`.
+      explanation: |
+        Los departamentos 2 y 3 tienen a alguien que gana más de 90000, y salen todos sus empleados. Quien no tiene departamento no sale: `NULL IN (...)` nunca es cierto.
+      failure: Todos los empleados de los departamentos donde alguien gana más de 90000.
+    null-trap:
+      title: NOT IN y el NULL
+      text: |
+        Quieres los departamentos sin empleados. Hay un empleado sin departamento (`DepartmentId` en `NULL`), y escribes:
+
+        ```tsql
+        SELECT Name FROM Departments
+        WHERE Id NOT IN (SELECT DepartmentId FROM Employees);
+        ```
+      question: ¿Qué devuelve esa consulta con los datos de ejemplo?
+      options:
+        - Logística, el único departamento sin empleados.
+        - Todos los departamentos, porque `NULL` no es ninguno de sus números.
+        - Ninguna fila, aunque Logística no tiene empleados.
+        - Un error, porque la lista trae un `NULL`.
+      explanation: |
+        `Id NOT IN (1, 2, 3, NULL)` es `Id <> 1 AND Id <> 2 AND Id <> 3 AND Id <> NULL`, y esa última comparación nunca es cierta: el resultado es desconocido para todos. Una sola fila con `NULL` en la lista vacía el resultado.
+    safe-not-in:
+      title: Arreglar el NOT IN
+      text: |
+        La consulta de abajo es la de la pregunta anterior: no devuelve nada. Hay dos arreglos: `NOT EXISTS`, que viste en el módulo 5, o quitar los `NULL` de la lista.
+      instructions: |
+        Arregla la consulta para que devuelva los departamentos sin empleados, sin cambiar `NOT IN`.
+      hints:
+        - El problema es el `NULL` de la lista que devuelve la subconsulta.
+        - Agrega un filtro a la subconsulta para descartar los `DepartmentId` vacíos.
+        - Agrega `WHERE DepartmentId IS NOT NULL` dentro de la subconsulta.
+      explanation: |
+        Sin los `NULL`, la lista es 1, 2, 3 y `NOT IN` funciona como esperabas. Si la columna puede traer `NULL`, `NOT EXISTS` es la forma que no se equivoca sola.
+      failure: Los departamentos sin empleados, aunque haya empleados sin departamento.
+    your-turn:
+      title: "Tu turno: pedidos con problemas"
+      starter: |
+        -- Muestra el nombre de los clientes que tienen un pedido pendiente o cancelado.
+      text: |
+        El estado del pedido está en `Status`: `shipped`, `pending` o `cancelled`.
+      instructions: |
+        Muestra el nombre de los clientes que tienen al menos un pedido pendiente (`pending`) o cancelado (`cancelled`).
+      hints:
+        - Filtra `Customers` con `Id IN (...)`.
+        - La subconsulta lee `Orders` y se queda con los estados `pending` y `cancelled`.
+        - La consulta completa es `SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE Status IN ('pending', 'cancelled'));`.
+      explanation: |
+        Puedes usar `IN` dentro de `IN`: el de adentro filtra los estados y el de afuera, los clientes. En los datos de ejemplo salen Luis (pedido cancelado) y María (pedido pendiente).
+      failure: Los clientes con algún pedido pendiente o cancelado, cada uno una vez.
+en:
+  slug: in-and-exists
+  title: IN and EXISTS
+  summary: Filter with a list that comes from another query, and the NOT IN trap when the list has a NULL.
+  steps:
+    list-from-query:
+      title: A list that comes from another query
+      text: |
+        Instead of a hand-written list, `IN` accepts a **subquery** that returns one column. The row passes if its value is among those the subquery returns:
+
+        ```sql
+        SELECT Name
+        FROM Customers
+        WHERE Id IN (SELECT CustomerId FROM Orders WHERE Status = 'shipped')
+        ORDER BY Id;
+        ```
+
+        ```text
+              Name
+        ----------------
+         Ana Torres
+         Luis Hernández
+         Jorge Ramírez
+        (3 rows)
+        ```
+
+        Unlike a `JOIN`, the subquery of an `IN` doesn't repeat the customer even if they have several shipped orders: `IN` only asks whether the value is there or not. If what you need are columns from the other table, then you do need the `JOIN`.
+
+        `EXISTS` (module 5) asks a similar question, but with a subquery that looks at the outer row. With `IN`, the subquery is calculated on its own; with `EXISTS`, it depends on each row. The most important difference shows up with `NULL`, below.
+    big-buyers:
+      title: With a big order
+      text: |
+        The query below shows every customer. You have to keep those with an order over 300.
+      instructions: |
+        Show the name of the customers who have at least one order with a `Total` greater than 300.
+      hints:
+        - Filter `Customers` with `WHERE Id IN (...)`.
+        - The subquery returns the `CustomerId` of the orders with `Total > 300`.
+        - The whole query is `SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE Total > 300);`.
+      explanation: |
+        Ana, María, and Jorge have an order over 300. Ana has two orders, but she comes out only once.
+      failure: Only the customers with some order over 300, each one once.
+    same-department:
+      title: Those in the same department
+      text: |
+        The subquery can read the same table as the outer query.
+      instructions: |
+        Show the name of every employee who works in a department where someone earns more than 90000, including those who earn less.
+      hints:
+        - First look for the departments of those who earn more than 90000.
+        - Filter with `DepartmentId IN (SELECT DepartmentId FROM Employees WHERE Salary > 90000)`.
+        - The whole query is `SELECT Name FROM Employees WHERE DepartmentId IN (SELECT DepartmentId FROM Employees WHERE Salary > 90000);`.
+      explanation: |
+        Departments 2 and 3 have someone earning more than 90000, and all their employees come out. Whoever has no department doesn't: `NULL IN (...)` is never true.
+      failure: All the employees of the departments where someone earns more than 90000.
+    null-trap:
+      title: NOT IN and the NULL
+      text: |
+        You want the departments without employees. There's an employee without a department (`DepartmentId` as `NULL`), and you write:
+
+        ```tsql
+        SELECT Name FROM Departments
+        WHERE Id NOT IN (SELECT DepartmentId FROM Employees);
+        ```
+      question: What does that query return with the sample data?
+      options:
+        - Logística, the only department without employees.
+        - Every department, because `NULL` is none of their numbers.
+        - No rows, even though Logística has no employees.
+        - An error, because the list has a `NULL`.
+      explanation: |
+        `Id NOT IN (1, 2, 3, NULL)` is `Id <> 1 AND Id <> 2 AND Id <> 3 AND Id <> NULL`, and that last comparison is never true: the result is unknown for everyone. A single `NULL` in the list empties the result.
+    safe-not-in:
+      title: Fixing the NOT IN
+      text: |
+        The query below is the one from the previous question: it returns nothing. There are two fixes: `NOT EXISTS`, which you saw in module 5, or removing the `NULL`s from the list.
+      instructions: |
+        Fix the query so it returns the departments without employees, without changing `NOT IN`.
+      hints:
+        - The problem is the `NULL` in the list the subquery returns.
+        - Add a filter to the subquery to discard the empty `DepartmentId`s.
+        - Add `WHERE DepartmentId IS NOT NULL` inside the subquery.
+      explanation: |
+        Without the `NULL`s, the list is 1, 2, 3 and `NOT IN` works as you expected. If the column can have `NULL`, `NOT EXISTS` is the form that doesn't go wrong on its own.
+      failure: The departments without employees, even though there are employees without a department.
+    your-turn:
+      title: "Your turn: orders with problems"
+      starter: |
+        -- Show the name of the customers that have a pending or a cancelled order.
+      text: |
+        The order's status is in `Status`: `shipped`, `pending`, or `cancelled`.
+      instructions: |
+        Show the name of the customers who have at least one pending (`pending`) or cancelled (`cancelled`) order.
+      hints:
+        - Filter `Customers` with `Id IN (...)`.
+        - The subquery reads `Orders` and keeps the `pending` and `cancelled` statuses.
+        - The whole query is `SELECT Name FROM Customers WHERE Id IN (SELECT CustomerId FROM Orders WHERE Status IN ('pending', 'cancelled'));`.
+      explanation: |
+        You can use `IN` inside `IN`: the inner one filters the statuses and the outer one, the customers. In the sample data Luis (cancelled order) and María (pending order) come out.
+      failure: The customers with some pending or cancelled order, each one once.
