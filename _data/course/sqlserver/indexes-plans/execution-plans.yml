@@ -1,0 +1,287 @@
+shared:
+  minutes: 16
+  steps:
+    - id: plans
+      kind: read
+    - id: function-on-column
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_OrderDate ON Orders (OrderDate) INCLUDE (Total);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE YEAR(OrderDate) = 2023 AND MONTH(OrderDate) = 3;
+        GO
+        SELECT Id, Total FROM Orders WHERE OrderDate >= '2023-03-01' AND OrderDate < '2023-04-01';
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE YEAR(OrderDate) = 2023 AND MONTH(OrderDate) = 3;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_OrderDate]),  WHERE:(datepart(year,[CourseDb].[dbo].[Orders].[OrderDate])=(2023) AND datepart(month,[CourseDb].[dbo].[Orders].[OrderDate])=(3)))"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE OrderDate >= '2023-03-01' AND OrderDate < '2023-04-01';"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_OrderDate]), SEEK:([CourseDb].[dbo].[Orders].[OrderDate] >= CONVERT_IMPLICIT(datetime2(7),[@1],0) AND [CourseDb].[dbo].[Orders].[OrderDate] < CONVERT_IMPLICIT(datetime2(7),[@2],0)) ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: join-plan
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE TABLE Customers (
+            Id int NOT NULL CONSTRAINT PK_Customers PRIMARY KEY,
+            Name nvarchar(60) NOT NULL,
+            City nvarchar(30) NOT NULL
+        );
+        INSERT INTO Customers (Id, Name, City)
+        SELECT value, N'Customer ' + CAST(value AS nvarchar(10)),
+               CHOOSE(1 + value % 5, N'CDMX', N'Monterrey', N'Guadalajara', N'Puebla', N'Mérida')
+        FROM GENERATE_SERIES(1, 5000);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT c.Name, o.Total
+        FROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id
+        WHERE c.Id = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId) INCLUDE (Total);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT c.Name, o.Total
+        FROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id
+        WHERE c.Id = 42;
+        GO
+        SELECT c.City, COUNT(*) AS OrderCount
+        FROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id
+        GROUP BY c.City;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT c.Name, o.Total\nFROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id\nWHERE c.Id = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join)"]
+                  - ["       |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Customers].[PK_Customers] AS [c]), SEEK:([c].[Id]=(42)) ORDERED FORWARD)"]
+                  - ["       |--Clustered Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders] AS [o]), WHERE:([CourseDb].[dbo].[Orders].[CustomerId] as [o].[CustomerId]=(42)))"]
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT c.Name, o.Total\nFROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id\nWHERE c.Id = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join)"]
+                  - ["       |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Customers].[PK_Customers] AS [c]), SEEK:([c].[Id]=(42)) ORDERED FORWARD)"]
+                  - ["       |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId] AS [o]), SEEK:([o].[CustomerId]=(42)) ORDERED FORWARD)"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT c.City, COUNT(*) AS OrderCount\nFROM Customers AS c JOIN Orders AS o ON o.CustomerId = c.Id\nGROUP BY c.City;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[globalagg1004],0)))"]
+                  - ["       |--Hash Match(Aggregate, HASH:([c].[City]), RESIDUAL:([CourseDb].[dbo].[Customers].[City] as [c].[City] = [CourseDb].[dbo].[Customers].[City] as [c].[City]) DEFINE:([globalagg1004]=SUM([partialagg1003])))"]
+                  - ["            |--Merge Join(Inner Join, MERGE:([o].[CustomerId])=([c].[Id]), RESIDUAL:([CourseDb].[dbo].[Customers].[Id] as [c].[Id]=[CourseDb].[dbo].[Orders].[CustomerId] as [o].[CustomerId]))"]
+                  - ["                 |--Stream Aggregate(GROUP BY:([o].[CustomerId]) DEFINE:([partialagg1003]=Count(*)))"]
+                  - ["                 |    |--Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId] AS [o]), ORDERED FORWARD)"]
+                  - ["                 |--Clustered Index Scan(OBJECT:([CourseDb].[dbo].[Customers].[PK_Customers] AS [c]), ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: planes-de-ejecucion
+  title: Planes de ejecución
+  summary: "Cómo pedirle a SQL Server su plan y leerlo: recorridos, búsquedas, uniones y filtros."
+  steps:
+    plans:
+      title: Lo que SQL Server decidió hacer
+      text: |
+        Antes de ejecutar una consulta, el **optimizador** de SQL Server decide **cómo** hacerla: qué índice usar, en qué orden leer las tablas, qué algoritmo usar para unirlas. Esa decisión es el **plan de ejecución**, y leerlo es la forma de saber por qué una consulta es lenta.
+
+        Hay dos clases de plan:
+
+        - **Estimado:** el que el optimizador eligió, sin ejecutar la consulta. Trae las filas que *espera* encontrar.
+        - **Real:** el mismo plan después de ejecutar la consulta, con las filas que *de verdad* pasaron por cada operador. Si las estimadas y las reales se alejan mucho, casi siempre son las estadísticas (la lección siguiente).
+
+        En SSMS se piden desde el menú **Query** (*Display Estimated Execution Plan* e *Include Actual Execution Plan*) y se ven como un dibujo; también se piden con instrucciones como `SET SHOWPLAN_TEXT ON` (en texto) o `SET SHOWPLAN_XML ON` y `SET STATISTICS XML ON` (en XML, el formato que SSMS dibuja). **En este curso los planes son texto de `SHOWPLAN_TEXT`**, que se graba igual en cada corrida; el XML trae además los costos y las filas, y se lee mejor en SSMS.
+
+        Cómo leer el texto de un plan:
+
+        - Cada renglón con `|--` es un **operador**, y los más a la derecha le pasan sus filas al de arriba. Se lee de adentro hacia afuera.
+        - **`Scan`** lee todo el objeto (la tabla o el índice); **`Seek`** entra por un punto del índice. En un `Seek`, `SEEK:(...)` dice por qué se busca; en un `Scan`, `WHERE:(...)` es un filtro que se aplica **fila por fila** después de leer. Un `Seek` con `WHERE` también aplica ese filtro a lo que encontró.
+        - **`Nested Loops`** junta dos entradas repitiendo la de abajo por cada fila de la de arriba: es buena con pocas filas arriba. **`Merge Join`** necesita las dos entradas ordenadas. **`Hash Match`** arma una tabla en memoria con una entrada y prueba la otra contra ella: sirve con muchas filas sin orden.
+        - **`Key Lookup`** y **`RID Lookup`** son las búsquedas de la lección de índices agrupados.
+
+        Un `[@1]` en el plan (por ejemplo `Id=[@1]`) es la constante de la consulta que SQL Server convirtió en parámetro para reusar el plan; no cambia lo que se lee.
+    function-on-column:
+      title: Una función en la columna
+      text: |
+        `Orders` tiene un índice sobre `OrderDate` que además incluye `Total`, así que cubre las dos consultas del script, que piden los pedidos de marzo de 2023. La primera calcula `YEAR` y `MONTH` de cada fecha; la segunda pide un rango de fechas. Las dos devuelven las mismas filas.
+      predict:
+        question: ¿Qué plan crees que tiene cada una?
+        options:
+          - "Las dos hacen un `Index Seek`, porque el índice cubre las dos."
+          - "La de `YEAR` y `MONTH` lee todo el índice (`Index Scan`) y calcula las funciones en cada fila; la del rango entra directo (`Index Seek`)."
+          - "La del rango lee todo el índice y la de las funciones entra directo."
+          - "Las dos recorren la tabla completa."
+        explanation: |
+          El índice está ordenado por la fecha, no por `YEAR(fecha)`. Con la función, SQL Server no puede saltar a marzo: lee el índice completo y calcula `datepart(year, ...)` y `datepart(month, ...)` para cada fila, como se ve en el `WHERE:` del `Index Scan`. Con el rango, `OrderDate >= ... AND OrderDate < ...` es justo lo que el índice sabe buscar: un `Index Seek` que lee solo marzo. Una condición que el índice puede usar para buscar se llama *sargable* (de *Search ARGument ABLE*), y el truco casi siempre es el mismo: dejar la columna sola de un lado de la comparación y la función del otro. Fíjate también en `[@1]` y `[@2]` del segundo plan: SQL Server parametrizó las dos fechas, y se busca igual.
+    join-plan:
+      title: Cómo une SQL Server
+      text: |
+        El script une `Customers` (5,000 clientes) con `Orders` (50,000 pedidos). Pide el plan de buscar los pedidos del cliente 42 **antes** de que `Orders` tenga un índice sobre `CustomerId`, crea ese índice (con `INCLUDE (Total)`) y vuelve a pedir el plan. Al final pide el plan de contar los pedidos de **todos** los clientes por ciudad.
+      predict:
+        question: En el plan de `Nested Loops`, ¿qué cambia en la rama de abajo (`Orders`) después de crear el índice?
+        options:
+          - "Pasa de recorrer toda la tabla (`Clustered Index Scan`) a buscar al cliente en el índice (`Index Seek`)."
+          - "Nada: la rama de abajo siempre recorre la tabla."
+          - "Pasa de `Index Seek` a `Clustered Index Scan`."
+          - "La unión desaparece y la consulta lee solo `Customers`."
+        explanation: |
+          Sin índice, la rama de abajo es un `Clustered Index Scan` de `Orders` con la condición `CustomerId = 42` aplicada a cada fila (`WHERE:`). Con el índice es un `Index Seek` con `SEEK:([o].[CustomerId]=(42))`, y como el índice incluye `Total` no hace falta un `Lookup`. El último plan, que cuenta los pedidos de todos los clientes, ya no es `Nested Loops`: un `Merge Join` junta las dos entradas, que salen ordenadas (`ORDERED FORWARD`) del índice y de la llave primaria, con un `Stream Aggregate` que cuenta por cliente y un `Hash Match (Aggregate)` que suma por ciudad. Para unos pocos clientes conviene repetir una búsqueda por cada uno; para todos, leer ambas entradas una vez.
+    quiz:
+      title: Leer un filtro
+      text: |
+        Ves este renglón en un plan:
+        `Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_Status]), WHERE:([CourseDb].[dbo].[Orders].[Status]=N'pending'))`
+      question: ¿Qué está haciendo SQL Server?
+      options:
+        - "Entrando directo a las filas pendientes del índice."
+        - "Ordenando las filas del índice por `Status`."
+        - "Leyendo todo el índice y quedándose con las filas cuyo `Status` es `pending`."
+        - "Uniendo `Orders` consigo misma."
+      explanation: |
+        Es un `Scan`, no un `Seek`: recorre el índice completo, y el `WHERE:` es el filtro que se aplica a cada fila. Si fuera una búsqueda, la condición aparecería en `SEEK:(...)`. No siempre es malo: si casi todas las filas cumplen el filtro, recorrer es lo más barato.
+en:
+  slug: execution-plans
+  title: Execution plans
+  summary: "How to ask SQL Server for its plan and read it: scans, seeks, joins, and filters."
+  steps:
+    plans:
+      title: What SQL Server decided to do
+      text: |
+        Before running a query, SQL Server's **optimizer** decides **how** to do it: which index to use, in what order to read the tables, which algorithm to use to join them. That decision is the **execution plan**, and reading it is how you find out why a query is slow.
+
+        There are two kinds of plan:
+
+        - **Estimated:** the one the optimizer picked, without running the query. It has the rows it *expects* to find.
+        - **Actual:** the same plan after running the query, with the rows that *really* went through each operator. If the estimated and actual rows are far apart, it's almost always the statistics (the next lesson).
+
+        In SSMS you ask for them from the **Query** menu (*Display Estimated Execution Plan* and *Include Actual Execution Plan*) and they show up as a drawing; you can also ask for them with statements like `SET SHOWPLAN_TEXT ON` (as text) or `SET SHOWPLAN_XML ON` and `SET STATISTICS XML ON` (as XML, the format SSMS draws). **In this course the plans are `SHOWPLAN_TEXT` text**, which records the same on every run; the XML also carries the costs and the rows, and reads better in SSMS.
+
+        How to read a plan's text:
+
+        - Each line with `|--` is an **operator**, and the ones further right pass their rows to the one above. You read from the inside out.
+        - **`Scan`** reads the whole object (the table or the index); **`Seek`** enters at a point of the index. In a `Seek`, `SEEK:(...)` says what it's looking for; in a `Scan`, `WHERE:(...)` is a filter applied **row by row** after reading. A `Seek` with a `WHERE` also applies that filter to what it found.
+        - **`Nested Loops`** joins two inputs by repeating the lower one for each row of the upper one: it's good with few rows on top. **`Merge Join`** needs both inputs sorted. **`Hash Match`** builds an in-memory table from one input and probes the other against it: it works with many unsorted rows.
+        - **`Key Lookup`** and **`RID Lookup`** are the lookups from the clustered-index lesson.
+
+        A `[@1]` in the plan (for example `Id=[@1]`) is the query's constant, which SQL Server turned into a parameter to reuse the plan; it doesn't change what's read.
+    function-on-column:
+      title: A function on the column
+      text: |
+        `Orders` has an index on `OrderDate` that also includes `Total`, so it covers both queries in the script, which ask for the orders of March 2023. The first computes `YEAR` and `MONTH` of each date; the second asks for a range of dates. Both return the same rows.
+      predict:
+        question: What plan do you think each one has?
+        options:
+          - "Both do an `Index Seek`, because the index covers both."
+          - "The `YEAR` and `MONTH` one reads the whole index (`Index Scan`) and computes the functions on each row; the range one goes straight in (`Index Seek`)."
+          - "The range one reads the whole index and the functions one goes straight in."
+          - "Both scan the whole table."
+        explanation: |
+          The index is sorted by the date, not by `YEAR(date)`. With the function, SQL Server can't jump to March: it reads the whole index and computes `datepart(year, ...)` and `datepart(month, ...)` for each row, as you see in the `Index Scan`'s `WHERE:`. With the range, `OrderDate >= ... AND OrderDate < ...` is exactly what the index knows how to look up: an `Index Seek` that reads only March. A condition the index can use to search is called *sargable* (from *Search ARGument ABLE*), and the trick is almost always the same: leave the column bare on one side of the comparison and the function on the other. Notice also `[@1]` and `[@2]` in the second plan: SQL Server parameterized the two dates, and the seek works just the same.
+    join-plan:
+      title: How SQL Server joins
+      text: |
+        The script joins `Customers` (5,000 customers) with `Orders` (50,000 orders). It asks for the plan of looking up customer 42's orders **before** `Orders` has an index on `CustomerId`, creates that index (with `INCLUDE (Total)`), and asks for the plan again. At the end it asks for the plan of counting the orders of **all** customers by city.
+      predict:
+        question: In the `Nested Loops` plan, what changes in the lower branch (`Orders`) after the index is created?
+        options:
+          - "It goes from scanning the whole table (`Clustered Index Scan`) to looking the customer up in the index (`Index Seek`)."
+          - "Nothing: the lower branch always scans the table."
+          - "It goes from `Index Seek` to `Clustered Index Scan`."
+          - "The join disappears and the query reads only `Customers`."
+        explanation: |
+          Without the index, the lower branch is a `Clustered Index Scan` of `Orders` with the condition `CustomerId = 42` applied to each row (`WHERE:`). With the index it's an `Index Seek` with `SEEK:([o].[CustomerId]=(42))`, and since the index includes `Total` there's no need for a `Lookup`. The last plan, which counts the orders of all customers, is no longer `Nested Loops`: a `Merge Join` joins the two inputs, which come out sorted (`ORDERED FORWARD`) from the index and from the primary key, with a `Stream Aggregate` that counts per customer and a `Hash Match (Aggregate)` that adds up per city. For a few customers it pays to repeat a seek for each one; for all of them, it's better to read both inputs once.
+    quiz:
+      title: Reading a filter
+      text: |
+        You see this line in a plan:
+        `Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_Status]), WHERE:([CourseDb].[dbo].[Orders].[Status]=N'pending'))`
+      question: What is SQL Server doing?
+      options:
+        - "Going straight to the pending rows in the index."
+        - "Sorting the index rows by `Status`."
+        - "Reading the whole index and keeping the rows whose `Status` is `pending`."
+        - "Joining `Orders` with itself."
+      explanation: |
+        It's a `Scan`, not a `Seek`: it reads the whole index, and the `WHERE:` is the filter applied to each row. If it were a seek, the condition would show up in `SEEK:(...)`. It isn't always bad: if almost every row meets the filter, scanning is the cheapest.

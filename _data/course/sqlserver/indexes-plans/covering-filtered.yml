@@ -1,0 +1,344 @@
+shared:
+  minutes: 16
+  steps:
+    - id: include
+      kind: read
+    - id: lookup-cost
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        GO
+        SET STATISTICS IO ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET STATISTICS IO OFF;
+        GO
+        DROP INDEX IX_Orders_CustomerId ON Orders;
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId) INCLUDE (Total);
+        GO
+        SET STATISTICS IO ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET STATISTICS IO OFF;
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [4839, "129.73"]
+                  - [9839, "379.73"]
+                  - [14839, "629.73"]
+                  - [19839, "879.73"]
+                  - [24839, "229.73"]
+                  - [29839, "479.73"]
+                  - [34839, "729.73"]
+                  - [39839, "79.73"]
+                  - [44839, "329.73"]
+                  - [49839, "579.73"]
+            messages:
+              - { text: "Table 'Orders'. Scan count 1, logical reads 22, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0." }
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [4839, "129.73"]
+                  - [9839, "379.73"]
+                  - [14839, "629.73"]
+                  - [19839, "879.73"]
+                  - [24839, "229.73"]
+                  - [29839, "479.73"]
+                  - [34839, "729.73"]
+                  - [39839, "79.73"]
+                  - [44839, "329.73"]
+                  - [49839, "579.73"]
+            messages:
+              - { text: "Table 'Orders'. Scan count 1, logical reads 2, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0." }
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId]), SEEK:([CourseDb].[dbo].[Orders].[CustomerId]=CONVERT_IMPLICIT(int,[@1],0)) ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: covering
+      kind: exercise
+      level: concept
+      mode: plan
+      tables: [Orders]
+      starter: |
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+      solution: |
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId) INCLUDE (Total);
+      check: index
+      query: |
+        SELECT SUM(Total) AS Spent
+        FROM Orders
+        WHERE CustomerId = 1234;
+      plan:
+        - { kind: index-only, table: Orders }
+      cases:
+        - sample: true
+          generate: [orders]
+          explain: true
+    - id: small-index
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_Status ON Orders (Status);
+        CREATE INDEX IX_Orders_Pending ON Orders (OrderDate) WHERE Status = 'pending';
+        GO
+        SELECT i.name AS IndexName, ps.row_count AS IndexedRows, ps.used_page_count AS Pages
+        FROM sys.indexes AS i
+        JOIN sys.dm_db_partition_stats AS ps
+          ON ps.object_id = i.object_id AND ps.index_id = i.index_id
+        WHERE i.object_id = OBJECT_ID('Orders')
+        ORDER BY i.index_id;
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, OrderDate FROM Orders WHERE Status = 'pending' ORDER BY OrderDate;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [IndexName, IndexedRows, Pages]
+                rows:
+                  - ["PK_Orders", 50000, 325]
+                  - ["IX_Orders_Status", 50000, 176]
+                  - ["IX_Orders_Pending", 199, 2]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, OrderDate FROM Orders WHERE Status = 'pending' ORDER BY OrderDate;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_Pending]), ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: cobertura-y-filtrados
+  title: Cobertura (INCLUDE) y filtrados
+  summary: Evitar el Key Lookup con columnas incluidas e indexar solo las filas que importan.
+  steps:
+    include:
+      title: Cubrir una consulta y filtrar un índice
+      text: |
+        Un índice puede contestar una consulta él solo si trae **todas** las columnas que esta usa. Se dice que la **cubre** (*covering index*): el motor no tiene que ir a la tabla por nada, y se ahorra el *Key Lookup* de la lección anterior.
+
+        Para lograrlo no hace falta meter todas las columnas en la llave, que es lo que ordena el índice y lo hace más ancho. `INCLUDE` agrega columnas **solo en las hojas**, sin ordenarlas:
+
+        ```tsql
+        CREATE INDEX IX_Orders_CustomerId
+            ON Orders (CustomerId)       -- la llave: por lo que se busca y se ordena
+            INCLUDE (Total);             -- columnas que solo se leen
+        ```
+
+        Las columnas incluidas también pueden ser de tipos que no caben en una llave, como `nvarchar(max)`. El costo es el de siempre: un índice más ancho ocupa más espacio y cada escritura lo mantiene.
+
+        Un **índice filtrado** (*filtered index*) lleva una condición `WHERE` y guarda solo las filas que la cumplen. Sirve cuando las consultas miran casi siempre un subconjunto pequeño, como los pedidos pendientes o las filas con `NULL`:
+
+        ```tsql
+        CREATE INDEX IX_Orders_Pending ON Orders (OrderDate) WHERE Status = 'pending';
+        ```
+
+        La consulta tiene que repetir la condición del filtro para que el optimizador pueda usarlo; con un parámetro o una variable en lugar del valor, suele no poder.
+
+        El ejercicio de **concepto** de esta lección corre con PostgreSQL, que también tiene `INCLUDE` y los índices con `WHERE` (los llama *parciales*). Los otros pasos son capturados.
+    lookup-cost:
+      title: El costo del Key Lookup
+      text: |
+        La consulta es la misma de antes: `Id` y `Total` de los pedidos de un cliente. Primero con un índice solo sobre `CustomerId` (que no trae `Total`) y luego con `INCLUDE (Total)`. En los dos casos el script mide las lecturas lógicas, y al final pide el plan del segundo.
+      predict:
+        question: Con el índice que incluye `Total`, ¿cuántas páginas lee la consulta, si con el índice sin `INCLUDE` lee 22?
+        options:
+          - "Las mismas, unas 22: el índice no cambia lo que hay que leer."
+          - "Muchas menos, unas 2: ya no va a la tabla por ninguna fila."
+          - "Más, porque el índice es más grande."
+          - "Cero."
+        explanation: |
+          Lee 2 páginas, las del índice por donde baja hasta el cliente 42 y sus 10 pedidos. Antes eran 22 porque, además, hacía una búsqueda en la tabla por cada pedido. El plan lo confirma: ahora es un solo `Index Seek`, sin `Nested Loops` ni `Clustered Index Seek` de `LOOKUP`. `Id` no hizo falta incluirlo: es la llave del índice agrupado y todo índice no agrupado ya la lleva. El índice con `INCLUDE` es un poco más ancho, pero lo que paga son las lecturas que ahorra.
+    covering:
+      title: Un índice que cubre la consulta
+      text: |
+        Aquí `Orders` tiene 50,000 pedidos. La consulta revisada suma lo que ha gastado un cliente. El código inicial crea un índice sobre `CustomerId`, pero el plan sigue yendo a la tabla por cada pedido para leer `Total`. La revisión pide un **Index Only Scan**, el nombre que PostgreSQL le da a leer solo el índice (en SQL Server es un `Index Seek` sin `Lookup`).
+      instructions: |
+        Corrige el índice para que cubra la consulta. La consulta no se cambia.
+      hints:
+        - La consulta usa dos columnas, `CustomerId` y `Total`, y el índice solo trae una.
+        - "`Total` no necesita ordenar el índice: va en `INCLUDE`."
+        - "La instrucción es `CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId) INCLUDE (Total);`."
+      explanation: |
+        Con `CustomerId` en la llave y `Total` incluido, todo lo que la consulta necesita está en el índice y el plan ya no toca la tabla. Es la misma idea que viste capturada, ahora con PostgreSQL.
+      failure: El plan debe ser un Index Only Scan sobre `Orders`.
+    small-index:
+      title: Un índice con solo lo que importa
+      text: |
+        Casi todos los pedidos de `Orders` están enviados; solo una pequeña parte está pendiente, y es la que más se consulta. El script crea dos índices: uno normal sobre `Status` y uno filtrado sobre `OrderDate` solo para `Status = 'pending'`. Después compara cuántas filas y páginas guarda cada índice (`sys.dm_db_partition_stats`) y pide el plan de listar los pedidos pendientes por fecha.
+      predict:
+        question: ¿Cuántas páginas ocupa el índice filtrado, comparado con el normal?
+        options:
+          - "Más o menos lo mismo: guarda las mismas columnas."
+          - "Una pequeña fracción: solo guarda las filas pendientes."
+          - "Más, porque lleva una condición."
+          - "Ninguna: un índice filtrado no se guarda."
+        explanation: |
+          El filtrado guarda solo las 199 filas pendientes en 2 páginas; el normal guarda las 50,000, en 176. El plan lo usa sin pedir nada más: `Index Scan` sobre `IX_Orders_Pending` ya trae las filas en el orden de `OrderDate`, sin ordenar. Fíjate en que la consulta repite `Status = 'pending'`, la condición del índice. Un índice así es más barato de guardar y de mantener: las escrituras de pedidos que no están pendientes ni lo tocan.
+    quiz:
+      title: Qué hace INCLUDE
+      text: |
+        Un compañero agrega `INCLUDE (Total)` a un índice sobre `CustomerId`.
+      question: ¿Qué cambia?
+      options:
+        - "`Total` pasa a ser parte de la llave y el índice queda ordenado también por `Total`."
+        - "SQL Server deja de mantener el índice cuando `Total` cambia."
+        - "`Total` se guarda en las hojas del índice sin ordenarlo, para que las consultas que lo piden no vayan a la tabla."
+        - "El índice se vuelve filtrado."
+      explanation: |
+        Una columna incluida solo viaja en las hojas: no cuenta para el orden ni para buscar, pero está ahí cuando la consulta la pide. Sí se mantiene: si `Total` cambia, el índice se actualiza. Y no tiene que ver con los filtrados, que son los que llevan `WHERE`.
+en:
+  slug: covering-and-filtered
+  title: Covering (INCLUDE) and filtered
+  summary: Avoid the Key Lookup with included columns, and index only the rows that matter.
+  steps:
+    include:
+      title: Covering a query and filtering an index
+      text: |
+        An index can answer a query by itself if it carries **all** the columns the query uses. It's said to **cover** it (a *covering index*): the engine doesn't have to go to the table for anything, and it saves the *Key Lookup* from the last lesson.
+
+        To get there you don't need to put every column in the key, which is what sorts the index and makes it wider. `INCLUDE` adds columns **only at the leaves**, unsorted:
+
+        ```tsql
+        CREATE INDEX IX_Orders_CustomerId
+            ON Orders (CustomerId)       -- the key: what you search and sort by
+            INCLUDE (Total);             -- columns that are only read
+        ```
+
+        Included columns can also be of types that don't fit in a key, like `nvarchar(max)`. The cost is the usual one: a wider index takes more space and every write maintains it.
+
+        A **filtered index** has a `WHERE` condition and stores only the rows that meet it. It's useful when queries almost always look at a small subset, like pending orders or rows with `NULL`:
+
+        ```tsql
+        CREATE INDEX IX_Orders_Pending ON Orders (OrderDate) WHERE Status = 'pending';
+        ```
+
+        The query has to repeat the filter's condition for the optimizer to use it; with a parameter or a variable instead of the value, it often can't.
+
+        This lesson's **concept** exercise runs on PostgreSQL, which also has `INCLUDE` and indexes with `WHERE` (it calls them *partial*). The other steps are captured.
+    lookup-cost:
+      title: The cost of the Key Lookup
+      text: |
+        The query is the same as before: `Id` and `Total` for a customer's orders. First with an index only on `CustomerId` (which doesn't carry `Total`) and then with `INCLUDE (Total)`. In both cases the script measures logical reads, and at the end it asks for the plan of the second.
+      predict:
+        question: With the index that includes `Total`, how many pages does the query read, if with the index without `INCLUDE` it reads 22?
+        options:
+          - "The same, around 22: the index doesn't change what has to be read."
+          - "Far fewer, around 2: it no longer goes to the table for any row."
+          - "More, because the index is bigger."
+          - "Zero."
+        explanation: |
+          It reads 2 pages, the index pages it walks down to customer 42 and their 10 orders. Before it was 22 because, besides, it did a seek in the table for each order. The plan confirms it: it's now a single `Index Seek`, with no `Nested Loops` or `LOOKUP` `Clustered Index Seek`. `Id` didn't need including: it's the clustered index key, and every nonclustered index already carries it. The index with `INCLUDE` is a bit wider, but what it pays for is the reads it saves.
+    covering:
+      title: An index that covers the query
+      text: |
+        Here `Orders` has 50,000 orders. The checked query adds up what a customer has spent. The starter code creates an index on `CustomerId`, but the plan still goes to the table for each order to read `Total`. The check asks for an **Index Only Scan**, PostgreSQL's name for reading only the index (in SQL Server it's an `Index Seek` with no `Lookup`).
+      instructions: |
+        Fix the index so it covers the query. The query isn't changed.
+      hints:
+        - The query uses two columns, `CustomerId` and `Total`, and the index carries only one.
+        - "`Total` doesn't need to sort the index: it goes in `INCLUDE`."
+        - "The statement is `CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId) INCLUDE (Total);`."
+      explanation: |
+        With `CustomerId` in the key and `Total` included, everything the query needs is in the index and the plan no longer touches the table. It's the same idea you saw captured, now with PostgreSQL.
+      failure: The plan must be an Index Only Scan on `Orders`.
+    small-index:
+      title: An index with only what matters
+      text: |
+        Almost every order in `Orders` is shipped; only a small part is pending, and it's the part queried most. The script creates two indexes: a regular one on `Status` and a filtered one on `OrderDate` only for `Status = 'pending'`. Then it compares how many rows and pages each one holds (`sys.dm_db_partition_stats`) and asks for the plan of listing the pending orders by date.
+      predict:
+        question: How many pages does the filtered index take, compared with the regular one?
+        options:
+          - "About the same: it stores the same columns."
+          - "A small fraction: it stores only the pending rows."
+          - "More, because it carries a condition."
+          - "None: a filtered index isn't stored."
+        explanation: |
+          The filtered one stores only the 199 pending rows, in 2 pages; the regular one stores all 50,000, in 176. The plan uses it with nothing else needed: `Index Scan` on `IX_Orders_Pending` already brings the rows in `OrderDate` order, with no sort. Notice that the query repeats `Status = 'pending'`, the index's condition. An index like that is cheaper to store and maintain: writes of orders that aren't pending don't even touch it.
+    quiz:
+      title: What INCLUDE does
+      text: |
+        A coworker adds `INCLUDE (Total)` to an index on `CustomerId`.
+      question: What changes?
+      options:
+        - "`Total` becomes part of the key and the index is also sorted by `Total`."
+        - "SQL Server stops maintaining the index when `Total` changes."
+        - "`Total` is stored at the index leaves, unsorted, so queries that ask for it don't go to the table."
+        - "The index becomes filtered."
+      explanation: |
+        An included column only rides along at the leaves: it doesn't count for sorting or for searching, but it's there when the query asks for it. It is maintained: if `Total` changes, the index is updated. And it has nothing to do with filtered indexes, which are the ones with a `WHERE`.
