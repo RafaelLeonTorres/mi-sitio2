@@ -1,0 +1,306 @@
+shared:
+  minutes: 12
+  steps:
+    - id: three-ways
+      kind: read
+    - id: row-number
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId FROM Orders;
+      solution: |
+        SELECT Id, CustomerId,
+               ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS N
+        FROM Orders;
+      check: rows
+      names: [Id, CustomerId, N]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate]
+              rows:
+                - [1, 1, "2026-03-01 08:00:00"]
+                - [2, 1, "2026-01-01 08:00:00"]
+                - [3, 2, "2026-02-01 08:00:00"]
+    - id: rank
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [OrderLines]
+      starter: |
+        SELECT OrderId, LineNumber, UnitPrice FROM OrderLines;
+      solution: |
+        SELECT OrderId, LineNumber, UnitPrice,
+               RANK() OVER (ORDER BY UnitPrice DESC) AS Position
+        FROM OrderLines;
+      check: rows
+      names: [OrderId, LineNumber, UnitPrice, Position]
+      cases:
+        - sample: true
+        - tables:
+            OrderLines:
+              columns: [OrderId, LineNumber, UnitPrice]
+              rows: [[1, 1, 50], [1, 2, 80], [2, 1, 80], [2, 2, 10]]
+    - id: ties
+      kind: choice
+      answer: 1
+    - id: dense-rank
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [OrderLines]
+      starter: |
+        SELECT OrderId, LineNumber, UnitPrice,
+               RANK() OVER (ORDER BY UnitPrice DESC) AS PriceLevel
+        FROM OrderLines;
+      solution: |
+        SELECT OrderId, LineNumber, UnitPrice,
+               DENSE_RANK() OVER (ORDER BY UnitPrice DESC) AS PriceLevel
+        FROM OrderLines;
+      check: rows
+      names: [OrderId, LineNumber, UnitPrice, PriceLevel]
+      cases:
+        - sample: true
+        - tables:
+            OrderLines:
+              columns: [OrderId, LineNumber, UnitPrice]
+              rows: [[1, 1, 50], [1, 2, 80], [2, 1, 80], [2, 2, 10]]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        -- Show each employee's Name and DepartmentId, and SalaryRank: their position by salary
+        -- (highest first) within their department. Employees with the same salary tie.
+      solution: |
+        SELECT Name, DepartmentId,
+               RANK() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC) AS SalaryRank
+        FROM Employees;
+      check: rows
+      names: [Name, DepartmentId, SalaryRank]
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, DepartmentId, Salary]
+              rows: [[1, Ana, 1, 100], [2, Beto, 1, 100], [3, Cris, 1, 50], [4, Dani, 2, 70]]
+es:
+  slug: row-number-rank-y-dense-rank
+  title: ROW_NUMBER, RANK y DENSE_RANK
+  summary: Numerar y clasificar filas dentro de una partición, y cómo cada función trata los empates.
+  steps:
+    three-ways:
+      title: Tres formas de numerar
+      text: |
+        Las funciones de **ranking** dan a cada fila un número según un orden. Todas necesitan `ORDER BY` dentro de `OVER`, y se diferencian en qué hacen cuando dos filas empatan:
+
+        - `ROW_NUMBER()` da 1, 2, 3, ... sin repetir: a los empatados los separa de forma arbitraria.
+        - `RANK()` da el mismo número a los empatados y **salta** los siguientes (1, 2, 2, 4).
+        - `DENSE_RANK()` da el mismo número a los empatados y **no salta** (1, 2, 2, 3).
+
+        ```sql
+        SELECT OrderId, LineNumber, UnitPrice,
+               ROW_NUMBER() OVER (ORDER BY UnitPrice DESC, OrderId) AS RowNum,
+               RANK() OVER (ORDER BY UnitPrice DESC) AS Rnk,
+               DENSE_RANK() OVER (ORDER BY UnitPrice DESC) AS Dense
+        FROM OrderLines
+        ORDER BY RowNum;
+        ```
+
+        ```text
+         OrderId | LineNumber | UnitPrice | RowNum | Rnk | Dense
+        ---------+------------+-----------+--------+-----+-------
+             104 |          1 |    449.00 |      1 |   1 |     1
+             101 |          2 |    329.00 |      2 |   2 |     2
+             105 |          1 |    329.00 |      3 |   2 |     2
+             101 |          1 |    189.00 |      4 |   4 |     3
+             102 |          1 |    189.00 |      5 |   4 |     3
+             103 |          1 |     95.00 |      6 |   6 |     4
+             106 |          1 |     59.00 |      7 |   7 |     5
+        (7 filas)
+        ```
+
+        Los dos renglones de 329 empatan: `RANK` y `DENSE_RANK` les dan el 2, pero `ROW_NUMBER` les da 2 y 3. Después, `RANK` salta al 4 y `DENSE_RANK` sigue en el 3. Si el empate no se rompe con otra columna (como `OrderId` arriba), `ROW_NUMBER` puede dar el 2 y el 3 en cualquier orden.
+
+        Con `PARTITION BY` el número vuelve a empezar en cada partición.
+    row-number:
+      title: Numerar los pedidos de cada cliente
+      text: |
+        `ROW_NUMBER` es la más usada: sirve para numerar, para elegir "el primero" y, con una CTE, para filtrar (próxima lección).
+      differences: |
+        En SQL Server, `ROW_NUMBER`, `RANK` y `DENSE_RANK` exigen `ORDER BY` dentro de `OVER` (error 4112 si falta); PostgreSQL deja numerar sin orden. Y cuando dos filas empatan en el `ORDER BY`, ninguno de los dos garantiza cuál va primero: agrega una columna que desempate, como `Id`.
+      instructions: |
+        Muestra el `Id` y el `CustomerId` de cada pedido y su número (`N`) dentro de los pedidos de su cliente, del más antiguo al más reciente.
+      hints:
+        - Usa `ROW_NUMBER() OVER (...)`.
+        - Parte por `CustomerId` y ordena por `OrderDate`.
+        - La consulta completa es `SELECT Id, CustomerId, ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS N FROM Orders;`.
+      explanation: |
+        Cada cliente empieza en 1. El `Id` después de `OrderDate` desempata, así que el resultado es siempre el mismo.
+      failure: Cada pedido con su número dentro de los pedidos de su cliente, del más antiguo al más reciente.
+    rank:
+      title: Posiciones con empates
+      text: |
+        Dos renglones de pedido con el mismo precio unitario deberían ocupar la misma posición.
+      instructions: |
+        Muestra `OrderId`, `LineNumber`, `UnitPrice` y la posición del renglón (`Position`) por precio unitario, de mayor a menor, con `RANK`.
+      hints:
+        - Usa `RANK() OVER (...)` sin `PARTITION BY`.
+        - El orden es `ORDER BY UnitPrice DESC`.
+        - La consulta completa es `SELECT OrderId, LineNumber, UnitPrice, RANK() OVER (ORDER BY UnitPrice DESC) AS Position FROM OrderLines;`.
+      explanation: |
+        Los dos renglones de 329.00 ocupan el lugar 2 y el siguiente es el 4: `RANK` salta los lugares que ocuparon los empatados, como en una carrera.
+      failure: Cada renglón con su posición por precio, con los empates en el mismo lugar.
+    ties:
+      title: Qué da cada función
+      text: |
+        Cuatro precios ordenados de mayor a menor: 100, 90, 90 y 80. Mira la fila del 80.
+      question: ¿Qué números le dan `ROW_NUMBER`, `RANK` y `DENSE_RANK`, en ese orden?
+      options:
+        - 3, 3 y 3.
+        - 4, 4 y 3.
+        - 4, 3 y 4.
+        - 4, 4 y 4.
+      explanation: |
+        `ROW_NUMBER` cuenta filas, y es la cuarta: 4. `RANK` salta los lugares de los empatados (el 90 ocupó el 2 y el 3), así que el siguiente es 4. `DENSE_RANK` no salta: el 80 es el tercer precio distinto, 3.
+    dense-rank:
+      title: Niveles de precio sin saltos
+      text: |
+        A veces no quieres huecos: el segundo precio distinto debe ser el 2, aunque haya empates arriba.
+      instructions: |
+        Cambia la consulta para que `PriceLevel` sea el lugar del precio entre los precios distintos, de mayor a menor, sin saltos.
+      hints:
+        - Hay una función que no salta números después de un empate.
+        - Es `DENSE_RANK`.
+        - Reemplaza `RANK()` por `DENSE_RANK()`.
+      explanation: |
+        Con los datos de ejemplo hay cinco precios distintos, y `DENSE_RANK` los numera del 1 al 5. Con `RANK` los dos de 189 habrían dejado un hueco, y el de 95 habría sido el 6.
+      failure: Cada renglón con su nivel de precio, sin huecos en la numeración.
+    your-turn:
+      title: "Tu turno: sueldos por departamento"
+      starter: |
+        -- Muestra el Name y el DepartmentId de cada empleado, y SalaryRank: su posición por sueldo
+        -- (el más alto primero) dentro de su departamento. Los del mismo sueldo empatan.
+      text: |
+        Parte por departamento para que la posición se reinicie en cada uno.
+      instructions: |
+        Muestra `Name`, `DepartmentId` y la posición por sueldo dentro del departamento (`SalaryRank`), del más alto al más bajo. Los empleados con el mismo sueldo empatan.
+      hints:
+        - "Empates en el mismo lugar con salto: `RANK`."
+        - Parte por `DepartmentId` y ordena por `Salary DESC`.
+        - La consulta completa es `SELECT Name, DepartmentId, RANK() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC) AS SalaryRank FROM Employees;`.
+      explanation: |
+        En Sistemas (departamento 2), Carmen es la 1, Lucía la 2 y Pablo la 3. Andrea, sin departamento, forma su propia partición y es la 1.
+      failure: Cada empleado con su posición por sueldo dentro de su departamento.
+en:
+  slug: row-number-rank-and-dense-rank
+  title: ROW_NUMBER, RANK, and DENSE_RANK
+  summary: Number and rank rows within a partition, and how each function treats ties.
+  steps:
+    three-ways:
+      title: Three ways to number
+      text: |
+        **Ranking** functions give each row a number according to an order. They all need `ORDER BY` inside `OVER`, and they differ in what they do when two rows tie:
+
+        - `ROW_NUMBER()` gives 1, 2, 3, ... without repeating: it separates the tied rows arbitrarily.
+        - `RANK()` gives tied rows the same number and **skips** the following ones (1, 2, 2, 4).
+        - `DENSE_RANK()` gives tied rows the same number and **doesn't skip** (1, 2, 2, 3).
+
+        ```sql
+        SELECT OrderId, LineNumber, UnitPrice,
+               ROW_NUMBER() OVER (ORDER BY UnitPrice DESC, OrderId) AS RowNum,
+               RANK() OVER (ORDER BY UnitPrice DESC) AS Rnk,
+               DENSE_RANK() OVER (ORDER BY UnitPrice DESC) AS Dense
+        FROM OrderLines
+        ORDER BY RowNum;
+        ```
+
+        ```text
+         OrderId | LineNumber | UnitPrice | RowNum | Rnk | Dense
+        ---------+------------+-----------+--------+-----+-------
+             104 |          1 |    449.00 |      1 |   1 |     1
+             101 |          2 |    329.00 |      2 |   2 |     2
+             105 |          1 |    329.00 |      3 |   2 |     2
+             101 |          1 |    189.00 |      4 |   4 |     3
+             102 |          1 |    189.00 |      5 |   4 |     3
+             103 |          1 |     95.00 |      6 |   6 |     4
+             106 |          1 |     59.00 |      7 |   7 |     5
+        (7 rows)
+        ```
+
+        The two 329 lines tie: `RANK` and `DENSE_RANK` give them 2, but `ROW_NUMBER` gives 2 and 3. After that, `RANK` jumps to 4 and `DENSE_RANK` goes on at 3. If the tie isn't broken with another column (like `OrderId` above), `ROW_NUMBER` may give 2 and 3 in either order.
+
+        With `PARTITION BY` the number starts over in each partition.
+    row-number:
+      title: Numbering each customer's orders
+      text: |
+        `ROW_NUMBER` is the most used: it numbers, it picks "the first one" and, with a CTE, it filters (next lesson).
+      differences: |
+        In SQL Server, `ROW_NUMBER`, `RANK`, and `DENSE_RANK` require `ORDER BY` inside `OVER` (error 4112 if it's missing); PostgreSQL lets you number without an order. And when two rows tie in the `ORDER BY`, neither guarantees which goes first: add a column that breaks the tie, such as `Id`.
+      instructions: |
+        Show each order's `Id` and `CustomerId` and its number (`N`) among its customer's orders, from the oldest to the most recent.
+      hints:
+        - Use `ROW_NUMBER() OVER (...)`.
+        - Partition by `CustomerId` and order by `OrderDate`.
+        - The whole query is `SELECT Id, CustomerId, ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS N FROM Orders;`.
+      explanation: |
+        Each customer starts at 1. The `Id` after `OrderDate` breaks ties, so the result is always the same.
+      failure: Each order with its number among its customer's orders, from the oldest to the most recent.
+    rank:
+      title: Positions with ties
+      text: |
+        Two order lines with the same unit price should take the same position.
+      instructions: |
+        Show `OrderId`, `LineNumber`, `UnitPrice`, and the line's position (`Position`) by unit price, from highest to lowest, with `RANK`.
+      hints:
+        - Use `RANK() OVER (...)` without `PARTITION BY`.
+        - The order is `ORDER BY UnitPrice DESC`.
+        - The whole query is `SELECT OrderId, LineNumber, UnitPrice, RANK() OVER (ORDER BY UnitPrice DESC) AS Position FROM OrderLines;`.
+      explanation: |
+        The two 329.00 lines take place 2 and the next one is 4: `RANK` skips the places the tied rows took, as in a race.
+      failure: Each line with its position by price, with ties in the same place.
+    ties:
+      title: What each function gives
+      text: |
+        Four prices sorted from highest to lowest: 100, 90, 90, and 80. Look at the 80 row.
+      question: What numbers do `ROW_NUMBER`, `RANK`, and `DENSE_RANK` give it, in that order?
+      options:
+        - 3, 3, and 3.
+        - 4, 4, and 3.
+        - 4, 3, and 4.
+        - 4, 4, and 4.
+      explanation: |
+        `ROW_NUMBER` counts rows, and it's the fourth: 4. `RANK` skips the places of the tied rows (the 90 took 2 and 3), so the next one is 4. `DENSE_RANK` doesn't skip: 80 is the third distinct price, 3.
+    dense-rank:
+      title: Price levels without gaps
+      text: |
+        Sometimes you don't want gaps: the second distinct price must be 2, even if there are ties above it.
+      instructions: |
+        Change the query so `PriceLevel` is the price's place among the distinct prices, from highest to lowest, without gaps.
+      hints:
+        - There's a function that doesn't skip numbers after a tie.
+        - It's `DENSE_RANK`.
+        - Replace `RANK()` with `DENSE_RANK()`.
+      explanation: |
+        With the sample data there are five distinct prices, and `DENSE_RANK` numbers them 1 to 5. With `RANK` the two 189s would have left a gap, and the 95 would have been 6.
+      failure: Each line with its price level, with no gaps in the numbering.
+    your-turn:
+      title: "Your turn: salaries per department"
+      starter: |
+        -- Show each employee's Name and DepartmentId, and SalaryRank: their position by salary
+        -- (highest first) within their department. Employees with the same salary tie.
+      text: |
+        Partition by department so the position starts over in each one.
+      instructions: |
+        Show `Name`, `DepartmentId`, and the position by salary within the department (`SalaryRank`), from highest to lowest. Employees with the same salary tie.
+      hints:
+        - "Ties in the same place, with a gap: `RANK`."
+        - Partition by `DepartmentId` and order by `Salary DESC`.
+        - The whole query is `SELECT Name, DepartmentId, RANK() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC) AS SalaryRank FROM Employees;`.
+      explanation: |
+        In Sistemas (department 2), Carmen is 1, Lucía is 2, and Pablo is 3. Andrea, with no department, forms her own partition and is 1.
+      failure: Each employee with their position by salary within their department.
