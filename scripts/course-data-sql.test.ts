@@ -216,8 +216,23 @@ describe.each(sqlCourses)('curso $id', ({ id, course }) => {
         expect(String(capture['date']), `${where} date`).toMatch(/^\d{4}-\d{2}-\d{2}$/);
         const batches = capture['batches'] as Json[];
         expect(batches.length, `${where} batches`).toBeGreaterThan(0);
+        // La concurrencia (dos sesiones) agrega `session` a cada lote y, al que esperó un bloqueo, `waited`.
+        const sessioned = batches.map((batch) => 'session' in batch);
+        expect(new Set(sessioned).size, `${where}: todos los lotes dicen su sesión o ninguno`).toBe(
+          1,
+        );
         for (const batch of batches) {
-          expect(Object.keys(batch).sort(), `${where} lote`).toEqual(['messages', 'results']);
+          expect(
+            Object.keys(batch)
+              .filter((key) => key !== 'session' && key !== 'waited')
+              .sort(),
+            `${where} lote`,
+          ).toEqual(['messages', 'results']);
+          if ('session' in batch) expect(batch['session'], `${where} session`).toMatch(/^\w+$/);
+          if ('waited' in batch) {
+            expect(batch['waited'], `${where} waited`).toBe(true);
+            expect('session' in batch, `${where}: waited es de un lote con sesión`).toBe(true);
+          }
           for (const set of batch['results'] as { columns: unknown[]; rows: unknown[][] }[]) {
             expect(Object.keys(set).sort(), `${where} resultado`).toEqual(['columns', 'rows']);
             expect(set.columns.length, `${where} columnas`).toBeGreaterThan(0);

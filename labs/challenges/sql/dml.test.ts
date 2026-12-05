@@ -183,6 +183,20 @@ describe('OUTPUT, UPDATE y DELETE con JOIN y CTE recursivas en PostgreSQL', () =
   );
 
   it(
+    'IDENTITY con semilla e incremento da lo mismo que en SQL Server',
+    () =>
+      runScript([
+        ['CREATE TABLE Tickets (Id int IDENTITY(100, 10) PRIMARY KEY, Note varchar(10));'],
+        ["INSERT INTO Tickets (Note) VALUES ('a'), ('b'), ('c');"],
+        ['SELECT Id FROM Tickets ORDER BY Id;', [[100], [110], [120]]],
+        ['CREATE TABLE Plain (Id int IDENTITY(1, 1) PRIMARY KEY, Note varchar(10));'],
+        ["INSERT INTO Plain (Note) VALUES ('a'), ('b');"],
+        ['SELECT Id FROM Plain ORDER BY Id;', [[1], [2]]],
+      ]),
+    60_000,
+  );
+
+  it(
     'las CTE recursivas dan lo mismo que en SQL Server',
     () =>
       runScript([

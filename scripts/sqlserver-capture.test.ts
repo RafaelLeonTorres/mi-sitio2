@@ -12,7 +12,7 @@ import {
   toMessages,
   type Captured,
 } from './sqlserver-capture.mjs';
-import { connectionString, splitBatches } from './sqlserver-client.mjs';
+import { connectionString, runScripts, sessionOf, splitBatches } from './sqlserver-client.mjs';
 
 // El script de capturas y su cliente, sin servidor: partir un script en lotes, guardar lo que devolvió
 // SQL Server en el YAML de la lección y compararlo. Con MSSQL_CONNECTION, la última prueba corre los
@@ -39,6 +39,24 @@ describe('splitBatches', () => {
   it('descarta los lotes vacíos y entiende los saltos de línea de Windows', () => {
     expect(splitBatches('GO\r\nSELECT 1;\r\nGO\r\n\r\nGO\r\n')).toEqual(['SELECT 1;']);
     expect(splitBatches('')).toEqual([]);
+  });
+});
+
+describe('sesiones (la concurrencia)', () => {
+  it('la sesión de un lote es el comentario `-- Session X` de su primera línea con texto', () => {
+    expect(sessionOf('-- Session A\nSELECT 1;')).toBe('A');
+    expect(sessionOf('\n  --   session  B2  \nSELECT 1;')).toBe('B2');
+    expect(sessionOf('SELECT 1;\n-- Session A')).toBeNull();
+    expect(sessionOf('-- Session A and B\nSELECT 1;')).toBeNull();
+    expect(sessionOf('SELECT 1;')).toBeNull();
+  });
+
+  it('un script con sesiones las lleva todas: un lote sin su sesión se rechaza antes de correr nada', () => {
+    expect(() =>
+      runScripts([{ id: 'x', script: '-- Session A\nSELECT 1;\nGO\nSELECT 2;' }], {
+        connection: 'Server=sin-servidor',
+      }),
+    ).toThrow(/el lote 2 no dice su sesión/);
   });
 });
 
@@ -159,6 +177,30 @@ describe('captureYaml y replaceCaptured', () => {
     expect(replaceCaptured(twice, 'c', captureYaml(sample))).toBe(twice);
   });
 
+  it('guarda la sesión de cada lote y, si el lote esperó un bloqueo, `waited`, y se lee de vuelta igual', () => {
+    const sessions: Captured = {
+      server: '16.0.1000.6',
+      date: '2026-12-04',
+      batches: [
+        { session: 'A', results: [], messages: [] },
+        {
+          session: 'B',
+          waited: true,
+          results: [{ columns: ['Balance'], rows: [['1400.00']] }],
+          messages: [
+            { number: 1222, level: 16, state: 51, line: 3, text: 'Lock request time out.' },
+          ],
+        },
+      ],
+    };
+    const next = replaceCaptured(lesson, 'c', captureYaml(sessions));
+    expect(captured(next, 'c')).toEqual(sessions);
+    expect(replaceCaptured(next, 'c', captureYaml(sessions))).toBe(next);
+    expect(captureYaml(sessions).join('\n')).toContain(
+      '          - session: "B"\n            waited: true\n            results:\n',
+    );
+  });
+
   it('avisa si el paso no existe', () => {
     expect(() => replaceCaptured(lesson, 'z', captureYaml(sample))).toThrow(/paso z/);
   });
@@ -175,6 +217,28 @@ describe('comparar capturas', () => {
     expect(sameOutput(sample, rows)).toBe(false);
     expect(sameOutput(undefined, sample)).toBe(false);
     expect(comparable(sample)).toEqual(sample.batches);
+  });
+
+  it('toCaptured guarda la sesión y `waited` solo cuando el servidor los trae', () => {
+    const run = {
+      id: 'x',
+      batches: [
+        { results: [], messages: [], session: 'A', waited: false },
+        { results: [], messages: [], session: 'B', waited: true },
+      ],
+    };
+    expect(toCaptured('1.2.3.4', run, '2026-01-02').batches).toEqual([
+      { session: 'A', results: [], messages: [] },
+      { session: 'B', waited: true, results: [], messages: [] },
+    ]);
+    // Sin sesiones (un script de una sola conexión), el lote es el de siempre.
+    expect(
+      toCaptured(
+        '1.2.3.4',
+        { id: 'y', batches: [{ results: [], messages: [], session: null }] },
+        'd',
+      ).batches,
+    ).toEqual([{ results: [], messages: [] }]);
   });
 
   it('toCaptured guarda lo que devolvió el servidor, con los errores y los avisos en su forma', () => {

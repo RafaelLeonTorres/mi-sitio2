@@ -15,6 +15,9 @@
 "156":
   es: "Una palabra clave, como FROM o WHERE, aparece donde SQL Server no la esperaba. Mira la cláusula anterior: suele faltar algo, por ejemplo la lista de columnas después de SELECT."
   en: "A keyword, like FROM or WHERE, shows up where SQL Server didn't expect it. Look at the clause before it: something is usually missing, such as the column list after SELECT."
+"195":
+  es: "SQL Server no reconoce ese nombre como una función integrada. Si es una función tuya, llámala con su esquema (dbo.MiFuncion) y comprueba que exista en esta base."
+  en: "SQL Server doesn't recognize that name as a built-in function. If it's a function of yours, call it with its schema (dbo.MyFunction) and check that it exists in this database."
 "201":
   es: "El procedimiento pide un parámetro y no se lo diste. Pásalo en la llamada (EXEC dbo.Nombre @x = 1) o dale un valor predeterminado al definir el procedimiento."
   en: "The procedure expects a parameter and you didn't pass one. Pass it in the call (EXEC dbo.Name @x = 1) or give it a default value when you define the procedure."
@@ -33,12 +36,24 @@
 "220":
   es: "El valor no cabe en el tipo de destino: por ejemplo, un tinyint llega solo hasta 255. Usa un tipo más grande (smallint, int, bigint) o revisa el dato."
   en: "The value doesn't fit in the target type: for example, a tinyint only goes up to 255. Use a larger type (smallint, int, bigint) or check the data."
+"229":
+  es: "Tu usuario no tiene permiso para hacer eso con ese objeto (aquí, leer una tabla). Pídele a quien administra la base un GRANT, de preferencia a un rol, y revisa que no haya un DENY que lo anule."
+  en: "Your user doesn't have permission to do that with that object (here, read a table). Ask whoever administers the database for a GRANT, preferably to a role, and check that no DENY overrides it."
+"230":
+  es: "El permiso negado es sobre una columna del objeto, no sobre toda la tabla. Pide solo las columnas que sí puedes leer: un SELECT * también falla si una columna tiene DENY."
+  en: "The denied permission is on a column of the object, not on the whole table. Ask only for the columns you can read: a SELECT * also fails if one column has a DENY."
 "241":
   es: "El texto no es una fecha válida: un mes 13, un día que no existe o un formato que no reconoce. Escríbelas como 'AAAA-MM-DD' y revisa que existan."
   en: "The text isn't a valid date: a month 13, a day that doesn't exist, or a format it doesn't recognize. Write dates as 'YYYY-MM-DD' and check that they exist."
 "245":
   es: "Intentaste convertir un texto que no es un número a un tipo numérico. Revisa los datos, o usa TRY_CAST para obtener NULL en lugar de un error."
   en: "You tried to convert text that isn't a number to a numeric type. Check the data, or use TRY_CAST to get NULL instead of an error."
+"443":
+  es: "Una función no puede modificar datos ni tener efectos fuera de ella, como un INSERT, un UPDATE o un DELETE sobre una tabla. Si necesitas cambiar datos, usa un procedimiento almacenado."
+  en: "A function can't modify data or have effects outside itself, such as an INSERT, an UPDATE, or a DELETE on a table. If you need to change data, use a stored procedure."
+"271":
+  es: "Intentaste dar un valor a una columna calculada, que es de solo lectura: se calcula a partir de otras columnas. Cambia las columnas de las que depende, o quita la columna calculada del INSERT o del UPDATE."
+  en: "You tried to give a value to a computed column, which is read-only: it is calculated from other columns. Change the columns it depends on, or take the computed column out of the INSERT or UPDATE."
 "468":
   es: "SQL Server no sabe con qué reglas comparar dos textos que tienen intercalaciones distintas. Dilo con COLLATE en la comparación, o haz que las dos columnas usen la misma intercalación."
   en: "SQL Server doesn't know which rules to use to compare two texts with different collations. Say which with COLLATE in the comparison, or make both columns use the same collation."
@@ -57,6 +72,18 @@
 "547":
   es: "El dato rompe una regla de la tabla: apunta a una fila que no existe (llave foránea), borra una fila que otra tabla usa o incumple un CHECK. El mensaje dice qué restricción y en qué tabla."
   en: "The data breaks a rule of the table: it points to a row that doesn't exist (foreign key), deletes a row another table uses, or violates a CHECK. The message names the constraint and the table."
+"550":
+  es: "La vista se creó con WITH CHECK OPTION y la fila que intentas insertar o cambiar no cumple su filtro. Ajusta el valor para que la vista lo muestre, o escribe directamente en la tabla."
+  en: "The view was created with WITH CHECK OPTION and the row you're trying to insert or change doesn't meet its filter. Adjust the value so the view shows it, or write to the table directly."
+"1087":
+  es: "Usaste una variable de tabla que no está declarada en este lote. Una variable de tabla (DECLARE @t TABLE) solo vive dentro del lote donde se declara: no pasa de un GO al siguiente. Si la necesitas más tiempo, usa una tabla temporal (#t)."
+  en: "You used a table variable that isn't declared in this batch. A table variable (DECLARE @t TABLE) only lives inside the batch where it is declared: it doesn't carry over from one GO to the next. If you need it for longer, use a temporary table (#t)."
+"1205":
+  es: "SQL Server eligió a esta transacción como víctima de un interbloqueo: dos sesiones se esperaban entre sí. Se deshizo; vuelve a ejecutar toda la transacción, y si pasa seguido, haz que todas toquen las filas en el mismo orden."
+  en: "SQL Server picked this transaction as the victim of a deadlock: two sessions were waiting for each other. It was rolled back; run the whole transaction again, and if it happens often, make every transaction touch the rows in the same order."
+"1222":
+  es: "La instrucción esperó un bloqueo más tiempo del que permite SET LOCK_TIMEOUT. No deshace la transacción: puedes reintentar la instrucción, esperar más o avisar al usuario."
+  en: "The statement waited for a lock longer than SET LOCK_TIMEOUT allows. It doesn't roll the transaction back: you can retry the statement, wait longer, or tell the user."
 "2601":
   es: "Ya existe una fila con ese valor y el índice único no permite repetirlo. Usa otro valor, o actualiza la fila que ya existe."
   en: "A row with that value already exists and the unique index doesn't allow duplicates. Use a different value, or update the row that's already there."
@@ -75,9 +102,18 @@
 "3701":
   es: "No se puede borrar: el objeto no existe o no tienes permiso. Si el script se puede correr más de una vez, usa DROP TABLE IF EXISTS."
   en: "It can't be dropped: the object doesn't exist or you don't have permission. If the script can run more than once, use DROP TABLE IF EXISTS."
+"3960":
+  es: "Con aislamiento SNAPSHOT intentaste cambiar una fila que otra sesión cambió y confirmó después de que empezó tu transacción. SQL Server la deshizo para no pisar ese cambio: vuelve a ejecutarla, que ahora verá la fila actual."
+  en: "With SNAPSHOT isolation you tried to change a row that another session changed and committed after your transaction started. SQL Server rolled it back so it wouldn't overwrite that change: run it again, and it will now see the current row."
 "4104":
   es: "Usaste un alias o un nombre de tabla (como c.Name) que no está en el FROM de esa consulta. Revisa que el alias esté definido y que se escriba igual."
   en: "You used an alias or table name (like c.Name) that isn't in the FROM of that query. Check that the alias is defined and spelled the same way."
+"4108":
+  es: "Una función de ventana (como ROW_NUMBER) solo puede ir en el SELECT y en el ORDER BY, no en el WHERE. Calcúlala en una CTE o una tabla derivada y filtra en la consulta de afuera."
+  en: "A window function (like ROW_NUMBER) can only go in the SELECT and in the ORDER BY, not in the WHERE. Calculate it in a CTE or a derived table and filter in the outer query."
+"4901":
+  es: "No se puede agregar una columna NOT NULL a una tabla que ya tiene filas, porque esas filas quedarían con NULL. Agrégala con un DEFAULT, o primero como NULL, llénala y luego cámbiala a NOT NULL."
+  en: "A NOT NULL column can't be added to a table that already has rows, because those rows would be left with NULL. Add it with a DEFAULT, or first as NULL, fill it in, and then change it to NOT NULL."
 "8114":
   es: "Intentaste convertir un texto que no es un número a decimal o numeric. Revisa los datos, o usa TRY_CAST para obtener NULL en lugar de un error."
   en: "You tried to convert text that isn't a number to decimal or numeric. Check the data, or use TRY_CAST to get NULL instead of an error."
@@ -90,6 +126,21 @@
 "8134":
   es: "Una división tuvo un cero como divisor. Evítalo con NULLIF(divisor, 0), que devuelve NULL en lugar de cero, o filtra esas filas antes."
   en: "A division had zero as the divisor. Avoid it with NULLIF(divisor, 0), which returns NULL instead of zero, or filter those rows out first."
+"8672":
+  es: "El MERGE intentó cambiar o borrar la misma fila de destino más de una vez, porque coincide con varias filas del origen. Haz que cada fila de destino tenga una sola pareja: afina la condición ON o agrupa el origen con GROUP BY."
+  en: "The MERGE tried to change or delete the same target row more than once, because it matches several source rows. Make each target row have a single match: refine the ON condition or group the source with GROUP BY."
 "9829":
   es: "El texto que une STRING_AGG pasa de 8000 bytes. Convierte el valor a nvarchar(max) antes de unirlo, con STRING_AGG(CAST(columna AS nvarchar(max)), ',')."
   en: "The text STRING_AGG builds goes over 8000 bytes. Convert the value to nvarchar(max) before joining it, with STRING_AGG(CAST(column AS nvarchar(max)), ',')."
+"11728":
+  es: "La secuencia llegó a su valor máximo (o mínimo) y no tiene CYCLE. Reiníciala con ALTER SEQUENCE ... RESTART WITH, amplía su MAXVALUE o créala con CYCLE si repetir números es aceptable."
+  en: "The sequence reached its maximum (or minimum) value and doesn't have CYCLE. Restart it with ALTER SEQUENCE ... RESTART WITH, raise its MAXVALUE, or create it with CYCLE if repeating numbers is acceptable."
+"16915":
+  es: "Ya existe un cursor con ese nombre en la conexión: un cursor global sigue vivo después de que termina el lote. Ciérralo con CLOSE y libéralo con DEALLOCATE, o declara el cursor con LOCAL para que desaparezca solo."
+  en: "A cursor with that name already exists on the connection: a global cursor stays alive after the batch ends. Close it with CLOSE and release it with DEALLOCATE, or declare the cursor with LOCAL so it goes away by itself."
+"50001":
+  es: "Es un error propio: lo lanzó con THROW el código de la base de datos, no SQL Server. El número (desde 50000) y el mensaje los eligió quien escribió ese código; lee el mensaje para saber qué regla se incumplió."
+  en: "It's an error of your own: the database's code raised it with THROW, not SQL Server. Whoever wrote that code chose the number (from 50000 up) and the message; read the message to learn which rule was broken."
+"50002":
+  es: "Es un error propio: lo lanzó con THROW el código de la base de datos, no SQL Server. El número (desde 50000) y el mensaje los eligió quien escribió ese código; lee el mensaje para saber qué regla se incumplió."
+  en: "It's an error of your own: the database's code raised it with THROW, not SQL Server. Whoever wrote that code chose the number (from 50000 up) and the message; read the message to learn which rule was broken."

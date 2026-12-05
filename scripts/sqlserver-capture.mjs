@@ -29,7 +29,7 @@ export const COURSE = 'sqlserver';
  * un error trae además su número, su gravedad, su estado y su línea.
  * @typedef {{ number?: number, level?: number, state?: number, line?: number, text: string }} CapturedMessage
  * @typedef {{ columns: string[], rows: unknown[][] }} CapturedResult
- * @typedef {{ results: CapturedResult[], messages: CapturedMessage[] }} CapturedBatch
+ * @typedef {{ session?: string, waited?: true, results: CapturedResult[], messages: CapturedMessage[] }} CapturedBatch
  * @typedef {{ server: string, date: string, batches: CapturedBatch[] }} Captured
  * @typedef {{ key: string, file: string, module: string, lesson: string, id: string, script: string, captured?: Captured }} CapturedStep
  */
@@ -96,6 +96,9 @@ export function toCaptured(server, run, date) {
     server,
     date,
     batches: run.batches.map((batch) => ({
+      // Solo la concurrencia (dos sesiones) trae `session`; `waited` solo si el lote esperó un bloqueo.
+      ...(batch.session ? { session: batch.session } : {}),
+      ...(batch.waited ? { waited: true } : {}),
       results: batch.results.map(({ columns, rows }) => ({ columns, rows })),
       messages: toMessages(batch.messages),
     })),
@@ -149,7 +152,13 @@ export function captureYaml(captured, indent = 6) {
     `${pad(2)}batches:`,
   ];
   for (const batch of captured.batches) {
-    lines.push(batch.results.length === 0 ? `${pad(4)}- results: []` : `${pad(4)}- results:`);
+    // Las claves del lote van todas a la misma altura: la primera lleva el guion.
+    const head = [
+      ...(batch.session === undefined ? [] : [`session: ${JSON.stringify(batch.session)}`]),
+      ...(batch.waited ? ['waited: true'] : []),
+      batch.results.length === 0 ? 'results: []' : 'results:',
+    ];
+    head.forEach((line, i) => lines.push(`${pad(i === 0 ? 4 : 6)}${i === 0 ? '- ' : ''}${line}`));
     for (const result of batch.results) {
       lines.push(`${pad(8)}- columns: [${result.columns.map(name).join(', ')}]`);
       if (result.rows.length === 0) lines.push(`${pad(10)}rows: []`);

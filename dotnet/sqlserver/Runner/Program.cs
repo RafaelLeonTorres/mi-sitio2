@@ -42,13 +42,17 @@ static class Json
 
 record Request(string Connection, string Collation, List<Run> Runs);
 
-record Run(string Id, List<string> Batches);
+// `Sessions`, si viene, dice en qué sesión (una conexión propia a la misma base) corre cada lote: lo usa la
+// concurrencia (ver Sessions.cs). Sin él, todos los lotes corren en una sola conexión.
+record Run(string Id, List<string> Batches, List<string?>? Sessions = null);
 
 record Message(int Number, int Level, int State, int Line, string Text);
 
 record ResultSet(List<string> Columns, List<List<object?>> Rows);
 
-record BatchOutput(List<ResultSet> Results, List<Message> Messages);
+// `Session` y `Waited` solo se llenan en una corrida con sesiones: `Waited` dice que el lote se quedó
+// esperando (bloqueado por otra sesión) y terminó después.
+record BatchOutput(List<ResultSet> Results, List<Message> Messages, string? Session = null, bool Waited = false);
 
 record RunOutput(string Id, List<BatchOutput> Batches);
 
@@ -69,51 +73,22 @@ static partial class Runner
         if (!Collations().IsMatch(request.Collation))
             throw new ArgumentException($"Intercalación no válida: {request.Collation}");
         var outputs = new List<RunOutput>();
-        var server = "";
+        var server = Admin(request.Connection, "SELECT CONVERT(varchar(40), SERVERPROPERTY('ProductVersion'))");
         foreach (var run in request.Runs)
         {
             var name = $"course_capture_{Guid.NewGuid():N}"[..24];
             Admin(request.Connection, $"CREATE DATABASE [{name}] COLLATE {request.Collation}");
             try
             {
-                var builder = new SqlConnectionStringBuilder(request.Connection) { InitialCatalog = name };
-                using var connection = new SqlConnection(builder.ConnectionString)
+                if (run.Sessions is not null)
                 {
-                    // Los errores llegan como mensajes y el lote sigue, como en SSMS.
-                    FireInfoMessageEventOnUserErrors = true,
-                };
-                var messages = new List<Message>();
-                connection.InfoMessage += (_, e) =>
-                {
-                    foreach (SqlError error in e.Errors)
-                        messages.Add(new Message(error.Number, error.Class, error.State, error.LineNumber,
-                            error.Message.Replace(name, CanonicalDatabase)));
-                };
-                connection.Open();
-                if (server == "") server = Scalar(connection, "SELECT CONVERT(varchar(40), SERVERPROPERTY('ProductVersion'))");
+                    outputs.Add(new RunOutput(run.Id, RunSessions(request.Connection, name, run)));
+                    continue;
+                }
+                using var connection = OpenSession(request.Connection, name, out var messages);
                 var batches = new List<BatchOutput>();
                 foreach (var batch in run.Batches)
-                {
-                    messages.Clear();
-                    var results = new List<ResultSet>();
-                    try
-                    {
-                        using var command = new SqlCommand(batch, connection) { CommandTimeout = 30 };
-                        using var reader = command.ExecuteReader();
-                        do
-                        {
-                            if (reader.FieldCount > 0) results.Add(ReadResult(reader));
-                        } while (reader.NextResult());
-                    }
-                    catch (SqlException exception)
-                    {
-                        // Un error que corta el lote y llega como excepción en lugar de mensaje.
-                        foreach (SqlError error in exception.Errors)
-                            messages.Add(new Message(error.Number, error.Class, error.State, error.LineNumber,
-                                error.Message.Replace(name, CanonicalDatabase)));
-                    }
-                    batches.Add(new BatchOutput(results, [.. messages]));
-                }
+                    batches.Add(RunBatch(connection, messages, name, batch));
                 outputs.Add(new RunOutput(run.Id, batches));
             }
             finally
@@ -126,19 +101,59 @@ static partial class Runner
         return new Response(server, request.Collation, outputs);
     }
 
-    static void Admin(string connectionString, string sql)
+    /// <summary>Corre una instrucción en master y devuelve su primera celda como texto (vacío si no hay).</summary>
+    static string Admin(string connectionString, string sql)
     {
         var builder = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = "master" };
         using var connection = new SqlConnection(builder.ConnectionString);
         connection.Open();
         using var command = new SqlCommand(sql, connection) { CommandTimeout = 60 };
-        command.ExecuteNonQuery();
+        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
     }
 
-    static string Scalar(SqlConnection connection, string sql)
+    /// <summary>Una conexión a la base temporal; los mensajes de sus lotes (errores incluidos) caen en `messages`.</summary>
+    static SqlConnection OpenSession(string connectionString, string database, out List<Message> messages)
     {
-        using var command = new SqlCommand(sql, connection);
-        return Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture) ?? "";
+        var builder = new SqlConnectionStringBuilder(connectionString) { InitialCatalog = database };
+        var connection = new SqlConnection(builder.ConnectionString)
+        {
+            // Los errores llegan como mensajes y el lote sigue, como en SSMS.
+            FireInfoMessageEventOnUserErrors = true,
+        };
+        var collected = new List<Message>();
+        connection.InfoMessage += (_, e) =>
+        {
+            foreach (SqlError error in e.Errors)
+                collected.Add(new Message(error.Number, error.Class, error.State, error.LineNumber,
+                    error.Message.Replace(database, CanonicalDatabase)));
+        };
+        connection.Open();
+        messages = collected;
+        return connection;
+    }
+
+    /// <summary>Corre un lote y devuelve sus resultados y los mensajes que dio, en el orden en que llegaron.</summary>
+    static BatchOutput RunBatch(SqlConnection connection, List<Message> messages, string database, string batch)
+    {
+        messages.Clear();
+        var results = new List<ResultSet>();
+        try
+        {
+            using var command = new SqlCommand(batch, connection) { CommandTimeout = 30 };
+            using var reader = command.ExecuteReader();
+            do
+            {
+                if (reader.FieldCount > 0) results.Add(ReadResult(reader));
+            } while (reader.NextResult());
+        }
+        catch (SqlException exception)
+        {
+            // Un error que corta el lote y llega como excepción en lugar de mensaje.
+            foreach (SqlError error in exception.Errors)
+                messages.Add(new Message(error.Number, error.Class, error.State, error.LineNumber,
+                    error.Message.Replace(database, CanonicalDatabase)));
+        }
+        return new BatchOutput(results, [.. messages]);
     }
 
     static ResultSet ReadResult(SqlDataReader reader)
