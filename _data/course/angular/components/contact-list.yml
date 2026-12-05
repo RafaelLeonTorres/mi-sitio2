@@ -1,0 +1,495 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: card
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Contact } from './contact';
+            import { ContactCard } from './contact-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard],
+              template: `
+                @for (contact of contacts(); track contact.id) {
+                  <app-contact-card />
+                }
+              `,
+            })
+            export class App {
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+              ]);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Contact } from './contact';
+            import { ContactCard } from './contact-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard],
+              template: `
+                @for (contact of contacts(); track contact.id) {
+                  <app-contact-card [contact]="contact" />
+                }
+              `,
+            })
+            export class App {
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+              ]);
+            }
+        - name: contact-card.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-contact-card',
+              template: `
+                <h3 class="name">Name</h3>
+                <p class="email">Email</p>
+              `,
+            })
+            export class ContactCard {}
+          solution: |
+            import { Component, input } from '@angular/core';
+            import { Contact } from './contact';
+
+            @Component({
+              selector: 'app-contact-card',
+              template: `
+                <h3 class="name">{{ contact().name }}</h3>
+                <p class="email">{{ contact().email }}</p>
+              `,
+            })
+            export class ContactCard {
+              contact = input.required<Contact>();
+            }
+        - name: contact.ts
+          readonly: true
+          starter: |
+            export interface Contact {
+              id: number;
+              name: string;
+              email: string;
+            }
+      checks:
+        - render: { selector: ".name", texts: ["Ana Ruiz", "Luis Gómez"] }
+        - render: { selector: ".email", texts: ["ana@example.com", "luis@example.com"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: input.required }
+    - id: remove
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Contact } from './contact';
+            import { ContactCard } from './contact-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard],
+              template: `
+                @for (contact of contacts(); track contact.id) {
+                  <app-contact-card [contact]="contact" />
+                }
+              `,
+            })
+            export class App {
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+                { id: 3, name: 'Marta Díaz', email: 'marta@example.com' },
+              ]);
+
+              remove(id: number) {
+                this.contacts.update((list) => list.filter((contact) => contact.id !== id));
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Contact } from './contact';
+            import { ContactCard } from './contact-card';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard],
+              template: `
+                @for (contact of contacts(); track contact.id) {
+                  <app-contact-card [contact]="contact" (removed)="remove($event)" />
+                }
+              `,
+            })
+            export class App {
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+                { id: 3, name: 'Marta Díaz', email: 'marta@example.com' },
+              ]);
+
+              remove(id: number) {
+                this.contacts.update((list) => list.filter((contact) => contact.id !== id));
+              }
+            }
+        - name: contact-card.ts
+          starter: |
+            import { Component, input } from '@angular/core';
+            import { Contact } from './contact';
+
+            @Component({
+              selector: 'app-contact-card',
+              template: `
+                <h3 class="name">{{ contact().name }}</h3>
+                <p class="email">{{ contact().email }}</p>
+                <button class="remove">Remove</button>
+              `,
+            })
+            export class ContactCard {
+              contact = input.required<Contact>();
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+            import { Contact } from './contact';
+
+            @Component({
+              selector: 'app-contact-card',
+              template: `
+                <h3 class="name">{{ contact().name }}</h3>
+                <p class="email">{{ contact().email }}</p>
+                <button class="remove" (click)="removed.emit(contact().id)">Remove</button>
+              `,
+            })
+            export class ContactCard {
+              contact = input.required<Contact>();
+              removed = output<number>();
+            }
+        - name: contact.ts
+          readonly: true
+          starter: |
+            export interface Contact {
+              id: number;
+              name: string;
+              email: string;
+            }
+      checks:
+        - render: { selector: ".name", texts: ["Ana Ruiz", "Luis Gómez", "Marta Díaz"] }
+        - interact: [{ click: "app-contact-card:nth-of-type(2) .remove" }]
+        - render: { selector: ".name", texts: ["Ana Ruiz", "Marta Díaz"] }
+      rules:
+        - { kind: uses-call, name: output }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+            import { Contact, ContactCard } from './contact-card';
+            import { SearchBox } from './search-box';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard, SearchBox],
+              template: `
+                <app-search-box />
+                @for (contact of visible(); track contact.id) {
+                  <app-contact-card [contact]="contact" (removed)="remove($event)" />
+                }
+              `,
+            })
+            export class App {
+              query = signal('');
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+                { id: 3, name: 'Marta Díaz', email: 'marta@example.com' },
+              ]);
+              visible = computed(() => {
+                const text = this.query().toLowerCase();
+                return this.contacts().filter((contact) => contact.name.toLowerCase().includes(text));
+              });
+
+              remove(id: number) {
+                this.contacts.update((list) => list.filter((contact) => contact.id !== id));
+              }
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+            import { Contact, ContactCard } from './contact-card';
+            import { SearchBox } from './search-box';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ContactCard, SearchBox],
+              template: `
+                <app-search-box [(query)]="query" />
+                @for (contact of visible(); track contact.id) {
+                  <app-contact-card [contact]="contact" (removed)="remove($event)" />
+                }
+              `,
+            })
+            export class App {
+              query = signal('');
+              contacts = signal<Contact[]>([
+                { id: 1, name: 'Ana Ruiz', email: 'ana@example.com' },
+                { id: 2, name: 'Luis Gómez', email: 'luis@example.com' },
+                { id: 3, name: 'Marta Díaz', email: 'marta@example.com' },
+              ]);
+              visible = computed(() => {
+                const text = this.query().toLowerCase();
+                return this.contacts().filter((contact) => contact.name.toLowerCase().includes(text));
+              });
+
+              remove(id: number) {
+                this.contacts.update((list) => list.filter((contact) => contact.id !== id));
+              }
+            }
+        - name: search-box.ts
+          starter: |
+            import { Component } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-search-box',
+              imports: [FormsModule],
+              template: `<input class="search" placeholder="Search" />`,
+            })
+            export class SearchBox {}
+          solution: |
+            import { Component, model } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-search-box',
+              imports: [FormsModule],
+              template: `<input class="search" placeholder="Search" [(ngModel)]="query" />`,
+            })
+            export class SearchBox {
+              query = model('');
+            }
+        - name: contact-card.ts
+          readonly: true
+          starter: |
+            import { Component, input, output } from '@angular/core';
+
+            export interface Contact {
+              id: number;
+              name: string;
+              email: string;
+            }
+
+            @Component({
+              selector: 'app-contact-card',
+              template: `
+                <h3 class="name">{{ contact().name }}</h3>
+                <p class="email">{{ contact().email }}</p>
+                <button class="remove" (click)="removed.emit(contact().id)">Remove</button>
+              `,
+            })
+            export class ContactCard {
+              contact = input.required<Contact>();
+              removed = output<number>();
+            }
+      checks:
+        - render: { selector: ".name", texts: ["Ana Ruiz", "Luis Gómez", "Marta Díaz"] }
+        - interact: [{ type: ".search", text: "lu" }]
+        - render: { selector: ".name", texts: ["Luis Gómez"] }
+        - interact: [{ type: ".search", text: "ar" }]
+        - render: { selector: ".name", texts: ["Marta Díaz"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: model }
+        - { kind: template-uses, name: "[(query)]" }
+es:
+  slug: mini-proyecto-lista-de-contactos
+  title: "Mini-proyecto: lista de contactos"
+  summary: Junta lo del módulo en una lista de contactos hecha de componentes que se pasan datos y se avisan cambios.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Una lista de contactos repartida en componentes, en tres etapas:
+
+        1. **Mostrar** cada contacto en una tarjeta que recibe sus datos con `input.required`.
+        2. **Borrar** un contacto: la tarjeta avisa con un `output` y la lista lo quita.
+        3. **Buscar** con una caja de búsqueda que comparte su texto con `model`.
+
+        Los datos bajan del padre al hijo por las entradas, y los avisos suben del hijo al padre por las salidas.
+
+        ```ts
+        import { Component, input } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          template: `<p>Hi, {{ name() }}</p>`,
+        })
+        export class Greeting {
+          name = input.required<string>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Greeting],
+          template: `<app-greeting name="Ana" />`,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hi, Ana
+        ```
+    card:
+      title: "Etapa 1: la tarjeta"
+      text: |
+        Las dos tarjetas dicen `Name` y `Email`: todavía no reciben ningún contacto.
+      instructions: |
+        Dale a `ContactCard` una entrada obligatoria `contact` de tipo `Contact`, muestra su `name` y su `email`, y pásale cada contacto desde `App`.
+      hints:
+        - "En `contact-card.ts`: `contact = input.required<Contact>();` (importa `Contact` de `./contact`)."
+        - "En la plantilla de la tarjeta, una entrada se lee como señal: `{{ contact().name }}`."
+        - "En `app.ts`: `<app-contact-card [contact]=\"contact\" />`."
+      explanation: |
+        Con `input.required`, Angular avisa al compilar si alguien usa la tarjeta sin pasarle un contacto, y dentro de la tarjeta el contacto ya tiene su tipo.
+      failure: Cada tarjeta debe mostrar el nombre y el correo de su contacto.
+    remove:
+      title: "Etapa 2: borrar un contacto"
+      text: |
+        El botón `Remove` no hace nada, y `App` ya tiene un método `remove(id)` que nadie llama.
+      instructions: |
+        Agrega a la tarjeta una salida `removed` que mande el `id` del contacto al presionar `Remove`, y en `App` llama a `remove` con ese valor.
+      hints:
+        - "En la tarjeta: `removed = output<number>();`."
+        - "En el botón: `(click)=\"removed.emit(contact().id)\"`."
+        - "En `app.ts`: `(removed)=\"remove($event)\"`; `$event` es el número que mandó la tarjeta."
+      explanation: |
+        La tarjeta no sabe nada de la lista: solo avisa qué contacto quieren quitar. Quien guarda los datos, `App`, decide qué hacer con el aviso.
+      failure: Al presionar `Remove` en la segunda tarjeta, deben quedar solo `Ana Ruiz` y `Marta Díaz`.
+    quiz:
+      title: Quién decide
+      text: |
+        Sobre cómo se reparten el trabajo los componentes.
+      question: "¿Por qué la tarjeta avisa con un `output` en lugar de borrar el contacto ella misma?"
+      options:
+        - La lista es del padre; el hijo solo avisa del clic
+        - Un componente hijo no puede tener métodos propios
+        - Los `output` hacen que la página cargue más rápido
+        - Angular no deja usar señales dentro de un componente hijo
+      explanation: |
+        Cada dato tiene un dueño: la lista vive en `App`, y solo `App` la cambia. Así la tarjeta sirve en cualquier otra pantalla, aunque ahí borrar signifique otra cosa.
+    your-turn:
+      title: "Tu turno: la búsqueda"
+      text: |
+        `App` ya filtra los contactos con su señal `query`, pero la caja de búsqueda no le dice lo que escribes.
+      instructions: |
+        Dale a `SearchBox` un `model` llamado `query`, conéctalo al campo con `[(ngModel)]` y enlázalo en las dos direcciones con la señal `query` de `App`.
+      hints:
+        - "En `search-box.ts`: `query = model('');`."
+        - "En el campo: `[(ngModel)]=\"query\"`."
+        - "En `app.ts`: `<app-search-box [(query)]=\"query\" />`."
+      explanation: |
+        ¡Listo! Entradas para bajar datos, salidas para subir avisos y `model` cuando los dos lados escriben el mismo valor: con eso se arma casi cualquier pantalla de componentes.
+      failure: Al escribir `lu` debe quedar solo `Luis Gómez`, y al escribir `ar`, solo `Marta Díaz`.
+en:
+  slug: mini-project-contact-list
+  title: "Mini-project: contact list"
+  summary: Put the module together in a contact list made of components that pass data down and report changes up.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A contact list split into components, in three stages:
+
+        1. **Show** each contact in a card that receives its data with `input.required`.
+        2. **Remove** a contact: the card reports it with an `output` and the list drops it.
+        3. **Search** with a search box that shares its text through `model`.
+
+        Data goes down from parent to child through inputs, and notices go up from child to parent through outputs.
+
+        ```ts
+        import { Component, input } from '@angular/core';
+
+        @Component({
+          selector: 'app-greeting',
+          template: `<p>Hi, {{ name() }}</p>`,
+        })
+        export class Greeting {
+          name = input.required<string>();
+        }
+
+        @Component({
+          selector: 'app-root',
+          imports: [Greeting],
+          template: `<app-greeting name="Ana" />`,
+        })
+        export class App {}
+        ```
+
+        ```text
+        Hi, Ana
+        ```
+    card:
+      title: "Stage 1: the card"
+      text: |
+        Both cards say `Name` and `Email`: they don't receive any contact yet.
+      instructions: |
+        Give `ContactCard` a required `contact` input of type `Contact`, show its `name` and `email`, and pass each contact to it from `App`.
+      hints:
+        - "In `contact-card.ts`: `contact = input.required<Contact>();` (import `Contact` from `./contact`)."
+        - "In the card's template, an input is read as a signal: `{{ contact().name }}`."
+        - "In `app.ts`: `<app-contact-card [contact]=\"contact\" />`."
+      explanation: |
+        With `input.required`, Angular warns you at compile time if someone uses the card without passing a contact, and inside the card the contact already has its type.
+      failure: Each card should show its contact's name and email.
+    remove:
+      title: "Stage 2: removing a contact"
+      text: |
+        The `Remove` button does nothing, and `App` already has a `remove(id)` method nobody calls.
+      instructions: |
+        Add a `removed` output to the card that sends the contact's `id` when `Remove` is pressed, and in `App` call `remove` with that value.
+      hints:
+        - "In the card: `removed = output<number>();`."
+        - "On the button: `(click)=\"removed.emit(contact().id)\"`."
+        - "In `app.ts`: `(removed)=\"remove($event)\"`; `$event` is the number the card sent."
+      explanation: |
+        The card knows nothing about the list: it only reports which contact should go. Whoever holds the data, `App`, decides what to do with the notice.
+      failure: Pressing `Remove` on the second card should leave only `Ana Ruiz` and `Marta Díaz`.
+    quiz:
+      title: Who decides
+      text: |
+        About how components split the work.
+      question: "Why does the card report with an `output` instead of removing the contact itself?"
+      options:
+        - The parent owns the list; the child only reports the click
+        - A child component isn't allowed to have methods of its own
+        - Outputs make the page load faster in the browser
+        - Angular doesn't let you use signals inside a child component
+      explanation: |
+        Every piece of data has an owner: the list lives in `App`, and only `App` changes it. That way the card works on any other screen, even where removing means something else.
+    your-turn:
+      title: "Your turn: the search"
+      text: |
+        `App` already filters the contacts with its `query` signal, but the search box doesn't tell it what you type.
+      instructions: |
+        Give `SearchBox` a `model` named `query`, connect it to the field with `[(ngModel)]`, and bind it both ways to `App`'s `query` signal.
+      hints:
+        - "In `search-box.ts`: `query = model('');`."
+        - "On the field: `[(ngModel)]=\"query\"`."
+        - "In `app.ts`: `<app-search-box [(query)]=\"query\" />`."
+      explanation: |
+        Done! Inputs to pass data down, outputs to send notices up, and `model` when both sides write the same value: that's enough to build almost any component screen.
+      failure: Typing `lu` should leave only `Luis Gómez`, and typing `ar`, only `Marta Díaz`.

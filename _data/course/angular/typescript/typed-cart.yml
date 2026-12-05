@@ -1,0 +1,316 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: total
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface CartItem {
+          sku: string;
+          price: number;
+          quantity: number;
+        }
+
+        const items: CartItem[] = [
+          { sku: 'MUG', price: 120, quantity: 2 },
+          { sku: 'TEE', price: 250, quantity: 1 },
+        ];
+
+        function total(items: CartItem[]): number {
+          return 0;
+        }
+
+        console.log(total(items));
+      solution: |
+        interface CartItem {
+          sku: string;
+          price: number;
+          quantity: number;
+        }
+
+        const items: CartItem[] = [
+          { sku: 'MUG', price: 120, quantity: 2 },
+          { sku: 'TEE', price: 250, quantity: 1 },
+        ];
+
+        function total(items: CartItem[]): number {
+          return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+        }
+
+        console.log(total(items));
+      runs:
+        - stdout: "490\n"
+    - id: discount
+      kind: exercise
+      mode: typescript
+      starter: |
+        type Discount = { kind: 'percent'; value: number } | { kind: 'fixed'; amount: number };
+
+        function applyDiscount(total: number, discount: Discount): number {
+          return total;
+        }
+
+        console.log(applyDiscount(500, { kind: 'percent', value: 10 }));
+        console.log(applyDiscount(500, { kind: 'fixed', amount: 80 }));
+        console.log(applyDiscount(50, { kind: 'fixed', amount: 80 }));
+      solution: |
+        type Discount = { kind: 'percent'; value: number } | { kind: 'fixed'; amount: number };
+
+        function applyDiscount(total: number, discount: Discount): number {
+          switch (discount.kind) {
+            case 'percent':
+              return total - (total * discount.value) / 100;
+            case 'fixed':
+              return Math.max(0, total - discount.amount);
+          }
+        }
+
+        console.log(applyDiscount(500, { kind: 'percent', value: 10 }));
+        console.log(applyDiscount(500, { kind: 'fixed', amount: 80 }));
+        console.log(applyDiscount(50, { kind: 'fixed', amount: 80 }));
+      runs:
+        - stdout: "450\n420\n0\n"
+      rules:
+        - { kind: avoids-syntax, name: AnyKeyword }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: typescript
+      starter: |
+        interface CartItem {
+          sku: string;
+          price: number;
+          quantity: number;
+        }
+
+        class Cart {
+          private items: CartItem[] = [];
+
+          add(sku: string, price: number) {}
+
+          get count(): number {
+            return 0;
+          }
+
+          summary(): string {
+            return '';
+          }
+        }
+
+        const cart = new Cart();
+        cart.add('MUG', 120);
+        cart.add('TEE', 250);
+        cart.add('MUG', 120);
+
+        console.log(cart.count);
+        console.log(cart.summary());
+      solution: |
+        interface CartItem {
+          sku: string;
+          price: number;
+          quantity: number;
+        }
+
+        class Cart {
+          private items: CartItem[] = [];
+
+          add(sku: string, price: number) {
+            const found = this.items.find((item) => item.sku === sku);
+            if (found) found.quantity++;
+            else this.items.push({ sku, price, quantity: 1 });
+          }
+
+          get count(): number {
+            return this.items.reduce((sum, item) => sum + item.quantity, 0);
+          }
+
+          summary(): string {
+            return this.items.map((item) => `${item.sku} x${item.quantity}`).join(', ');
+          }
+        }
+
+        const cart = new Cart();
+        cart.add('MUG', 120);
+        cart.add('TEE', 250);
+        cart.add('MUG', 120);
+
+        console.log(cart.count);
+        console.log(cart.summary());
+      runs:
+        - stdout: "3\nMUG x2, TEE x1\n"
+      rules:
+        - { kind: uses-syntax, name: PrivateKeyword }
+es:
+  slug: mini-proyecto-carrito-tipado
+  title: "Mini-proyecto: un carrito tipado"
+  summary: Junta lo del módulo en el modelo de un carrito de compras, con interfaces, uniones y una clase.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        El modelo de un carrito de compras, todavía sin Angular, en tres etapas:
+
+        1. **Sumar** el total, con una interfaz para cada artículo.
+        2. **Aplicar** un descuento que puede ser de dos tipos, con una unión discriminada.
+        3. **Guardar** los artículos en una clase que no deja tocar su lista desde fuera.
+
+        Los tipos no cambian lo que hace el programa: te avisan cuando algo no cuadra antes de correrlo.
+
+        ```ts
+        interface Product {
+          name: string;
+          price: number;
+        }
+
+        const products: Product[] = [
+          { name: 'Mug', price: 120 },
+          { name: 'Tee', price: 250 },
+        ];
+
+        const cheap = products.filter((product) => product.price < 200);
+        console.log(cheap.map((product) => product.name).join(', '));
+        ```
+
+        ```text
+        Mug
+        ```
+    total:
+      title: "Etapa 1: el total"
+      text: |
+        Cada artículo del carrito trae su `sku`, su precio y cuántas piezas lleva.
+      instructions: |
+        Haz que `total` devuelva la suma de `price * quantity` de todos los artículos.
+      hints:
+        - Recorre los artículos y acumula el precio por la cantidad de cada uno.
+        - "`reduce` lo hace en una línea; su segundo argumento es el valor inicial, `0`."
+        - "`return items.reduce((sum, item) => sum + item.price * item.quantity, 0);`"
+      explanation: |
+        Como `items` es un `CartItem[]`, el editor sabe que cada `item` tiene `price` y `quantity`, y te avisa si escribes mal un nombre.
+      failure: Debe imprimir `490`, la suma del precio por la cantidad.
+    discount:
+      title: "Etapa 2: el descuento"
+      text: |
+        Un descuento puede ser un porcentaje o una cantidad fija, y cada uno trae un dato distinto.
+      instructions: |
+        Según `kind`, resta el porcentaje (`value`) o la cantidad fija (`amount`), sin bajar de 0.
+      hints:
+        - "Un `switch (discount.kind)` separa los dos casos."
+        - "Dentro de `case 'percent'`, TypeScript ya sabe que existe `discount.value`; en `case 'fixed'`, `discount.amount`."
+        - "Para no bajar de cero: `Math.max(0, total - discount.amount)`."
+      explanation: |
+        `kind` es el campo que distingue las variantes: al revisarlo, TypeScript reduce el tipo y solo deja usar los datos de esa variante. Si mañana agregas una tercera, el `switch` te dirá dónde falta.
+      failure: Debe imprimir `450`, `420` y `0`.
+    quiz:
+      title: Por qué una unión
+      text: |
+        Una forma de modelar datos que cambian de forma.
+      question: "¿Qué ganas al declarar `Discount` como una unión de dos objetos con `kind`?"
+      options:
+        - Que el descuento se calcule más rápido al correr el programa
+        - Que TypeScript te obligue a revisar `kind` antes de usar `amount`
+        - Que el objeto se guarde en la memoria como un número
+        - Que un mismo objeto pueda traer `value` y `amount` a la vez
+      explanation: |
+        Cada variante trae solo sus datos, y TypeScript obliga a revisar `kind` antes de usarlos: un error que en JavaScript saldría al correr, aquí sale al escribir.
+    your-turn:
+      title: "Tu turno: la clase Cart"
+      text: |
+        La lista del carrito vive dentro de una clase y solo cambia con sus métodos.
+      instructions: |
+        Haz que `add` sume una pieza si el `sku` ya está o agregue el artículo si no, que `count` devuelva el total de piezas y que `summary` devuelva algo como `MUG x2, TEE x1`.
+      hints:
+        - "Busca el artículo con `this.items.find((item) => item.sku === sku)`."
+        - "Si existe, `found.quantity++`; si no, `this.items.push({ sku, price, quantity: 1 })`."
+        - "En `summary`: `` this.items.map((item) => `${item.sku} x${item.quantity}`).join(', ') ``."
+      explanation: |
+        ¡Listo! Interfaces para los datos, uniones para lo que cambia de forma y una clase con `private` para proteger el estado: es lo que vas a usar en los componentes y servicios de Angular.
+      failure: Debe imprimir `3` y `MUG x2, TEE x1`.
+en:
+  slug: mini-project-typed-cart
+  title: "Mini-project: a typed cart"
+  summary: Put the module together in a shopping cart model, with interfaces, unions, and a class.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A shopping cart model, still without Angular, in three stages:
+
+        1. **Add up** the total, with an interface for each item.
+        2. **Apply** a discount that can be one of two kinds, with a discriminated union.
+        3. **Keep** the items in a class that doesn't let outside code touch its list.
+
+        Types don't change what the program does: they warn you when something doesn't fit before you run it.
+
+        ```ts
+        interface Product {
+          name: string;
+          price: number;
+        }
+
+        const products: Product[] = [
+          { name: 'Mug', price: 120 },
+          { name: 'Tee', price: 250 },
+        ];
+
+        const cheap = products.filter((product) => product.price < 200);
+        console.log(cheap.map((product) => product.name).join(', '));
+        ```
+
+        ```text
+        Mug
+        ```
+    total:
+      title: "Stage 1: the total"
+      text: |
+        Each cart item has its `sku`, its price, and how many units it holds.
+      instructions: |
+        Make `total` return the sum of `price * quantity` for every item.
+      hints:
+        - Go through the items and add up each one's price times its quantity.
+        - "`reduce` does it in one line; its second argument is the starting value, `0`."
+        - "`return items.reduce((sum, item) => sum + item.price * item.quantity, 0);`"
+      explanation: |
+        Since `items` is a `CartItem[]`, the editor knows every `item` has `price` and `quantity`, and it warns you if you misspell a name.
+      failure: It should print `490`, the sum of price times quantity.
+    discount:
+      title: "Stage 2: the discount"
+      text: |
+        A discount can be a percentage or a fixed amount, and each one carries different data.
+      instructions: |
+        Depending on `kind`, subtract the percentage (`value`) or the fixed amount (`amount`), without going below 0.
+      hints:
+        - "A `switch (discount.kind)` separates the two cases."
+        - "Inside `case 'percent'`, TypeScript already knows `discount.value` exists; in `case 'fixed'`, `discount.amount`."
+        - "To stay at zero or above: `Math.max(0, total - discount.amount)`."
+      explanation: |
+        `kind` is the field that tells the variants apart: when you check it, TypeScript narrows the type and only lets you use that variant's data. If you add a third one tomorrow, the `switch` will show you where it's missing.
+      failure: It should print `450`, `420`, and `0`.
+    quiz:
+      title: Why a union
+      text: |
+        A way to model data that changes shape.
+      question: "What do you gain by declaring `Discount` as a union of two objects with `kind`?"
+      options:
+        - The discount is computed faster when the program runs
+        - TypeScript makes you check `kind` before you use `amount`
+        - The object is stored in memory as a number
+        - The same object can carry both `value` and `amount` at once
+      explanation: |
+        Each variant carries only its own data, and TypeScript makes you check `kind` before using it: a bug that would show up at run time in JavaScript shows up as you type here.
+    your-turn:
+      title: "Your turn: the Cart class"
+      text: |
+        The cart's list lives inside a class and only changes through its methods.
+      instructions: |
+        Make `add` add one unit if the `sku` is already there or add the item if not, `count` return the total number of units, and `summary` return something like `MUG x2, TEE x1`.
+      hints:
+        - "Find the item with `this.items.find((item) => item.sku === sku)`."
+        - "If it exists, `found.quantity++`; if not, `this.items.push({ sku, price, quantity: 1 })`."
+        - "In `summary`: `` this.items.map((item) => `${item.sku} x${item.quantity}`).join(', ') ``."
+      explanation: |
+        Done! Interfaces for the data, unions for what changes shape, and a class with `private` to protect its state: that's what you'll use in Angular's components and services.
+      failure: It should print `3` and `MUG x2, TEE x1`.

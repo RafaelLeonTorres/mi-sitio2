@@ -302,7 +302,7 @@ Usa el mismo adaptador y el mismo motor que el curso de SQL Server, con `dialect
 
 ## Curso de Angular
 
-El curso "Fundamentos de Angular" (`status: published`) tiene sus 14 módulos completos (82 lecciones) en español e inglés, en `/curso/angular/` y `/en/course/angular/`: TypeScript esencial, los componentes, las plantillas, el control de flujo, las señales (con un mini-proyecto), componentes a fondo, servicios, formularios, HTTP, enrutamiento, RxJS, rendimiento, un proyecto final guiado y un apéndice de lectura sobre el Angular anterior. Enseña Angular 22, sin zone.js. El plan y el estado están en `PLAN-CURSO-ANGULAR.md`.
+El curso "Fundamentos de Angular" (`status: published`) tiene sus 14 módulos completos (93 lecciones) en español e inglés, en `/curso/angular/` y `/en/course/angular/`: TypeScript esencial, los componentes, las plantillas, el control de flujo, las señales, componentes a fondo, servicios, formularios, HTTP, enrutamiento, RxJS, rendimiento, un proyecto final guiado y un apéndice sobre el Angular anterior. Cada módulo cierra con una lección «Mini-proyecto» que junta lo aprendido por etapas (el apéndice, con una migración; el primero y el último ya cierran con un proyecto). Enseña Angular 22, sin zone.js. El plan y el estado están en `PLAN-CURSO-ANGULAR.md`.
 
 Todo corre en el navegador del visitante, sin servidor:
 

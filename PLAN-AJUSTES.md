@@ -127,7 +127,10 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 ### Fase 9. Retos de PostgreSQL y Angular (etapa B)
 
 - [x] Revisar si los retos de SQL del laboratorio pueden declarar el dialecto de PostgreSQL y, con eso, retos para los módulos del curso de PostgreSQL. Hecho el 4 de diciembre de 2026: un reto con `dialect: postgresql` corre tal cual sobre la base del curso, y hay 20 (14 de consultas, 3 de optimización y 3 de cambios de datos) en su propia sección del catálogo, en la entrevista y en el cierre de diez módulos del curso.
-- [ ] Para Angular: retos que usen el motor del curso, o al menos un cierre práctico en cada módulo.
+- [x] Para Angular: un cierre práctico en cada módulo. Hecho el 4 de diciembre de 2026: una lección «Mini-proyecto» al final de cada módulo que no tenía una (11: Primeros pasos ya cierra con «Un proyecto real», Señales con «Contador de tareas» y el Proyecto final no la necesita). El curso pasó de 82 a 93 lecciones. Cada una sigue el formato de `_data/course/angular/signals/task-counter.yml`: una lectura con un ejemplo que corre, dos etapas, una pregunta y «Tu turno», en español y en inglés. Son: `typescript/typed-cart`, `templates/product-card`, `control-flow/order-list`, `components/contact-list`, `services/favorites`, `forms/booking`, `http/product-search`, `routing/catalog-routes`, `rxjs/live-search`, `performance/fast-list` y `legacy/migration` (el primer ejercicio del apéndice).
+  - **Verificado:** `npx vitest run` completo y `npm run check`; las pruebas de cada lección (`labs/course/engines/angular/lessons.test.ts`) y la comprobación AOT (`npm run angular:check`), que compilan las soluciones y los ejemplos de la lectura.
+  - **Límite que salió al correr todo:** `scripts/course-data-angular.test.ts` pide de 1 a 3 archivos por ejercicio. Tres mini-proyectos traían 4 a 6 y se reagruparon (por ejemplo, los archivos de solo lectura pasaron a un solo `app.ts`).
+  - Sigue sin haber retos del laboratorio con el motor de Angular: el cierre práctico es la lección.
 
 ### Fase 10. Curso de SQL Server (etapa B)
 

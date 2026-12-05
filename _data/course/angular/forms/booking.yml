@@ -1,0 +1,427 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: rules
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  <input id="email" formControlName="email" placeholder="Email" />
+                  <input id="guests" type="number" formControlName="guests" />
+                  <button [disabled]="form.invalid">Book</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: [''],
+                email: [''],
+                guests: [2],
+              });
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  <input id="email" formControlName="email" placeholder="Email" />
+                  <input id="guests" type="number" formControlName="guests" />
+                  <button [disabled]="form.invalid">Book</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: ['', Validators.required],
+                email: ['', [Validators.required, Validators.email]],
+                guests: [2, [Validators.min(1), Validators.max(8)]],
+              });
+            }
+      checks:
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "#name", text: "Ana" }, { type: "#email", text: "ana" }]
+        - render: { selector: "button", disabled: true }
+        - interact: [{ type: "#email", text: "ana@example.com" }]
+        - render: { selector: "button", disabled: false }
+        - interact: [{ type: "#guests", text: "9" }]
+        - render: { selector: "button", disabled: true }
+      rules:
+        - { kind: uses-call, name: Validators.max }
+    - id: errors
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="book()">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  @if (form.controls.name.touched && form.controls.name.invalid) {
+                    <p class="error">Name is required</p>
+                  }
+                  <input id="email" formControlName="email" placeholder="Email" />
+                  <input id="guests" type="number" formControlName="guests" />
+                  <button>Book</button>
+                </form>
+                <p class="done">{{ done() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: ['', Validators.required],
+                email: ['', [Validators.required, Validators.email]],
+                guests: [2, [Validators.min(1), Validators.max(8)]],
+              });
+              done = signal('');
+
+              book() {
+                const { name, guests } = this.form.getRawValue();
+                this.done.set(`Table for ${guests}, ${name}`);
+              }
+            }
+          solution: |
+            import { Component, inject, signal } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form" (ngSubmit)="book()">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  @if (form.controls.name.touched && form.controls.name.invalid) {
+                    <p class="error">Name is required</p>
+                  }
+                  <input id="email" formControlName="email" placeholder="Email" />
+                  @if (form.controls.email.touched && form.controls.email.invalid) {
+                    <p class="error">Enter a valid email</p>
+                  }
+                  <input id="guests" type="number" formControlName="guests" />
+                  @if (form.controls.guests.touched && form.controls.guests.invalid) {
+                    <p class="error">From 1 to 8 guests</p>
+                  }
+                  <button>Book</button>
+                </form>
+                <p class="done">{{ done() }}</p>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: ['', Validators.required],
+                email: ['', [Validators.required, Validators.email]],
+                guests: [2, [Validators.min(1), Validators.max(8)]],
+              });
+              done = signal('');
+
+              book() {
+                if (this.form.invalid) {
+                  this.form.markAllAsTouched();
+                  return;
+                }
+                const { name, guests } = this.form.getRawValue();
+                this.done.set(`Table for ${guests}, ${name}`);
+              }
+            }
+      checks:
+        - interact: [{ click: "button" }]
+        - render: { selector: ".error", texts: ["Name is required", "Enter a valid email"] }
+        - render: { selector: ".done", text: "" }
+        - interact: [{ type: "#name", text: "Ana" }, { type: "#email", text: "ana@example.com" }, { type: "#guests", text: "12" }, { click: "button" }]
+        - render: { selector: ".error", texts: ["From 1 to 8 guests"] }
+        - interact: [{ type: "#guests", text: "4" }, { click: "button" }]
+        - render: { selector: ".done", text: "Table for 4, Ana" }
+        - render: { selector: ".error", count: 0 }
+      rules:
+        - { kind: uses-call, name: markAllAsTouched }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  <div formArrayName="companions">
+                    @for (companion of companions.controls; track companion; let i = $index) {
+                      <div class="row">
+                        <input [formControlName]="i" placeholder="Companion" />
+                        <button type="button" (click)="companions.removeAt(i)">Remove</button>
+                      </div>
+                    }
+                  </div>
+                  <button type="button" class="add">Add companion</button>
+                  <p class="summary">Table for {{ 1 + companions.length }}</p>
+                  <button class="book" [disabled]="form.invalid">Book</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: ['Ana', Validators.required],
+                companions: this.fb.nonNullable.array<string>([]),
+              });
+
+              get companions() {
+                return this.form.controls.companions;
+              }
+
+              add() {}
+            }
+          solution: |
+            import { Component, inject } from '@angular/core';
+            import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ReactiveFormsModule],
+              template: `
+                <form [formGroup]="form">
+                  <input id="name" formControlName="name" placeholder="Name" />
+                  <div formArrayName="companions">
+                    @for (companion of companions.controls; track companion; let i = $index) {
+                      <div class="row">
+                        <input [formControlName]="i" placeholder="Companion" />
+                        <button type="button" (click)="companions.removeAt(i)">Remove</button>
+                      </div>
+                    }
+                  </div>
+                  <button type="button" class="add" (click)="add()" [disabled]="companions.length >= 4">
+                    Add companion
+                  </button>
+                  <p class="summary">Table for {{ 1 + companions.length }}</p>
+                  <button class="book" [disabled]="form.invalid">Book</button>
+                </form>
+              `,
+            })
+            export class App {
+              private fb = inject(FormBuilder);
+              form = this.fb.nonNullable.group({
+                name: ['Ana', Validators.required],
+                companions: this.fb.nonNullable.array<string>([]),
+              });
+
+              get companions() {
+                return this.form.controls.companions;
+              }
+
+              add() {
+                this.companions.push(this.fb.nonNullable.control('', Validators.required));
+              }
+            }
+      checks:
+        - render: { selector: ".summary", text: "Table for 1" }
+        - interact: [{ click: ".add" }, { click: ".add" }]
+        - render: { selector: ".row", count: 2 }
+        - render: { selector: ".summary", text: "Table for 3" }
+        - render: { selector: ".book", disabled: true }
+        - interact: [{ type: ".row:nth-of-type(1) input", text: "Luis" }, { type: ".row:nth-of-type(2) input", text: "Marta" }]
+        - render: { selector: ".book", disabled: false }
+        - interact: [{ click: ".add" }, { click: ".add" }]
+        - render: { selector: ".row", count: 4 }
+        - render: { selector: ".add", disabled: true }
+      rules:
+        - { kind: uses-call, name: push }
+es:
+  slug: mini-proyecto-reservacion
+  title: "Mini-proyecto: reservar una mesa"
+  summary: Junta lo del módulo en un formulario de reservación con validaciones, mensajes de error y una lista de acompañantes.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Un formulario para reservar una mesa en un restaurante, en tres etapas:
+
+        1. **Validar** cada campo con los validadores de Angular y no dejar enviar mientras haya errores.
+        2. **Avisar** qué falta, con mensajes que salen cuando el campo ya se tocó o al intentar enviar.
+        3. **Agregar** acompañantes con un `FormArray`, hasta cuatro.
+
+        Un control sabe en todo momento si su valor es válido; tú decides cuándo y cómo decírselo a quien llena el formulario.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, Validators } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Valid: {{ email.valid }}</p>`,
+        })
+        export class App {
+          email = new FormControl('ana', [Validators.required, Validators.email]);
+        }
+        ```
+
+        ```text
+        Valid: false
+        ```
+    rules:
+      title: "Etapa 1: las reglas"
+      text: |
+        El botón `Book` se desactiva si el formulario es inválido, pero ningún campo tiene reglas: siempre está activo.
+      instructions: |
+        Haz obligatorios `name` y `email`, pide que `email` tenga forma de correo y que `guests` esté entre 1 y 8.
+      hints:
+        - "Cada campo del grupo acepta `[valorInicial, validadores]`."
+        - "Varios validadores van en un arreglo: `['', [Validators.required, Validators.email]]`."
+        - "`guests: [2, [Validators.min(1), Validators.max(8)]]`."
+      explanation: |
+        Los validadores corren en cada cambio y `form.invalid` se vuelve `true` si cualquier campo falla, así que el botón sigue al formulario sin código extra.
+      failure: El botón debe estar desactivado hasta que el nombre y el correo sean válidos, y otra vez con `9` invitados.
+    errors:
+      title: "Etapa 2: los mensajes"
+      text: |
+        Ahora el botón siempre se puede presionar y solo el nombre avisa cuando falta. Al enviar con errores no pasa nada visible.
+      instructions: |
+        Muestra `Enter a valid email` y `From 1 to 8 guests` en un `<p class="error">` cuando su campo se tocó y es inválido, y en `book` marca todo como tocado y sal si el formulario es inválido.
+      hints:
+        - "Copia el `@if` del nombre y cambia `name` por `email` o por `guests`."
+        - "En `book`: `if (this.form.invalid) { this.form.markAllAsTouched(); return; }`."
+        - "`markAllAsTouched` hace que todos los campos cuenten como tocados, así que salen todos los mensajes que apliquen."
+      explanation: |
+        Los mensajes esperan a que el campo se toque para no regañar antes de tiempo, y `markAllAsTouched` los muestra todos de una vez cuando alguien intenta enviar.
+      failure: Al enviar vacío deben salir los errores del nombre y del correo; con `12` invitados, el de los invitados; y con `4`, `Table for 4, Ana`.
+    quiz:
+      title: Cuándo avisar
+      text: |
+        Sobre el momento de mostrar un error.
+      question: "¿Por qué los mensajes esperan a `touched` en lugar de salir en cuanto el campo es inválido?"
+      options:
+        - Porque Angular no calcula `invalid` hasta que el campo pierde el foco
+        - Para no regañar a alguien por un campo que todavía no ha llenado
+        - Porque los validadores solo funcionan después de enviar el formulario
+        - Para que el formulario se envíe aunque tenga campos vacíos
+      explanation: |
+        El campo es inválido desde que se dibuja vacío, pero mostrar el error antes de que lo toquen solo estorba. `invalid` se calcula siempre; `touched` decide cuándo enseñarlo.
+    your-turn:
+      title: "Tu turno: los acompañantes"
+      text: |
+        La reservación ahora pide el nombre de cada acompañante, pero el botón `Add companion` no hace nada.
+      instructions: |
+        Haz que `add` agregue al `FormArray` un campo obligatorio y conecta el botón. El botón debe desactivarse al llegar a 4 acompañantes.
+      hints:
+        - "`this.companions.push(this.fb.nonNullable.control('', Validators.required));`"
+        - "En el botón: `(click)=\"add()\"` y `[disabled]=\"companions.length >= 4\"`."
+        - "Como cada campo nuevo es obligatorio, `Book` se desactiva hasta que todos tengan nombre."
+      explanation: |
+        ¡Listo! Validadores para las reglas, mensajes que esperan su momento y un `FormArray` para las listas que crecen: el formulario sabe en todo momento si se puede enviar.
+      failure: Con dos acompañantes debe decir `Table for 3` y `Book` debe esperar sus nombres; con cuatro, `Add companion` debe desactivarse.
+en:
+  slug: mini-project-booking
+  title: "Mini-project: booking a table"
+  summary: Put the module together in a booking form with validation, error messages, and a list of companions.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A form to book a table at a restaurant, in three stages:
+
+        1. **Validate** each field with Angular's validators and block sending while there are errors.
+        2. **Say** what's missing, with messages that show up once the field was touched or on a send attempt.
+        3. **Add** companions with a `FormArray`, up to four.
+
+        A control always knows whether its value is valid; you decide when and how to tell the person filling in the form.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { FormControl, Validators } from '@angular/forms';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Valid: {{ email.valid }}</p>`,
+        })
+        export class App {
+          email = new FormControl('ana', [Validators.required, Validators.email]);
+        }
+        ```
+
+        ```text
+        Valid: false
+        ```
+    rules:
+      title: "Stage 1: the rules"
+      text: |
+        The `Book` button turns off when the form is invalid, but no field has rules: it's always on.
+      instructions: |
+        Make `name` and `email` required, ask for `email` to look like an email address, and for `guests` to be between 1 and 8.
+      hints:
+        - "Each field in the group accepts `[initialValue, validators]`."
+        - "Several validators go in an array: `['', [Validators.required, Validators.email]]`."
+        - "`guests: [2, [Validators.min(1), Validators.max(8)]]`."
+      explanation: |
+        Validators run on every change and `form.invalid` turns `true` if any field fails, so the button follows the form with no extra code.
+      failure: The button should stay disabled until the name and email are valid, and again with `9` guests.
+    errors:
+      title: "Stage 2: the messages"
+      text: |
+        Now the button can always be pressed and only the name complains when it's missing. Sending with errors does nothing visible.
+      instructions: |
+        Show `Enter a valid email` and `From 1 to 8 guests` in a `<p class="error">` when their field was touched and is invalid, and in `book` mark everything as touched and stop if the form is invalid.
+      hints:
+        - "Copy the name's `@if` and change `name` to `email` or to `guests`."
+        - "In `book`: `if (this.form.invalid) { this.form.markAllAsTouched(); return; }`."
+        - "`markAllAsTouched` makes every field count as touched, so every message that applies shows up."
+      explanation: |
+        The messages wait until the field is touched so they don't scold too early, and `markAllAsTouched` shows them all at once when someone tries to send.
+      failure: Sending it empty should show the name and email errors; with `12` guests, the guests one; and with `4`, `Table for 4, Ana`.
+    quiz:
+      title: When to say it
+      text: |
+        About the right moment to show an error.
+      question: "Why do the messages wait for `touched` instead of showing up as soon as the field is invalid?"
+      options:
+        - Because Angular doesn't compute `invalid` until the field loses focus
+        - So nobody gets scolded for a field they haven't filled in yet
+        - Because validators only work after the form has been submitted
+        - So the form can be sent even with empty fields
+      explanation: |
+        The field is invalid from the moment it's drawn empty, but showing the error before anyone touches it only gets in the way. `invalid` is always computed; `touched` decides when to show it.
+    your-turn:
+      title: "Your turn: the companions"
+      text: |
+        The booking now asks for each companion's name, but the `Add companion` button does nothing.
+      instructions: |
+        Make `add` push a required field into the `FormArray` and wire up the button. The button should turn off once there are 4 companions.
+      hints:
+        - "`this.companions.push(this.fb.nonNullable.control('', Validators.required));`"
+        - "On the button: `(click)=\"add()\"` and `[disabled]=\"companions.length >= 4\"`."
+        - "Since every new field is required, `Book` turns off until they all have a name."
+      explanation: |
+        Done! Validators for the rules, messages that wait for their moment, and a `FormArray` for lists that grow: the form always knows whether it can be sent.
+      failure: With two companions it should say `Table for 3` and `Book` should wait for their names; with four, `Add companion` should turn off.
