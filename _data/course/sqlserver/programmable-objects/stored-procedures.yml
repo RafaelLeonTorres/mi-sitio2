@@ -1,0 +1,373 @@
+shared:
+  minutes: 18
+  steps:
+    - id: what
+      kind: read
+    - id: basic
+      kind: captured
+      script: |
+        CREATE TABLE Orders (Id int PRIMARY KEY, CustomerId int NOT NULL, Total decimal(10, 2) NOT NULL);
+        INSERT INTO Orders VALUES (101, 1, 518.00), (102, 2, 189.00), (103, 1, 95.00);
+        GO
+        CREATE PROCEDURE dbo.GetOrdersByCustomer
+            @CustomerId int
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SELECT Id, Total FROM Orders WHERE CustomerId = @CustomerId ORDER BY Id;
+        END;
+        GO
+        EXEC dbo.GetOrdersByCustomer @CustomerId = 1;
+        EXEC dbo.GetOrdersByCustomer 2;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [101, "518.00"]
+                  - [103, "95.00"]
+              - columns: [Id, Total]
+                rows:
+                  - [102, "189.00"]
+            messages: []
+    - id: output
+      kind: captured
+      script: |
+        CREATE TABLE Orders (Id int PRIMARY KEY, CustomerId int NOT NULL, Total decimal(10, 2) NOT NULL);
+        INSERT INTO Orders VALUES (101, 1, 518.00), (102, 2, 189.00), (103, 1, 95.00);
+        GO
+        CREATE PROCEDURE dbo.CountOrders
+            @CustomerId int,
+            @Count int OUTPUT
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SELECT @Count = COUNT(*) FROM Orders WHERE CustomerId = @CustomerId;
+            IF @Count = 0 RETURN 1;
+            RETURN 0;
+        END;
+        GO
+        DECLARE @n int, @status int;
+        EXEC @status = dbo.CountOrders @CustomerId = 1, @Count = @n OUTPUT;
+        SELECT @n AS OrderCount, @status AS Status;
+        EXEC @status = dbo.CountOrders @CustomerId = 9, @Count = @n OUTPUT;
+        SELECT @n AS OrderCount, @status AS Status;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [OrderCount, Status]
+                rows:
+                  - [2, 0]
+              - columns: [OrderCount, Status]
+                rows:
+                  - [0, 1]
+            messages: []
+    - id: missing
+      kind: captured
+      script: |
+        CREATE PROCEDURE dbo.CountOrders
+            @CustomerId int
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SELECT 1 AS Placeholder;
+        END;
+        GO
+        EXEC dbo.CountOrders;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 201, level: 16, state: 4, line: 0, text: "Procedure or function 'CountOrders' expects parameter '@CustomerId', which was not supplied." }
+    - id: transfer
+      kind: captured
+      script: |
+        CREATE TABLE Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(40) NOT NULL,
+            Balance decimal(10, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Accounts VALUES (1, N'Ana', 500.00), (2, N'Luis', 100.00);
+        GO
+        CREATE PROCEDURE dbo.Transfer
+            @From int,
+            @To int,
+            @Amount decimal(10, 2)
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SET XACT_ABORT ON;
+            IF @Amount <= 0
+                THROW 50001, N'The amount must be positive.', 1;
+            BEGIN TRY
+                BEGIN TRANSACTION;
+                UPDATE Accounts SET Balance = Balance - @Amount WHERE Id = @From;
+                UPDATE Accounts SET Balance = Balance + @Amount WHERE Id = @To;
+                COMMIT TRANSACTION;
+            END TRY
+            BEGIN CATCH
+                IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+                THROW;
+            END CATCH;
+        END;
+        GO
+        EXEC dbo.Transfer @From = 1, @To = 2, @Amount = 200;
+        GO
+        EXEC dbo.Transfer @From = 1, @To = 2, @Amount = 900;
+        GO
+        EXEC dbo.Transfer @From = 1, @To = 2, @Amount = -5;
+        GO
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 547, level: 16, state: 0, line: 13, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+          - results: []
+            messages:
+              - { number: 50001, level: 16, state: 1, line: 10, text: "The amount must be positive." }
+          - results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "300.00"]
+                  - [2, "300.00"]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: procedimientos-almacenados
+  title: Procedimientos almacenados
+  summary: Cómo guardar lógica en la base con CREATE PROCEDURE, llamarla con EXEC y devolver valores con OUTPUT.
+  steps:
+    what:
+      title: Lógica guardada en la base
+      text: |
+        Un **procedimiento almacenado** es un bloque de T-SQL con nombre, guardado en la base de datos. Se ejecuta con `EXEC`, recibe parámetros y puede hacer casi todo: consultar, modificar datos, abrir transacciones, llamar a otros procedimientos.
+
+        ```tsql
+        CREATE PROCEDURE dbo.GetOrdersByCustomer
+            @CustomerId int
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SELECT Id, Total FROM Orders WHERE CustomerId = @CustomerId;
+        END;
+        GO
+
+        EXEC dbo.GetOrdersByCustomer @CustomerId = 1;
+        ```
+
+        Frente a una función, un procedimiento **sí puede modificar datos**, pero **no se usa dentro de un `SELECT`**: se llama solo con `EXEC`. Se comunica con quien lo llama de cuatro formas:
+
+        - **Parámetros de entrada**, por nombre (`@CustomerId = 1`) o por posición (`EXEC dbo.GetOrdersByCustomer 1`).
+        - **Parámetros `OUTPUT`**, para devolver valores sueltos.
+        - **El código de retorno** (`RETURN 0`), un entero que indica cómo terminó, por convención 0 si todo salió bien.
+        - Los **resultados** de los `SELECT` que contenga.
+
+        Algunos detalles:
+
+        - `SET NOCOUNT ON;` al principio evita el mensaje «(n rows affected)» de cada instrucción, que estorba a las aplicaciones.
+        - `CREATE PROCEDURE` también debe ir al principio de su lote, y todo lo que sigue hasta el siguiente `GO` forma parte del procedimiento.
+        - Para cambiarlo, `ALTER PROCEDURE` o `CREATE OR ALTER PROCEDURE`.
+        - Se puede dar permiso de `EXECUTE` sobre un procedimiento sin dar acceso a las tablas que usa.
+
+        Los pasos son capturados: predice cada salida.
+    basic:
+      title: Crear y llamar un procedimiento
+      text: |
+        Este procedimiento devuelve los pedidos de un cliente. Se llama dos veces: la primera con el parámetro por nombre, la segunda por posición.
+      predict:
+        question: ¿Qué devuelven las dos llamadas?
+        options:
+          - Dos resultados separados, uno con los pedidos 101 y 103 y otro con el 102.
+          - Un solo resultado con los tres pedidos.
+          - Un error en la segunda llamada, porque los parámetros por posición no están permitidos.
+          - Nada, porque un procedimiento solo guarda lógica y no devuelve filas.
+        explanation: |
+          Cada `EXEC` ejecuta el `SELECT` del procedimiento con su valor de `@CustomerId` y devuelve su propio resultado: el cliente 1 tiene los pedidos 101 y 103, y el cliente 2 el 102. Llamar por nombre es más legible y sobrevive a cambios en el orden de los parámetros; por posición es válido, pero frágil.
+    output:
+      title: OUTPUT y código de retorno
+      text: |
+        Este procedimiento cuenta los pedidos de un cliente y los devuelve por un parámetro `OUTPUT`, y además regresa un código: 1 si no hay ninguno, 0 si hay. Para recibirlos hay que decirlo en la llamada: `EXEC @status = ... @Count = @n OUTPUT`. Se llama con el cliente 1 y con el 9, que no tiene pedidos.
+      predict:
+        question: ¿Qué muestran los dos `SELECT`, en orden?
+        options:
+          - "`2` y `0`; luego `0` y `1`."
+          - "`2` y `1`; luego `0` y `0`."
+          - "`NULL` y `NULL` las dos veces, porque `OUTPUT` no devuelve nada fuera del procedimiento."
+          - Un error, porque un procedimiento no puede devolver un código de estado.
+        explanation: |
+          Para el cliente 1, `@Count` sale con 2 y el procedimiento llega al `RETURN 0`. Para el 9, la cuenta es 0 y el `IF` hace que regrese 1. Sin la palabra `OUTPUT` en la llamada, `@n` se habría quedado en `NULL`: el parámetro de salida hay que pedirlo en los dos lados, al crear el procedimiento y al llamarlo.
+    missing:
+      title: Un parámetro que falta
+      text: |
+        Un parámetro sin valor predeterminado es **obligatorio**. Este código crea un procedimiento con un parámetro y lo llama sin pasarle ninguno.
+      predict:
+        question: ¿Qué pasa?
+        options:
+          - Se ejecuta con `@CustomerId` en `NULL` y devuelve la fila.
+          - Da el error 201, porque el procedimiento espera un parámetro que no se le dio.
+          - Da el error 137, porque la variable `@CustomerId` no está declarada.
+          - Da el error 208, porque el procedimiento no existe.
+        explanation: |
+          El procedimiento no se ejecuta: SQL Server da el error 201, y el mensaje dice cuál es el parámetro que falta (`@CustomerId`). El número de línea sale en 0 porque el error ocurre al hacer la llamada, antes de entrar al procedimiento. Para que un parámetro sea opcional se le da un valor predeterminado: `@CustomerId int = NULL`.
+    transfer:
+      title: Un procedimiento con transacción
+      text: |
+        Aquí se junta lo que viste en las lecciones anteriores: `dbo.Transfer` valida el importe con `THROW`, abre una transacción, mueve el dinero y, si algo falla, deshace y vuelve a lanzar el error. Se llama tres veces: una con 200 (Ana tiene 500), una con 900 (no alcanza) y una con -5.
+      predict:
+        question: ¿Cómo quedan las cuentas al final?
+        options:
+          - Ana 300 y Luis 300, porque solo la primera llamada se aplicó.
+          - Ana 500 y Luis 100, porque una llamada que falla deshace también las anteriores.
+          - Ana 300 y Luis 1200, porque la de 900 abonó a Luis aunque no pudo descontarle a Ana.
+          - Ana 305 y Luis 295, porque la de -5 invirtió la transferencia.
+        explanation: |
+          La primera llamada confirma su transacción: Ana 300 y Luis 300. La de 900 viola la restricción `CHECK` (error 547): el `CATCH` deshace la transacción y `THROW;` repite el error, así que no cambia nada. La de -5 ni abre transacción: el `THROW` de la validación da el error 50001, un error **propio** con el número y el texto que tú elegiste. Cada llamada es independiente de las otras. (Los números de línea son los del cuerpo del procedimiento, no los del `EXEC`.)
+    quiz:
+      title: Función o procedimiento
+      text: |
+        Funciones y procedimientos son parecidos, pero no intercambiables.
+      question: ¿Cuál de estas cosas puede hacer un procedimiento almacenado y una función no?
+      options:
+        - Recibir parámetros.
+        - Modificar los datos de una tabla.
+        - Devolver un valor.
+        - Guardarse con un nombre en un esquema.
+      explanation: |
+        Las dos cosas reciben parámetros, devuelven algo y viven en un esquema. La diferencia está en los efectos: un procedimiento puede hacer `INSERT`, `UPDATE`, `DELETE` y manejar transacciones, y por eso se llama con `EXEC` y no dentro de una consulta; una función no puede modificar datos y por eso se puede usar dentro de un `SELECT`.
+en:
+  slug: stored-procedures
+  title: Stored procedures
+  summary: How to keep logic in the database with CREATE PROCEDURE, call it with EXEC, and return values with OUTPUT.
+  steps:
+    what:
+      title: Logic stored in the database
+      text: |
+        A **stored procedure** is a named block of T-SQL saved in the database. It's run with `EXEC`, takes parameters, and can do almost anything: query, modify data, open transactions, call other procedures.
+
+        ```tsql
+        CREATE PROCEDURE dbo.GetOrdersByCustomer
+            @CustomerId int
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            SELECT Id, Total FROM Orders WHERE CustomerId = @CustomerId;
+        END;
+        GO
+
+        EXEC dbo.GetOrdersByCustomer @CustomerId = 1;
+        ```
+
+        Compared with a function, a procedure **can modify data**, but it **isn't used inside a `SELECT`**: it's called only with `EXEC`. It communicates with its caller in four ways:
+
+        - **Input parameters**, by name (`@CustomerId = 1`) or by position (`EXEC dbo.GetOrdersByCustomer 1`).
+        - **`OUTPUT` parameters**, to return single values.
+        - **The return code** (`RETURN 0`), an integer that says how it ended, by convention 0 if everything went well.
+        - The **results** of the `SELECT` statements it contains.
+
+        A few details:
+
+        - `SET NOCOUNT ON;` at the start avoids the "(n rows affected)" message of each statement, which gets in applications' way.
+        - `CREATE PROCEDURE` must also go at the start of its batch, and everything after it until the next `GO` is part of the procedure.
+        - To change it, `ALTER PROCEDURE` or `CREATE OR ALTER PROCEDURE`.
+        - You can grant `EXECUTE` permission on a procedure without giving access to the tables it uses.
+
+        The steps are captured: predict each output.
+    basic:
+      title: Create and call a procedure
+      text: |
+        This procedure returns a customer's orders. It's called twice: the first time with the parameter by name, the second by position.
+      predict:
+        question: What do the two calls return?
+        options:
+          - Two separate results, one with orders 101 and 103 and another with 102.
+          - A single result with all three orders.
+          - An error on the second call, because parameters by position aren't allowed.
+          - Nothing, because a procedure only stores logic and doesn't return rows.
+        explanation: |
+          Each `EXEC` runs the procedure's `SELECT` with its own value of `@CustomerId` and returns its own result: customer 1 has orders 101 and 103, and customer 2 has 102. Calling by name is more readable and survives changes to the order of the parameters; by position is valid, but fragile.
+    output:
+      title: OUTPUT and the return code
+      text: |
+        This procedure counts a customer's orders and returns the count through an `OUTPUT` parameter, and also returns a code: 1 if there are none, 0 if there are. To receive them you have to say so in the call: `EXEC @status = ... @Count = @n OUTPUT`. It's called with customer 1 and with 9, who has no orders.
+      predict:
+        question: What do the two `SELECT` statements show, in order?
+        options:
+          - "`2` and `0`; then `0` and `1`."
+          - "`2` and `1`; then `0` and `0`."
+          - "`NULL` and `NULL` both times, because `OUTPUT` returns nothing outside the procedure."
+          - An error, because a procedure can't return a status code.
+        explanation: |
+          For customer 1, `@Count` comes out as 2 and the procedure reaches `RETURN 0`. For 9, the count is 0 and the `IF` makes it return 1. Without the word `OUTPUT` in the call, `@n` would have stayed `NULL`: the output parameter has to be requested on both sides, when creating the procedure and when calling it.
+    missing:
+      title: A missing parameter
+      text: |
+        A parameter without a default value is **required**. This code creates a procedure with one parameter and calls it without passing any.
+      predict:
+        question: What happens?
+        options:
+          - It runs with `@CustomerId` as `NULL` and returns the row.
+          - It fails with error 201, because the procedure expects a parameter that wasn't given.
+          - It fails with error 137, because the variable `@CustomerId` isn't declared.
+          - It fails with error 208, because the procedure doesn't exist.
+        explanation: |
+          The procedure doesn't run: SQL Server gives error 201, and the message says which parameter is missing (`@CustomerId`). The line number comes out as 0 because the error happens when the call is made, before entering the procedure. To make a parameter optional you give it a default value: `@CustomerId int = NULL`.
+    transfer:
+      title: A procedure with a transaction
+      text: |
+        Here everything from the previous lessons comes together: `dbo.Transfer` validates the amount with `THROW`, opens a transaction, moves the money and, if anything fails, rolls back and throws the error again. It's called three times: once with 200 (Ana has 500), once with 900 (not enough), and once with -5.
+      predict:
+        question: How do the accounts end up?
+        options:
+          - Ana 300 and Luis 300, because only the first call was applied.
+          - Ana 500 and Luis 100, because a failing call also undoes the earlier ones.
+          - Ana 300 and Luis 1200, because the 900 one credited Luis even though it couldn't debit Ana.
+          - Ana 305 and Luis 295, because the -5 one reversed the transfer.
+        explanation: |
+          The first call commits its transaction: Ana 300 and Luis 300. The 900 one violates the `CHECK` constraint (error 547): the `CATCH` rolls the transaction back and `THROW;` repeats the error, so nothing changes. The -5 one doesn't even open a transaction: the validation's `THROW` gives error 50001, an error **of your own** with the number and text you chose. Each call is independent of the others. (The line numbers are those of the procedure body, not of the `EXEC`.)
+    quiz:
+      title: Function or procedure
+      text: |
+        Functions and procedures are similar, but not interchangeable.
+      question: Which of these things can a stored procedure do and a function can't?
+      options:
+        - Take parameters.
+        - Modify the data of a table.
+        - Return a value.
+        - Be stored with a name in a schema.
+      explanation: |
+        Both take parameters, return something, and live in a schema. The difference is in the effects: a procedure can do `INSERT`, `UPDATE`, `DELETE`, and manage transactions, which is why it's called with `EXEC` and not inside a query; a function can't modify data, which is why it can be used inside a `SELECT`.

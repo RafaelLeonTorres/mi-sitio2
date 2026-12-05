@@ -1,0 +1,312 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: scalar
+      kind: captured
+      script: |
+        CREATE FUNCTION dbo.WithTax (@Amount decimal(10, 2))
+        RETURNS decimal(10, 2)
+        AS
+        BEGIN
+            RETURN @Amount * 1.16;
+        END;
+        GO
+        SELECT dbo.WithTax(100.00) AS Total, dbo.WithTax(19.99) AS Small;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [Total, Small]
+                rows:
+                  - ["116.00", "23.19"]
+            messages: []
+    - id: table-valued
+      kind: captured
+      script: |
+        CREATE TABLE Customers (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        CREATE TABLE Orders (Id int PRIMARY KEY, CustomerId int NOT NULL, Total decimal(10, 2) NOT NULL);
+        INSERT INTO Customers VALUES (1, N'Ana'), (2, N'Luis'), (3, N'María');
+        INSERT INTO Orders VALUES (101, 1, 518.00), (102, 2, 189.00), (103, 1, 95.00);
+        GO
+        CREATE FUNCTION dbo.OrdersOf (@CustomerId int)
+        RETURNS TABLE
+        AS
+        RETURN (SELECT Id, Total FROM Orders WHERE CustomerId = @CustomerId);
+        GO
+        SELECT Id, Total FROM dbo.OrdersOf(1) ORDER BY Id;
+        SELECT c.Name, o.Id, o.Total
+        FROM Customers AS c
+        CROSS APPLY dbo.OrdersOf(c.Id) AS o
+        ORDER BY c.Id, o.Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [101, "518.00"]
+                  - [103, "95.00"]
+              - columns: [Name, Id, Total]
+                rows:
+                  - ["Ana", 101, "518.00"]
+                  - ["Ana", 103, "95.00"]
+                  - ["Luis", 102, "189.00"]
+            messages: []
+    - id: schema
+      kind: captured
+      script: |
+        CREATE FUNCTION dbo.WithTax (@Amount decimal(10, 2))
+        RETURNS decimal(10, 2)
+        AS
+        BEGIN
+            RETURN @Amount * 1.16;
+        END;
+        GO
+        SELECT WithTax(100.00) AS Total;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 195, level: 15, state: 10, line: 1, text: "'WithTax' is not a recognized built-in function name." }
+    - id: side-effects
+      kind: captured
+      script: |
+        CREATE TABLE AuditLog (Id int IDENTITY(1, 1) PRIMARY KEY, Message nvarchar(50) NOT NULL);
+        GO
+        CREATE FUNCTION dbo.Discount (@Price decimal(10, 2))
+        RETURNS decimal(10, 2)
+        AS
+        BEGIN
+            INSERT INTO AuditLog (Message) VALUES (N'Discount calculated');
+            RETURN @Price * 0.90;
+        END;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 443, level: 16, state: 15, line: 5, text: "Invalid use of a side-effecting operator 'INSERT' within a function." }
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: funciones
+  title: Funciones
+  summary: Cómo crear funciones escalares y de tabla con CREATE FUNCTION y usarlas dentro de una consulta.
+  steps:
+    what:
+      title: Funciones que tú escribes
+      text: |
+        SQL Server trae muchas funciones (`LEN`, `DATEADD`, `ISNULL`...), y también te deja escribir las tuyas. Una **función definida por el usuario** recibe parámetros, calcula algo y lo devuelve, y se usa **dentro de una consulta**, igual que las funciones integradas.
+
+        Hay tres clases:
+
+        - **Escalar:** devuelve un solo valor (`RETURNS decimal(10, 2)`). Se usa donde cabe una expresión: en el `SELECT`, el `WHERE`, una columna calculada.
+        - **De tabla en línea:** devuelve una tabla y su cuerpo es una sola consulta (`RETURNS TABLE AS RETURN (SELECT ...)`). Se usa en el `FROM`, y es como una **vista con parámetros**.
+        - **De tabla de varias instrucciones:** arma la tabla con `INSERT` dentro de una variable de tabla. Es la más flexible y la menos eficiente.
+
+        ```tsql
+        CREATE FUNCTION dbo.WithTax (@Amount decimal(10, 2))
+        RETURNS decimal(10, 2)
+        AS
+        BEGIN
+            RETURN @Amount * 1.16;
+        END;
+        GO
+        SELECT Id, dbo.WithTax(Total) AS TotalWithTax FROM Orders;
+        ```
+
+        Lo que debes saber:
+
+        - Las funciones definidas por el usuario se llaman **con el nombre del esquema** (`dbo.WithTax`).
+        - Una función **no puede modificar datos** ni tener efectos fuera de ella: nada de `INSERT`, `UPDATE` o `DELETE` sobre tablas.
+        - Una función escalar que consulta tablas se ejecuta **una vez por fila**, y eso puede volver lenta una consulta grande. Desde SQL Server 2019, algunas se "incrustan" en la consulta y mejoran; una función de tabla en línea casi siempre rinde mejor.
+
+        Estos pasos son capturados: la creación de funciones necesita un SQL Server de verdad. Predice cada salida.
+    scalar:
+      title: Una función escalar
+      text: |
+        La función `dbo.WithTax` recibe un importe y devuelve ese importe más 16 % de impuesto, como `decimal(10, 2)`. Se crea en su propio lote (`CREATE FUNCTION` también debe ser la primera instrucción del lote) y se llama en el siguiente, con 100.00 y con 19.99.
+      predict:
+        question: ¿Qué devuelve el `SELECT`?
+        options:
+          - "`116.00` y `23.19`: el tipo de la función redondea a dos decimales."
+          - "`116.00` y `23.18`: el tipo de la función corta los decimales sobrantes."
+          - "`116.0000` y `23.1884`: la función conserva todos los decimales."
+          - Un error de tipos, porque `1.16` no es un `decimal(10, 2)`.
+        explanation: |
+          19.99 por 1.16 da 23.1884, y como la función declara `RETURNS decimal(10, 2)`, el resultado se convierte a ese tipo y redondea: 23.19. Al convertir un decimal a otro con menos cifras, SQL Server redondea, no trunca. El tipo que declaras en `RETURNS` es el que ve quien llama.
+    table-valued:
+      title: Una función de tabla en línea
+      text: |
+        `dbo.OrdersOf` devuelve los pedidos de un cliente: su cuerpo es una sola consulta, sin `BEGIN ... END`. Como devuelve una tabla, se usa en el `FROM`. El primer `SELECT` la llama con un cliente fijo; el segundo la combina con `CROSS APPLY`, que ya conoces del módulo de uniones, para llamarla una vez por cada cliente.
+      predict:
+        question: En el resultado del `CROSS APPLY`, ¿aparece María, que no tiene pedidos?
+        options:
+          - Sí, con `NULL` en `Id` y en `Total`.
+          - No, porque `CROSS APPLY` descarta los clientes para los que la función no devuelve filas.
+          - No, porque da un error al llamar la función con un cliente sin pedidos.
+          - Sí, con `0` en `Total`.
+        explanation: |
+          `CROSS APPLY` funciona como un `INNER JOIN`: si la función no devuelve filas para un cliente, ese cliente desaparece. Aparecen Ana con sus dos pedidos y Luis con uno. Para conservar a María con valores `NULL`, se usa `OUTER APPLY`. Esto convierte a la función de tabla en línea en la forma de "una consulta con parámetros" que se aplica fila por fila.
+    schema:
+      title: El esquema es obligatorio
+      text: |
+        Esta es la equivocación más frecuente con las funciones escalares. La función `dbo.WithTax` existe, pero la consulta la llama sin el esquema.
+      predict:
+        question: ¿Qué pasa con `SELECT WithTax(100.00)`?
+        options:
+          - Devuelve `116.00`, porque `dbo` es el esquema predeterminado.
+          - Da el error 195, porque `WithTax` se busca entre las funciones integradas.
+          - Da el error 208, porque la tabla `WithTax` no existe.
+          - Devuelve `NULL`.
+        explanation: |
+          Sin esquema, SQL Server busca `WithTax` solo entre sus **funciones integradas**, no la encuentra y da el error 195: «'WithTax' is not a recognized built-in function name». Para las funciones de usuario escalares el esquema siempre es parte del nombre: `dbo.WithTax(100.00)`.
+    side-effects:
+      title: Una función no cambia datos
+      text: |
+        Una función debe poder usarse dentro de una consulta sin que la consulta cambie nada por su culpa. Por eso SQL Server no deja que una función modifique tablas. Este código intenta crear una función que registra cada llamada con un `INSERT`.
+      predict:
+        question: ¿Qué pasa al crear la función?
+        options:
+          - Se crea, y el `INSERT` corre cada vez que alguien la llama.
+          - Da el error 443, porque el `INSERT` no está permitido dentro de una función.
+          - Se crea, pero el `INSERT` se ignora al ejecutarla.
+          - Da el error 102, porque `RETURN` debe ser la primera instrucción.
+        explanation: |
+          SQL Server rechaza la función al crearla, con el error 443: «Invalid use of a side-effecting operator 'INSERT' within a function». Si necesitas cambiar datos, usa un procedimiento almacenado, que es el tema del paso siguiente.
+    quiz:
+      title: Una vista con parámetros
+      text: |
+        Necesitas "una vista" que reciba el número de un cliente y devuelva sus pedidos, para usarla en el `FROM`.
+      question: ¿Qué objeto es la mejor opción?
+      options:
+        - Una vista, con un parámetro en su `WHERE`.
+        - Una función escalar que devuelve el total de los pedidos.
+        - Una función de tabla en línea.
+        - Un procedimiento almacenado, llamado desde el `FROM`.
+      explanation: |
+        Una vista no recibe parámetros. Una función escalar devuelve un solo valor, no una tabla. Un procedimiento puede devolver filas, pero no se puede usar en el `FROM` de otra consulta. La función de tabla en línea reúne las dos cosas: recibe parámetros y se usa en el `FROM`, y como su cuerpo es una sola consulta, SQL Server la optimiza igual que una vista.
+en:
+  slug: functions
+  title: Functions
+  summary: How to create scalar and table functions with CREATE FUNCTION and use them inside a query.
+  steps:
+    what:
+      title: Functions you write
+      text: |
+        SQL Server comes with many functions (`LEN`, `DATEADD`, `ISNULL`...), and it also lets you write your own. A **user-defined function** takes parameters, calculates something, and returns it, and it's used **inside a query**, just like the built-in ones.
+
+        There are three kinds:
+
+        - **Scalar:** returns a single value (`RETURNS decimal(10, 2)`). It's used wherever an expression fits: in the `SELECT`, the `WHERE`, a computed column.
+        - **Inline table-valued:** returns a table and its body is a single query (`RETURNS TABLE AS RETURN (SELECT ...)`). It's used in the `FROM`, and it's like a **view with parameters**.
+        - **Multi-statement table-valued:** builds the table with `INSERT` statements into a table variable. It's the most flexible and the least efficient.
+
+        ```tsql
+        CREATE FUNCTION dbo.WithTax (@Amount decimal(10, 2))
+        RETURNS decimal(10, 2)
+        AS
+        BEGIN
+            RETURN @Amount * 1.16;
+        END;
+        GO
+        SELECT Id, dbo.WithTax(Total) AS TotalWithTax FROM Orders;
+        ```
+
+        What you should know:
+
+        - User-defined functions are called **with the schema name** (`dbo.WithTax`).
+        - A function **can't modify data** or have effects outside itself: no `INSERT`, `UPDATE`, or `DELETE` on tables.
+        - A scalar function that queries tables runs **once per row**, and that can make a large query slow. Since SQL Server 2019, some are "inlined" into the query and improve; an inline table-valued function almost always performs better.
+
+        These steps are captured: creating functions needs a real SQL Server. Predict each output.
+    scalar:
+      title: A scalar function
+      text: |
+        The function `dbo.WithTax` takes an amount and returns that amount plus 16 % tax, as `decimal(10, 2)`. It's created in its own batch (`CREATE FUNCTION` must also be the first statement in the batch) and called in the next one, with 100.00 and with 19.99.
+      predict:
+        question: What does the `SELECT` return?
+        options:
+          - "`116.00` and `23.19`: the function's type rounds to two decimals."
+          - "`116.00` and `23.18`: the function's type cuts off the extra decimals."
+          - "`116.0000` and `23.1884`: the function keeps all the decimals."
+          - A type error, because `1.16` isn't a `decimal(10, 2)`.
+        explanation: |
+          19.99 times 1.16 is 23.1884, and since the function declares `RETURNS decimal(10, 2)`, the result is converted to that type and rounded: 23.19. When converting a decimal to another with fewer digits, SQL Server rounds, it doesn't truncate. The type you declare in `RETURNS` is the one the caller sees.
+    table-valued:
+      title: An inline table-valued function
+      text: |
+        `dbo.OrdersOf` returns a customer's orders: its body is a single query, with no `BEGIN ... END`. Since it returns a table, it's used in the `FROM`. The first `SELECT` calls it with a fixed customer; the second combines it with `CROSS APPLY`, which you know from the joins module, to call it once for each customer.
+      predict:
+        question: In the `CROSS APPLY` result, does María, who has no orders, appear?
+        options:
+          - Yes, with `NULL` in `Id` and in `Total`.
+          - No, because `CROSS APPLY` discards the customers for whom the function returns no rows.
+          - No, because it fails when the function is called with a customer who has no orders.
+          - Yes, with `0` in `Total`.
+        explanation: |
+          `CROSS APPLY` works like an `INNER JOIN`: if the function returns no rows for a customer, that customer disappears. Ana appears with her two orders and Luis with one. To keep María with `NULL` values, you use `OUTER APPLY`. This makes the inline table-valued function the "query with parameters" that gets applied row by row.
+    schema:
+      title: The schema is required
+      text: |
+        This is the most frequent mistake with scalar functions. The function `dbo.WithTax` exists, but the query calls it without the schema.
+      predict:
+        question: What happens with `SELECT WithTax(100.00)`?
+        options:
+          - It returns `116.00`, because `dbo` is the default schema.
+          - It fails with error 195, because `WithTax` is looked up among the built-in functions.
+          - It fails with error 208, because the table `WithTax` doesn't exist.
+          - It returns `NULL`.
+        explanation: |
+          Without a schema, SQL Server looks for `WithTax` only among its **built-in functions**, doesn't find it, and fails with error 195: "'WithTax' is not a recognized built-in function name". For scalar user functions, the schema is always part of the name: `dbo.WithTax(100.00)`.
+    side-effects:
+      title: A function doesn't change data
+      text: |
+        A function must be usable inside a query without the query changing anything because of it. That's why SQL Server doesn't let a function modify tables. This code tries to create a function that logs every call with an `INSERT`.
+      predict:
+        question: What happens when the function is created?
+        options:
+          - It's created, and the `INSERT` runs every time someone calls it.
+          - It fails with error 443, because the `INSERT` isn't allowed inside a function.
+          - It's created, but the `INSERT` is ignored when it runs.
+          - It fails with error 102, because `RETURN` must be the first statement.
+        explanation: |
+          SQL Server rejects the function when it's created, with error 443: "Invalid use of a side-effecting operator 'INSERT' within a function". If you need to change data, use a stored procedure, which is the topic of the next lesson.
+    quiz:
+      title: A view with parameters
+      text: |
+        You need "a view" that takes a customer number and returns their orders, to use in the `FROM`.
+      question: Which object is the best option?
+      options:
+        - A view, with a parameter in its `WHERE`.
+        - A scalar function that returns the total of the orders.
+        - An inline table-valued function.
+        - A stored procedure, called from the `FROM`.
+      explanation: |
+        A view doesn't take parameters. A scalar function returns a single value, not a table. A procedure can return rows, but it can't be used in the `FROM` of another query. The inline table-valued function brings both together: it takes parameters and is used in the `FROM`, and since its body is a single query, SQL Server optimizes it just like a view.

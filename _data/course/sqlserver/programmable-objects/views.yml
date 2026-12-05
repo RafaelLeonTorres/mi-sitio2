@@ -1,0 +1,333 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: create
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders]
+      starter: |
+        -- Create the view dbo.ShippedOrders.
+      solution: |
+        CREATE VIEW dbo.ShippedOrders AS
+        SELECT Id, CustomerId, Total
+        FROM Orders
+        WHERE Status = 'shipped';
+      check: table
+      verify: |
+        SELECT Id, CustomerId, Total FROM ShippedOrders ORDER BY Id;
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Status, Total]
+              rows: [[1, 7, shipped, 40.00], [2, 8, pending, 15.50], [3, 7, shipped, 12.25], [4, 9, cancelled, 99.00]]
+    - id: join
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Customers, Orders]
+      starter: |
+        CREATE VIEW dbo.CustomerTotals AS
+        SELECT c.Name AS CustomerName, COUNT(*) AS OrderCount, SUM(o.Total) AS TotalSpent
+        FROM Customers AS c
+        JOIN Orders AS o ON o.CustomerId = c.Id
+        GROUP BY c.Name;
+      solution: |
+        CREATE VIEW dbo.CustomerTotals AS
+        SELECT c.Name AS CustomerName, COUNT(*) AS OrderCount, SUM(o.Total) AS TotalSpent
+        FROM Customers AS c
+        JOIN Orders AS o ON o.CustomerId = c.Id
+        WHERE o.Status <> 'cancelled'
+        GROUP BY c.Name;
+      check: table
+      verify: |
+        SELECT CustomerName, OrderCount, TotalSpent FROM CustomerTotals ORDER BY CustomerName;
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Beto], [2, Carla], [3, Dani]]
+            Orders:
+              columns: [Id, CustomerId, Status, Total]
+              rows: [[10, 1, shipped, 30.00], [11, 1, cancelled, 500.00], [12, 2, pending, 20.00], [13, 2, shipped, 5.50]]
+    - id: star
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee'), (2, N'Tea');
+        GO
+        CREATE VIEW dbo.AllProducts
+        AS
+        SELECT * FROM Products;
+        GO
+        ALTER TABLE Products ADD Price decimal(10, 2) NULL;
+        GO
+        SELECT * FROM dbo.AllProducts ORDER BY Id;
+        GO
+        EXEC sp_refreshview N'dbo.AllProducts';
+        GO
+        SELECT * FROM dbo.AllProducts ORDER BY Id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name]
+                rows:
+                  - [1, "Coffee"]
+                  - [2, "Tea"]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name, Price]
+                rows:
+                  - [1, "Coffee", null]
+                  - [2, "Tea", null]
+            messages: []
+    - id: check-option
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 189.00), (2, N'Tea', 95.00);
+        GO
+        CREATE VIEW dbo.CheapProducts
+        AS
+        SELECT Id, Name, Price
+        FROM Products
+        WHERE Price < 100
+        WITH CHECK OPTION;
+        GO
+        INSERT INTO dbo.CheapProducts (Id, Name, Price) VALUES (3, N'Grinder', 599.00);
+        SELECT Id, Name, Price FROM Products ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name, Price]
+                rows:
+                  - [1, "Coffee", "189.00"]
+                  - [2, "Tea", "95.00"]
+            messages:
+              - { number: 550, level: 16, state: 1, line: 1, text: "The attempted insert or update failed because the target view either specifies WITH CHECK OPTION or spans a view that specifies WITH CHECK OPTION and one or more rows resulting from the operation did not qualify under the CHECK OPTION constraint." }
+              - { text: "The statement has been terminated." }
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: vistas
+  title: Vistas
+  summary: Cómo guardar una consulta con nombre con CREATE VIEW y usarla como si fuera una tabla.
+  steps:
+    what:
+      title: Una consulta con nombre
+      text: |
+        Una **vista** es una consulta guardada en la base de datos con un nombre. No guarda filas: cada vez que la consultas, SQL Server ejecuta la consulta que contiene y te da su resultado, siempre al día. Se usa como una tabla en el `FROM`.
+
+        ```tsql
+        CREATE VIEW dbo.ShippedOrders
+        AS
+        SELECT Id, CustomerId, Total
+        FROM Orders
+        WHERE Status = 'shipped';
+        GO
+
+        SELECT * FROM dbo.ShippedOrders WHERE Total > 100;
+        ```
+
+        Para qué sirven:
+
+        - **Simplificar:** una consulta larga, con varios `JOIN`, se escribe una vez y todos la usan por su nombre.
+        - **Proteger:** puedes dar permiso sobre la vista y no sobre las tablas, para mostrar solo ciertas columnas o filas.
+        - **Mantener un contrato:** si cambia la estructura de las tablas, se reescribe la vista y quien la consulta sigue viendo las mismas columnas.
+
+        Lo que debes saber:
+
+        - `CREATE VIEW` debe ser **la primera instrucción de su lote** (error 111 si no): por eso va separada por `GO`.
+        - Para cambiarla, `ALTER VIEW`; para quitarla, `DROP VIEW`.
+        - Una vista **no puede llevar `ORDER BY`**, salvo con `TOP` o `OFFSET`: da el error 1033. El orden se pide en la consulta que lee la vista.
+        - Las vistas sencillas, de una sola tabla, también aceptan `INSERT`, `UPDATE` y `DELETE`, que pasan a la tabla.
+
+        Las vistas son lo único de esta lección que corre en el navegador: los dos primeros ejercicios son ejecutables. Los otros dos pasos son capturados.
+    create:
+      title: Crear una vista
+      text: |
+        La tabla `Orders` tiene pedidos con distintos estados. Quieres una vista que muestre solo los pedidos enviados, para que quien la use no tenga que acordarse del filtro.
+      instructions: |
+        Crea la vista `dbo.ShippedOrders` con las columnas `Id`, `CustomerId` y `Total` de los pedidos cuyo `Status` es `'shipped'`.
+      hints:
+        - Una vista se crea con `CREATE VIEW nombre AS` seguido de una consulta `SELECT`.
+        - La consulta es `SELECT Id, CustomerId, Total FROM Orders WHERE Status = 'shipped'`.
+        - La vista completa es `CREATE VIEW dbo.ShippedOrders AS SELECT Id, CustomerId, Total FROM Orders WHERE Status = 'shipped';`.
+      explanation: |
+        La vista no copió ninguna fila: guarda la consulta. Si mañana se envía otro pedido, aparecerá en `dbo.ShippedOrders` sin que hagas nada. Se consulta con `SELECT ... FROM dbo.ShippedOrders` como si fuera una tabla.
+      failure: La vista debe existir con esas tres columnas y solo los pedidos con estado `shipped`.
+    join:
+      title: Una vista con JOIN y GROUP BY
+      text: |
+        Las vistas valen más cuanto más complicada es la consulta que esconden. Esta vista resume cuánto ha comprado cada cliente, uniendo `Customers` con `Orders`. El código inicial ya la crea, pero cuenta también los pedidos cancelados.
+      instructions: |
+        Cambia la vista `dbo.CustomerTotals` para que no cuente los pedidos con `Status` igual a `'cancelled'`.
+      hints:
+        - Hace falta un filtro `WHERE` antes del `GROUP BY`.
+        - El filtro es `WHERE o.Status <> 'cancelled'`.
+        - Pon el `WHERE` entre el `JOIN` y el `GROUP BY`.
+      explanation: |
+        El `WHERE` va antes del `GROUP BY` porque filtra las filas antes de agruparlas: los pedidos cancelados no suman ni cuentan. Quien consulte `dbo.CustomerTotals` ve el resumen listo, sin saber que detrás hay un `JOIN` y una agrupación.
+      failure: Cada cliente debe sumar y contar solo sus pedidos que no están cancelados.
+    star:
+      title: El SELECT * que se queda corto
+      text: |
+        Una vista guarda **las columnas que existían cuando se creó**. Este código crea una vista con `SELECT *`, agrega después una columna a la tabla y consulta la vista dos veces: antes y después de llamar a `sp_refreshview`, que vuelve a leer la definición.
+      predict:
+        question: Después del `ALTER TABLE`, ¿qué columnas devuelve el primer `SELECT * FROM dbo.AllProducts`?
+        options:
+          - "`Id` y `Name`, las que tenía la tabla al crear la vista."
+          - "`Id`, `Name` y `Price`, porque `SELECT *` siempre trae todas."
+          - Un error, porque la vista quedó desactualizada.
+          - Solo `Price`, la columna nueva.
+        explanation: |
+          El `*` se expande a la lista de columnas al **crear** la vista, y esa lista queda guardada. La columna `Price` no aparece hasta que se actualiza la vista con `sp_refreshview` o `ALTER VIEW`, como muestra el segundo `SELECT`. Por eso es mejor escribir las columnas una por una en una vista.
+    check-option:
+      title: WITH CHECK OPTION
+      text: |
+        A través de una vista sencilla también se puede escribir. Esta vista muestra solo los productos de menos de 100 y se declara `WITH CHECK OPTION`, que obliga a que cada fila que se inserte o cambie por la vista siga cumpliendo su filtro. El código intenta insertar un producto de 599.
+      predict:
+        question: ¿Qué pasa con el `INSERT`?
+        options:
+          - Inserta el producto en `Products`; la vista simplemente no lo muestra.
+          - Da el error 550, porque la fila no cumple el filtro de la vista.
+          - Inserta el producto con `Price` en `NULL`.
+          - Da el error 208, porque no se puede insertar a través de una vista.
+        explanation: |
+          `WITH CHECK OPTION` rechaza el `INSERT` con el error 550, y `Products` se queda con sus dos filas. Sin esa opción, SQL Server inserta la fila en la tabla y la vista simplemente no la muestra, porque no pasa su filtro: el dato queda guardado y desaparece de la vista.
+    quiz:
+      title: ORDER BY en una vista
+      text: |
+        Una vista es una consulta guardada, y una consulta no promete ningún orden a menos que se le pida.
+      question: ¿Qué pasa con `CREATE VIEW dbo.ByPrice AS SELECT Id, Price FROM Products ORDER BY Price;`?
+      options:
+        - Se crea, y la vista siempre devuelve las filas ordenadas por precio.
+        - Se crea, pero el orden no está garantizado al consultarla.
+        - Da el error 1033 al crearla, porque una vista no puede llevar `ORDER BY` sin `TOP` ni `OFFSET`.
+        - Se crea, y el orden se aplica solo cuando se consulta con `SELECT *`.
+      explanation: |
+        SQL Server lo rechaza al crear la vista con el error 1033, para que nadie dependa de un orden que no existe. El orden se pide donde se lee: `SELECT Id, Price FROM dbo.ByPrice ORDER BY Price;`.
+en:
+  slug: views
+  title: Views
+  summary: How to save a named query with CREATE VIEW and use it as if it were a table.
+  steps:
+    what:
+      title: A named query
+      text: |
+        A **view** is a query saved in the database under a name. It doesn't store rows: every time you query it, SQL Server runs the query it contains and gives you its result, always up to date. You use it like a table in the `FROM`.
+
+        ```tsql
+        CREATE VIEW dbo.ShippedOrders
+        AS
+        SELECT Id, CustomerId, Total
+        FROM Orders
+        WHERE Status = 'shipped';
+        GO
+
+        SELECT * FROM dbo.ShippedOrders WHERE Total > 100;
+        ```
+
+        What they're for:
+
+        - **Simplifying:** a long query, with several `JOIN` clauses, is written once and everyone uses it by name.
+        - **Protecting:** you can grant permission on the view and not on the tables, to show only certain columns or rows.
+        - **Keeping a contract:** if the structure of the tables changes, the view is rewritten and whoever queries it keeps seeing the same columns.
+
+        What you should know:
+
+        - `CREATE VIEW` must be **the first statement in its batch** (error 111 if not): that's why it's separated with `GO`.
+        - To change it, `ALTER VIEW`; to remove it, `DROP VIEW`.
+        - A view **can't have an `ORDER BY`**, except with `TOP` or `OFFSET`: it gives error 1033. The order is requested in the query that reads the view.
+        - Simple views, over a single table, also accept `INSERT`, `UPDATE`, and `DELETE`, which pass through to the table.
+
+        Views are the only thing in this lesson that runs in the browser: the first two exercises are executable. The other two steps are captured.
+    create:
+      title: Create a view
+      text: |
+        The `Orders` table has orders in different states. You want a view that shows only the shipped orders, so whoever uses it doesn't have to remember the filter.
+      instructions: |
+        Create the view `dbo.ShippedOrders` with the `Id`, `CustomerId`, and `Total` columns of the orders whose `Status` is `'shipped'`.
+      hints:
+        - A view is created with `CREATE VIEW name AS` followed by a `SELECT` query.
+        - The query is `SELECT Id, CustomerId, Total FROM Orders WHERE Status = 'shipped'`.
+        - The whole view is `CREATE VIEW dbo.ShippedOrders AS SELECT Id, CustomerId, Total FROM Orders WHERE Status = 'shipped';`.
+      explanation: |
+        The view didn't copy any rows: it stores the query. If another order ships tomorrow, it will show up in `dbo.ShippedOrders` without you doing anything. You query it with `SELECT ... FROM dbo.ShippedOrders` as if it were a table.
+      failure: The view must exist with those three columns and only the orders with the `shipped` status.
+    join:
+      title: A view with JOIN and GROUP BY
+      text: |
+        Views are worth more the more complicated the query they hide. This view summarizes how much each customer has bought, joining `Customers` with `Orders`. The starter code already creates it, but it also counts the cancelled orders.
+      instructions: |
+        Change the view `dbo.CustomerTotals` so it doesn't count the orders whose `Status` equals `'cancelled'`.
+      hints:
+        - You need a `WHERE` filter before the `GROUP BY`.
+        - The filter is `WHERE o.Status <> 'cancelled'`.
+        - Put the `WHERE` between the `JOIN` and the `GROUP BY`.
+      explanation: |
+        The `WHERE` goes before the `GROUP BY` because it filters the rows before they're grouped: cancelled orders neither add up nor count. Whoever queries `dbo.CustomerTotals` sees the finished summary, without knowing there's a `JOIN` and a grouping behind it.
+      failure: Each customer must add up and count only their orders that aren't cancelled.
+    star:
+      title: The SELECT * that falls short
+      text: |
+        A view stores **the columns that existed when it was created**. This code creates a view with `SELECT *`, then adds a column to the table and queries the view twice: before and after calling `sp_refreshview`, which reads the definition again.
+      predict:
+        question: After the `ALTER TABLE`, which columns does the first `SELECT * FROM dbo.AllProducts` return?
+        options:
+          - "`Id` and `Name`, the ones the table had when the view was created."
+          - "`Id`, `Name`, and `Price`, because `SELECT *` always brings them all."
+          - An error, because the view is out of date.
+          - Only `Price`, the new column.
+        explanation: |
+          The `*` is expanded into the list of columns when the view is **created**, and that list is stored. The `Price` column doesn't appear until the view is updated with `sp_refreshview` or `ALTER VIEW`, as the second `SELECT` shows. That's why it's better to write the columns one by one in a view.
+    check-option:
+      title: WITH CHECK OPTION
+      text: |
+        You can also write through a simple view. This view shows only the products under 100 and is declared `WITH CHECK OPTION`, which forces every row inserted or changed through the view to keep meeting its filter. The code tries to insert a product that costs 599.
+      predict:
+        question: What happens with the `INSERT`?
+        options:
+          - It inserts the product into `Products`; the view just doesn't show it.
+          - It fails with error 550, because the row doesn't meet the view's filter.
+          - It inserts the product with `Price` as `NULL`.
+          - It fails with error 208, because you can't insert through a view.
+        explanation: |
+          `WITH CHECK OPTION` rejects the `INSERT` with error 550, and `Products` keeps its two rows. Without that option, SQL Server inserts the row into the table and the view simply doesn't show it, because it doesn't pass its filter: the data is stored and disappears from the view.
+    quiz:
+      title: ORDER BY in a view
+      text: |
+        A view is a saved query, and a query promises no order unless one is requested.
+      question: What happens with `CREATE VIEW dbo.ByPrice AS SELECT Id, Price FROM Products ORDER BY Price;`?
+      options:
+        - It's created, and the view always returns the rows ordered by price.
+        - It's created, but the order isn't guaranteed when you query it.
+        - It fails with error 1033 when you create it, because a view can't have an `ORDER BY` without `TOP` or `OFFSET`.
+        - It's created, and the order applies only when you query it with `SELECT *`.
+      explanation: |
+        SQL Server rejects it when the view is created, with error 1033, so nobody depends on an order that doesn't exist. The order is requested where the view is read: `SELECT Id, Price FROM dbo.ByPrice ORDER BY Price;`.
