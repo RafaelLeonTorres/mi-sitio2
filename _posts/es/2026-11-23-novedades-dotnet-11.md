@@ -1,6 +1,7 @@
 ---
 title: "Novedades de .NET 11 y C# 15 con ejemplos: uniones, jerarquías cerradas y runtime async"
-description: "Lo nuevo de .NET 11, la versión más reciente: uniones y jerarquías cerradas en C# 15, runtime async, Zstandard, FullJoin en LINQ, validación asíncrona y qué revisar antes de migrar. Los ejemplos se compilaron con el SDK 11."
+seo_title: "Novedades de .NET 11 y C# 15 con ejemplos"
+description: "Lo nuevo de .NET 11 y C# 15 con ejemplos compilados: uniones, jerarquías cerradas, runtime async, Zstandard, FullJoin y qué revisar al migrar."
 lang: es
 locale: es_MX
 ref: novedades-dotnet-11

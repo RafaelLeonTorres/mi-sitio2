@@ -1,0 +1,306 @@
+shared:
+  minutes: 12
+  steps:
+    - id: one-value
+      kind: read
+    - id: above-average
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Products]
+      starter: |
+        SELECT Name, Price FROM Products;
+      solution: |
+        SELECT Name, Price FROM Products WHERE Price > (SELECT AVG(Price) FROM Products);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, Price]
+              rows: [[1, A-1, Uno, 10], [2, A-2, Dos, 20], [3, A-3, Tres, 60]]
+    - id: from-cheapest
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Products]
+      starter: |
+        SELECT Name, Price FROM Products;
+      solution: |
+        SELECT Name, Price - (SELECT MIN(Price) FROM Products) AS AboveCheapest FROM Products;
+      check: rows
+      names: [Name, AboveCheapest]
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, Price]
+              rows: [[1, A-1, Uno, 10], [2, A-2, Dos, 25]]
+    - id: no-rows
+      kind: choice
+      answer: 1
+    - id: too-many
+      kind: captured
+      script: |
+        CREATE TABLE Prices (Item nvarchar(20), Price decimal(10, 2));
+        INSERT INTO Prices VALUES (N'Tea', 59), (N'Coffee', 189);
+        SELECT Item FROM Prices WHERE Price = (SELECT Price FROM Prices);
+        SELECT Item FROM Prices WHERE Price = (SELECT MAX(Price) FROM Prices);
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Item]
+                rows: []
+              - columns: [Item]
+                rows:
+                  - ["Coffee"]
+            messages:
+              - { number: 512, level: 16, state: 1, line: 3, text: "Subquery returned more than 1 value. This is not permitted when the subquery follows =, !=, <, <= , >, >= or when the subquery is used as an expression." }
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show the most recent order: its Id and its Total.
+      solution: |
+        SELECT Id, Total FROM Orders WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, OrderDate, Total]
+              rows: [[1, "2026-01-01 08:00:00", 10], [2, "2026-03-01 08:00:00", 20], [3, "2026-02-01 08:00:00", 30]]
+es:
+  slug: subconsultas-escalares
+  title: Subconsultas escalares
+  summary: Una consulta dentro de otra que devuelve un solo valor, para comparar o para mostrar.
+  steps:
+    one-value:
+      title: Un valor que sale de otra consulta
+      text: |
+        Una **subconsulta escalar** es un `SELECT` entre paréntesis que devuelve **una fila con una columna**: un solo valor. Donde cabe un número o un texto, cabe ella. Por ejemplo, para quedarte con los productos que cuestan más que el promedio:
+
+        ```sql
+        SELECT Name, Price
+        FROM Products
+        WHERE Price > (SELECT AVG(Price) FROM Products)
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Café de Veracruz 1 kg | 329.00
+         Prensa francesa       | 449.00
+         Molino manual         | 599.00
+        (3 filas)
+        ```
+
+        La subconsulta se calcula primero y su valor (aquí, 286.67) entra en la comparación. También puede ir en la lista del `SELECT`, y entonces se repite en cada fila:
+
+        ```sql
+        SELECT Name, Price, (SELECT MAX(Price) FROM Products) AS HighestPrice
+        FROM Products
+        WHERE CategoryId = 2
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price | HighestPrice
+        -----------------------+-------+--------------
+         Té verde 100 g        | 95.00 |       599.00
+         Té de manzanilla 50 g | 59.00 |       599.00
+        (2 filas)
+        ```
+
+        Fíjate que la subconsulta de la lista mira **todos** los productos, no solo los de la categoría 2.
+    above-average:
+      title: Por encima del promedio
+      text: |
+        La consulta de abajo muestra todos los productos. Falta quedarse con los caros.
+      instructions: |
+        Muestra el nombre y el precio de los productos que cuestan más que el precio promedio de todos.
+      hints:
+        - El promedio se calcula con `AVG(Price)` sobre `Products`.
+        - Ese promedio va entre paréntesis, como subconsulta, a la derecha del `>`.
+        - La consulta completa es `SELECT Name, Price FROM Products WHERE Price > (SELECT AVG(Price) FROM Products);`.
+      explanation: |
+        El promedio de los productos de ejemplo es 286.67, y solo tres cuestan más. No puedes escribir `Price > AVG(Price)` directo: un agregado no cabe en el `WHERE`, por eso se calcula en una subconsulta.
+      failure: Solo los productos con un precio mayor que el promedio.
+    from-cheapest:
+      title: Cuánto más que el más barato
+      text: |
+        Una subconsulta escalar también cabe dentro de una expresión de la lista del `SELECT`.
+      instructions: |
+        Muestra el nombre de cada producto (`Name`) y cuánto más cuesta que el producto más barato (`AboveCheapest`).
+      hints:
+        - El precio más barato es `MIN(Price)`, calculado en una subconsulta.
+        - Réstalo del precio de cada fila.
+        - La consulta completa es `SELECT Name, Price - (SELECT MIN(Price) FROM Products) AS AboveCheapest FROM Products;`.
+      explanation: |
+        El producto más barato (59.00) sale con 0, y el resto con su diferencia. La subconsulta se calcula una sola vez, no por cada fila, porque no depende de ellas.
+      failure: Cada producto con la diferencia entre su precio y el mínimo, en la columna `AboveCheapest`.
+    no-rows:
+      title: Cuando no hay filas
+      text: |
+        Una subconsulta escalar siempre da un valor, aunque no encuentre nada. Esta consulta busca productos más caros que el promedio de una categoría que no existe:
+
+        ```tsql
+        SELECT Name FROM Products
+        WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = 99);
+        ```
+      question: ¿Qué valor devuelve la subconsulta, y qué pasa con la consulta?
+      options:
+        - Da un error, porque no hay filas que promediar.
+        - Devuelve `NULL`, y como nada es mayor que `NULL`, la consulta no devuelve filas.
+        - Devuelve 0, y salen todos los productos con precio positivo.
+        - Devuelve una fila vacía y la consulta se detiene sin avisar.
+      explanation: |
+        El promedio de cero filas es `NULL`, y comparar con `NULL` nunca es cierto. No hay error: la consulta devuelve cero filas, y por eso conviene probar las subconsultas solas.
+    too-many:
+      title: Cuando hay más de un valor
+      text: |
+        Esto es lo que SQL Server no perdona: si la subconsulta que va después de un `=` devuelve **más de una fila**, la consulta falla. Aquí `Prices` tiene dos filas y la subconsulta las devuelve todas.
+      predict:
+        question: ¿Qué hace SQL Server con la primera consulta?
+        options:
+          - Usa la primera fila de la subconsulta y sigue.
+          - Usa el precio más alto.
+          - Da un error y no devuelve filas.
+        explanation: |
+          SQL Server no adivina cuál de los valores quieres: da el error 512 y la consulta no devuelve filas. La segunda consulta lo arregla pidiendo un solo valor con `MAX`. Si lo que querías era comparar con varios valores, usa `IN`.
+    your-turn:
+      title: "Tu turno: el pedido más reciente"
+      starter: |
+        -- Muestra el pedido más reciente: su Id y su Total.
+      text: |
+        La fecha del pedido está en `OrderDate`.
+      instructions: |
+        Muestra el `Id` y el `Total` del pedido más reciente, el que tiene la fecha más grande.
+      hints:
+        - La fecha más grande se calcula con `MAX(OrderDate)` en una subconsulta.
+        - Filtra `Orders` con `WHERE OrderDate = (...)`.
+        - La consulta completa es `SELECT Id, Total FROM Orders WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders);`.
+      explanation: |
+        En los datos de ejemplo es el pedido 106. Si dos pedidos empataran en la fecha máxima, saldrían los dos.
+      failure: Solo el pedido con la fecha más reciente, con su `Id` y su `Total`.
+en:
+  slug: scalar-subqueries
+  title: Scalar subqueries
+  summary: A query inside another that returns a single value, to compare against or to show.
+  steps:
+    one-value:
+      title: A value that comes from another query
+      text: |
+        A **scalar subquery** is a `SELECT` in parentheses that returns **one row with one column**: a single value. Wherever a number or a text fits, it fits. For example, to keep the products that cost more than the average:
+
+        ```sql
+        SELECT Name, Price
+        FROM Products
+        WHERE Price > (SELECT AVG(Price) FROM Products)
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Café de Veracruz 1 kg | 329.00
+         Prensa francesa       | 449.00
+         Molino manual         | 599.00
+        (3 rows)
+        ```
+
+        The subquery is calculated first and its value (here, 286.67) goes into the comparison. It can also go in the `SELECT` list, and then it repeats on every row:
+
+        ```sql
+        SELECT Name, Price, (SELECT MAX(Price) FROM Products) AS HighestPrice
+        FROM Products
+        WHERE CategoryId = 2
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price | HighestPrice
+        -----------------------+-------+--------------
+         Té verde 100 g        | 95.00 |       599.00
+         Té de manzanilla 50 g | 59.00 |       599.00
+        (2 rows)
+        ```
+
+        Notice that the subquery in the list looks at **all** the products, not only those of category 2.
+    above-average:
+      title: Above the average
+      text: |
+        The query below shows every product. It still has to keep the expensive ones.
+      instructions: |
+        Show the name and the price of the products that cost more than the average price of all of them.
+      hints:
+        - The average is calculated with `AVG(Price)` over `Products`.
+        - That average goes in parentheses, as a subquery, to the right of the `>`.
+        - The whole query is `SELECT Name, Price FROM Products WHERE Price > (SELECT AVG(Price) FROM Products);`.
+      explanation: |
+        The average of the sample products is 286.67, and only three cost more. You can't write `Price > AVG(Price)` directly: an aggregate doesn't fit in `WHERE`, which is why it's calculated in a subquery.
+      failure: Only the products with a price greater than the average.
+    from-cheapest:
+      title: How much more than the cheapest
+      text: |
+        A scalar subquery also fits inside an expression in the `SELECT` list.
+      instructions: |
+        Show each product's name (`Name`) and how much more it costs than the cheapest product (`AboveCheapest`).
+      hints:
+        - The cheapest price is `MIN(Price)`, calculated in a subquery.
+        - Subtract it from the price of each row.
+        - The whole query is `SELECT Name, Price - (SELECT MIN(Price) FROM Products) AS AboveCheapest FROM Products;`.
+      explanation: |
+        The cheapest product (59.00) comes out with 0, and the rest with their difference. The subquery is calculated only once, not per row, because it doesn't depend on them.
+      failure: Each product with the difference between its price and the minimum, in the `AboveCheapest` column.
+    no-rows:
+      title: When there are no rows
+      text: |
+        A scalar subquery always gives a value, even when it finds nothing. This query looks for products more expensive than the average of a category that doesn't exist:
+
+        ```tsql
+        SELECT Name FROM Products
+        WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = 99);
+        ```
+      question: What value does the subquery return, and what happens to the query?
+      options:
+        - It raises an error, because there are no rows to average.
+        - It returns `NULL`, and since nothing is greater than `NULL`, the query returns no rows.
+        - It returns 0, and every product with a positive price comes out.
+        - It returns an empty row and the query stops without warning.
+      explanation: |
+        The average of zero rows is `NULL`, and comparing with `NULL` is never true. There's no error: the query returns zero rows, which is why it pays to test subqueries on their own.
+    too-many:
+      title: When there is more than one value
+      text: |
+        Here's what SQL Server doesn't forgive: if the subquery that comes after an `=` returns **more than one row**, the query fails. Here `Prices` has two rows and the subquery returns them all.
+      predict:
+        question: What does SQL Server do with the first query?
+        options:
+          - It uses the first row of the subquery and carries on.
+          - It uses the highest price.
+          - It raises an error and returns no rows.
+        explanation: |
+          SQL Server doesn't guess which of the values you want: it raises error 512 and the query returns no rows. The second query fixes it by asking for a single value with `MAX`. If you wanted to compare against several values, use `IN`.
+    your-turn:
+      title: "Your turn: the most recent order"
+      starter: |
+        -- Show the most recent order: its Id and its Total.
+      text: |
+        The order's date is in `OrderDate`.
+      instructions: |
+        Show the `Id` and the `Total` of the most recent order, the one with the greatest date.
+      hints:
+        - The greatest date is calculated with `MAX(OrderDate)` in a subquery.
+        - Filter `Orders` with `WHERE OrderDate = (...)`.
+        - The whole query is `SELECT Id, Total FROM Orders WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders);`.
+      explanation: |
+        In the sample data it's order 106. If two orders tied on the maximum date, both would come out.
+      failure: Only the order with the most recent date, with its `Id` and its `Total`.

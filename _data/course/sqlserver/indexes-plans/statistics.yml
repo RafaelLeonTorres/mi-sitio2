@@ -1,0 +1,312 @@
+shared:
+  minutes: 14
+  steps:
+    - id: stats
+      kind: read
+    - id: histogram
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_Status ON Orders (Status);
+        GO
+        DBCC SHOW_STATISTICS ('Orders', 'IX_Orders_Status') WITH HISTOGRAM;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [RANGE_HI_KEY, RANGE_ROWS, EQ_ROWS, DISTINCT_RANGE_ROWS, AVG_RANGE_ROWS]
+                rows:
+                  - ["cancelled", 0, 50, 0, 1]
+                  - ["pending", 0, 199, 0, 1]
+                  - ["shipped", 0, 49751, 0, 1]
+            messages:
+              - { text: "DBCC execution completed. If DBCC printed error messages, contact your system administrator." }
+    - id: skewed-values
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_Status ON Orders (Status);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, OrderDate FROM Orders WHERE Status = 'cancelled';
+        GO
+        SELECT Id, OrderDate FROM Orders WHERE Status = 'shipped';
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, OrderDate FROM Orders WHERE Status = 'cancelled';"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join, OUTER REFERENCES:([CourseDb].[dbo].[Orders].[Id], [Expr1003]) WITH UNORDERED PREFETCH)"]
+                  - ["       |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_Status]), SEEK:([CourseDb].[dbo].[Orders].[Status]=N'cancelled') ORDERED FORWARD)"]
+                  - ["       |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), SEEK:([CourseDb].[dbo].[Orders].[Id]=[CourseDb].[dbo].[Orders].[Id]) LOOKUP ORDERED FORWARD)"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, OrderDate FROM Orders WHERE Status = 'shipped';"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Clustered Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), WHERE:([CourseDb].[dbo].[Orders].[Status]=N'shipped'))"]
+            messages: []
+          - results: []
+            messages: []
+    - id: stale
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        ALTER DATABASE CURRENT SET AUTO_UPDATE_STATISTICS OFF;
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        GO
+        SELECT s.name AS StatsName, p.rows AS StatsRows, p.modification_counter AS Modifications
+        FROM sys.stats AS s
+        CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS p
+        WHERE s.object_id = OBJECT_ID('Orders') AND s.name = 'IX_Orders_CustomerId';
+        GO
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT 50000 + value, 1, '2026-01-01', 'pending', 99.00
+        FROM GENERATE_SERIES(1, 10000);
+        GO
+        SELECT s.name AS StatsName, p.rows AS StatsRows, p.modification_counter AS Modifications
+        FROM sys.stats AS s
+        CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS p
+        WHERE s.object_id = OBJECT_ID('Orders') AND s.name = 'IX_Orders_CustomerId';
+        GO
+        UPDATE STATISTICS Orders IX_Orders_CustomerId;
+        GO
+        SELECT s.name AS StatsName, p.rows AS StatsRows, p.modification_counter AS Modifications
+        FROM sys.stats AS s
+        CROSS APPLY sys.dm_db_stats_properties(s.object_id, s.stats_id) AS p
+        WHERE s.object_id = OBJECT_ID('Orders') AND s.name = 'IX_Orders_CustomerId';
+        GO
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [StatsName, StatsRows, Modifications]
+                rows:
+                  - ["IX_Orders_CustomerId", 50000, 0]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StatsName, StatsRows, Modifications]
+                rows:
+                  - ["IX_Orders_CustomerId", 50000, 10000]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StatsName, StatsRows, Modifications]
+                rows:
+                  - ["IX_Orders_CustomerId", 60000, 0]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 0
+es:
+  slug: estadisticas
+  title: Estadísticas
+  summary: Cómo SQL Server calcula cuántas filas esperar, y qué pasa cuando las estadísticas se atrasan.
+  steps:
+    stats:
+      title: De dónde salen las estimaciones
+      text: |
+        Para elegir un plan, el optimizador necesita saber **cuántas filas** va a devolver cada condición: si `Status = 'cancelled'` deja 50 filas o 50,000. No las cuenta: lee una **estadística** de la columna, que es un resumen de cómo se reparten sus valores.
+
+        - Un **histograma** de la primera columna de la estadística: hasta 200 renglones (*pasos*), cada uno con un valor tope (`RANGE_HI_KEY`), cuántas filas valen exactamente eso (`EQ_ROWS`) y cuántas hay entre un tope y el siguiente (`RANGE_ROWS`).
+        - La **densidad**: qué tan repetidos están los valores en promedio, para las estimaciones cuando no se conoce el valor concreto.
+
+        SQL Server crea una estadística con cada índice y, por omisión, también cuando una consulta filtra por una columna que no tiene. Con cada cambio de las filas, **se desactualiza**: la estadística lleva la cuenta de las modificaciones y, cuando pasan de un umbral, se actualiza sola la próxima vez que una consulta la necesita. El umbral depende del tamaño de la tabla: `500 + 20 %` de las filas, o la raíz de `1,000 × filas` si da menos (el que usan las bases con nivel de compatibilidad 130 o más, de SQL Server 2016 en adelante). Con una tabla de 2 millones de filas son unas 44,000 modificaciones, no 400,000.
+
+        Para mirar y arreglar las estadísticas:
+
+        ```tsql
+        DBCC SHOW_STATISTICS ('Orders', 'IX_Orders_Status');   -- el encabezado, la densidad y el histograma
+        UPDATE STATISTICS Orders IX_Orders_Status;             -- recalcularla a mano
+        ```
+
+        Los tres pasos capturados de esta lección miran un histograma, cómo el mismo plan cambia con el valor que se busca y cuándo se atrasa una estadística.
+    histogram:
+      title: Un histograma de verdad
+      text: |
+        La columna `Status` de `Orders` tiene tres valores: casi todos los pedidos están enviados, unos pocos pendientes y todavía menos cancelados. El script crea un índice sobre ella, y por eso SQL Server crea su estadística, y la imprime con `DBCC SHOW_STATISTICS ... WITH HISTOGRAM`. Como la tabla es chica, la estadística se calcula con **todas** las filas y no con una muestra.
+      predict:
+        question: ¿Cuántos pasos tendrá el histograma de una columna con tres valores distintos?
+        options:
+          - "Uno solo, con el total de filas."
+          - "Tres, uno por cada valor."
+          - "Uno por cada fila, 50,000."
+          - "Doscientos, siempre."
+        explanation: |
+          Tres: con pocos valores distintos, cada valor tiene su propio paso y `EQ_ROWS` dice exactamente cuántas filas valen eso (50 `cancelled`, 199 `pending` y 49,751 `shipped`). `RANGE_ROWS` es cero porque no hay valores entre un tope y el siguiente. Con muchos valores distintos el histograma los junta en hasta 200 pasos, y entonces las estimaciones dentro de un rango son un promedio.
+    skewed-values:
+      title: El mismo plan, otro valor
+      text: |
+        Con ese histograma, el optimizador sabe cuántas filas devuelve cada valor. El script pide el plan de la misma consulta dos veces, una para los pedidos `cancelled` y otra para los `shipped`, con un índice sobre `Status` que no incluye `OrderDate`.
+      predict:
+        question: ¿Usan el mismo plan las dos consultas?
+        options:
+          - "No. Para `cancelled` (50 filas) busca en el índice y va a la tabla por cada una; para `shipped` (casi todas) recorre la tabla."
+          - "Sí, las dos buscan en el índice porque existe."
+          - "Sí, las dos recorren la tabla porque la tabla es chica."
+          - "No. Para `shipped` busca en el índice y para `cancelled` recorre la tabla."
+        explanation: |
+          El plan depende del valor. Para 50 filas, una búsqueda en el índice y 50 búsquedas en la tabla (`Key Lookup`) cuestan menos que leer todo. Para casi 50,000, 50,000 búsquedas serían mucho peor que recorrer la tabla una vez, así que el optimizador la recorre y el índice no se usa. Esto solo puede decidirlo porque el histograma le dice cuántas filas tiene cada valor: es el trabajo de las estadísticas.
+    stale:
+      title: Una estadística atrasada
+      text: |
+        El script apaga la actualización automática de la base (`AUTO_UPDATE_STATISTICS OFF`) para que se vea el atraso: crea un índice sobre `CustomerId` y mide la estadística con `sys.dm_db_stats_properties`, que dice cuántas filas tenía cuando se calculó (`StatsRows`) y cuántas modificaciones van desde entonces (`Modifications`). Después inserta 10,000 pedidos, los mide otra vez, ejecuta `UPDATE STATISTICS` y mide por tercera vez.
+      predict:
+        question: Después de insertar 10,000 pedidos y antes de `UPDATE STATISTICS`, ¿qué dice la estadística?
+        options:
+          - "Que la tabla tiene 60,000 filas y cero modificaciones."
+          - "Que la tabla tiene 10,000 filas y 10,000 modificaciones."
+          - "Que sigue creyendo que la tabla tiene 50,000 filas, pero lleva 10,000 modificaciones."
+          - "Que la estadística ya no existe."
+        explanation: |
+          La estadística no se entera sola: sigue diciendo 50,000 filas (`StatsRows`), pero cuenta 10,000 modificaciones desde que se calculó. Con la actualización automática apagada, el optimizador estimaría con una tabla que ya no existe. `UPDATE STATISTICS` la recalcula (60,000 filas) y pone el contador en cero. Con la actualización automática encendida, que es lo normal, SQL Server la habría recalculado solo cuando el contador pasara del umbral y una consulta la necesitara; apagarla es solo para ver el mecanismo.
+    quiz:
+      title: Un plan que se equivoca
+      text: |
+        En un plan real, un `Index Seek` muestra "filas estimadas: 1" y "filas reales: 50,000", y el plan que eligió el optimizador (un `Nested Loops` con un `Key Lookup`) es muy lento.
+      question: ¿Qué es lo primero que conviene revisar?
+      options:
+        - "Las estadísticas de esa columna: si están atrasadas o son de una muestra muy pequeña, la estimación sale mal y el plan se elige para una cantidad de filas que no es la real."
+        - "Que la tabla tenga una llave primaria."
+        - "Que la consulta use `SELECT *`."
+        - "El orden de las columnas en el `SELECT`."
+      explanation: |
+        Cuando lo estimado y lo real se alejan tanto, casi siempre el optimizador eligió con una cuenta equivocada. Se mira cuándo se actualizó la estadística (`sys.dm_db_stats_properties`) y cuántas modificaciones lleva, y se prueba `UPDATE STATISTICS`. Las otras opciones pueden importar por otras razones, pero no explican una estimación de 1 contra 50,000.
+en:
+  slug: statistics
+  title: Statistics
+  summary: How SQL Server estimates how many rows to expect, and what happens when statistics fall behind.
+  steps:
+    stats:
+      title: Where the estimates come from
+      text: |
+        To choose a plan, the optimizer needs to know **how many rows** each condition will return: whether `Status = 'cancelled'` leaves 50 rows or 50,000. It doesn't count them: it reads a **statistics** object for the column, which is a summary of how its values are spread out.
+
+        - A **histogram** of the first column of the statistics object: up to 200 lines (*steps*), each with a boundary value (`RANGE_HI_KEY`), how many rows equal exactly that (`EQ_ROWS`), and how many fall between one boundary and the next (`RANGE_ROWS`).
+        - The **density**: how repeated the values are on average, for estimates when the specific value isn't known.
+
+        SQL Server creates a statistics object with each index and, by default, also when a query filters by a column that doesn't have one. As rows change, it **goes out of date**: the statistics object keeps a count of modifications and, when they pass a threshold, it's updated automatically the next time a query needs it. The threshold depends on the table's size: `500 + 20%` of the rows, or the square root of `1,000 × rows` if that's lower (the one used by databases at compatibility level 130 or higher, which is SQL Server 2016 onward). For a 2-million-row table that's about 44,000 modifications, not 400,000.
+
+        To look at and fix statistics:
+
+        ```tsql
+        DBCC SHOW_STATISTICS ('Orders', 'IX_Orders_Status');   -- the header, the density, and the histogram
+        UPDATE STATISTICS Orders IX_Orders_Status;             -- recompute it by hand
+        ```
+
+        The three captured steps in this lesson look at a histogram, at how the same plan changes with the value you search for, and at when a statistics object falls behind.
+    histogram:
+      title: A real histogram
+      text: |
+        The `Status` column of `Orders` has three values: almost every order is shipped, a few are pending, and even fewer are cancelled. The script creates an index on it, which is why SQL Server creates its statistics object, and prints it with `DBCC SHOW_STATISTICS ... WITH HISTOGRAM`. Since the table is small, the statistics object is computed from **all** the rows and not from a sample.
+      predict:
+        question: How many steps will the histogram of a column with three distinct values have?
+        options:
+          - "Just one, with the total number of rows."
+          - "Three, one per value."
+          - "One per row, 50,000."
+          - "Two hundred, always."
+        explanation: |
+          Three: with few distinct values, each value gets its own step and `EQ_ROWS` says exactly how many rows equal it (50 `cancelled`, 199 `pending`, and 49,751 `shipped`). `RANGE_ROWS` is zero because there are no values between one boundary and the next. With many distinct values the histogram groups them into up to 200 steps, and then estimates inside a range are an average.
+    skewed-values:
+      title: The same plan, another value
+      text: |
+        With that histogram, the optimizer knows how many rows each value returns. The script asks for the plan of the same query twice, one for `cancelled` orders and one for `shipped` ones, with an index on `Status` that doesn't include `OrderDate`.
+      predict:
+        question: Do the two queries use the same plan?
+        options:
+          - "No. For `cancelled` (50 rows) it seeks in the index and goes to the table for each one; for `shipped` (almost all of them) it scans the table."
+          - "Yes, both seek in the index because it exists."
+          - "Yes, both scan the table because the table is small."
+          - "No. For `shipped` it seeks in the index and for `cancelled` it scans the table."
+        explanation: |
+          The plan depends on the value. For 50 rows, one seek in the index and 50 seeks in the table (`Key Lookup`) cost less than reading everything. For almost 50,000, 50,000 seeks would be far worse than scanning the table once, so the optimizer scans it and the index isn't used. It can only decide this because the histogram tells it how many rows each value has: that's what statistics are for.
+    stale:
+      title: A stale statistics object
+      text: |
+        The script turns off the database's automatic updating (`AUTO_UPDATE_STATISTICS OFF`) so you can see the lag: it creates an index on `CustomerId` and measures the statistics object with `sys.dm_db_stats_properties`, which says how many rows the table had when it was computed (`StatsRows`) and how many modifications have happened since (`Modifications`). Then it inserts 10,000 orders, measures again, runs `UPDATE STATISTICS`, and measures a third time.
+      predict:
+        question: After inserting 10,000 orders and before `UPDATE STATISTICS`, what does the statistics object say?
+        options:
+          - "That the table has 60,000 rows and zero modifications."
+          - "That the table has 10,000 rows and 10,000 modifications."
+          - "That it still believes the table has 50,000 rows, but counts 10,000 modifications."
+          - "That the statistics object no longer exists."
+        explanation: |
+          The statistics object doesn't find out on its own: it still says 50,000 rows (`StatsRows`), but counts 10,000 modifications since it was computed. With automatic updating off, the optimizer would estimate using a table that no longer exists. `UPDATE STATISTICS` recomputes it (60,000 rows) and resets the counter to zero. With automatic updating on, which is the normal case, SQL Server would have recomputed it by itself once the counter passed the threshold and a query needed it; turning it off is only to see the mechanism.
+    quiz:
+      title: A plan that gets it wrong
+      text: |
+        In an actual plan, an `Index Seek` shows "estimated rows: 1" and "actual rows: 50,000", and the plan the optimizer chose (a `Nested Loops` with a `Key Lookup`) is very slow.
+      question: What's the first thing worth checking?
+      options:
+        - "That column's statistics: if they're out of date or based on a very small sample, the estimate is wrong and the plan is chosen for a number of rows that isn't the real one."
+        - "That the table has a primary key."
+        - "That the query uses `SELECT *`."
+        - "The order of the columns in the `SELECT`."
+      explanation: |
+        When the estimated and the actual are that far apart, the optimizer almost always chose with the wrong count. You look at when the statistics object was updated (`sys.dm_db_stats_properties`) and how many modifications it has, and try `UPDATE STATISTICS`. The other options can matter for other reasons, but they don't explain an estimate of 1 against 50,000.

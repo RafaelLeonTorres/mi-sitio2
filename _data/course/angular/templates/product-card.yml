@@ -1,0 +1,326 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: price
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { CurrencyPipe } from '@angular/common';
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CurrencyPipe],
+              template: `
+                <h2>{{ product().name }}</h2>
+                <p class="price">{{ product().price }}</p>
+                <button class="add">Add to cart</button>
+              `,
+            })
+            export class App {
+              product = signal({ name: 'Ceramic mug', price: 129.9, stock: 0 });
+            }
+          solution: |
+            import { CurrencyPipe } from '@angular/common';
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              imports: [CurrencyPipe],
+              template: `
+                <h2>{{ product().name }}</h2>
+                <p class="price">{{ product().price | currency: 'MXN' }}</p>
+                <button class="add" [disabled]="product().stock === 0">Add to cart</button>
+              `,
+            })
+            export class App {
+              product = signal({ name: 'Ceramic mug', price: 129.9, stock: 0 });
+            }
+      checks:
+        - render: { selector: ".price", text: "MX$129.90" }
+        - render: { selector: ".add", disabled: true }
+      rules:
+        - { kind: template-uses, name: "currency" }
+        - { kind: template-uses, name: "[disabled]" }
+    - id: quantity
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="stock">{{ stock }} left</p>
+                <button class="less">-</button>
+                <span class="quantity">{{ quantity() }}</span>
+                <button class="more">+</button>
+              `,
+            })
+            export class App {
+              stock = 3;
+              quantity = signal(1);
+
+              change(delta: number) {}
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="stock" [class.low]="stock < 5">{{ stock }} left</p>
+                <button class="less" (click)="change(-1)">-</button>
+                <span class="quantity">{{ quantity() }}</span>
+                <button class="more" (click)="change(1)">+</button>
+              `,
+            })
+            export class App {
+              stock = 3;
+              quantity = signal(1);
+
+              change(delta: number) {
+                const next = this.quantity() + delta;
+                if (next >= 1 && next <= this.stock) this.quantity.set(next);
+              }
+            }
+      checks:
+        - render: { selector: ".stock", class: "low" }
+        - interact: [{ click: ".more" }, { click: ".more" }, { click: ".more" }]
+        - render: { selector: ".quantity", text: "3" }
+        - interact: [{ click: ".less" }, { click: ".less" }, { click: ".less" }]
+        - render: { selector: ".quantity", text: "1" }
+      rules:
+        - { kind: template-uses, name: "(click)" }
+        - { kind: template-uses, name: "[class.low]" }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, Pipe, PipeTransform } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Pipe({ name: 'stars' })
+            export class StarsPipe implements PipeTransform {
+              transform(value: number, max = 5): string {
+                return String(value);
+              }
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule, StarsPipe],
+              template: `
+                <label>Rating <input type="number" min="0" max="5" [(ngModel)]="rating" /></label>
+                <p class="rating">{{ rating }}</p>
+              `,
+            })
+            export class App {
+              rating = 4;
+            }
+          solution: |
+            import { Component, Pipe, PipeTransform } from '@angular/core';
+            import { FormsModule } from '@angular/forms';
+
+            @Pipe({ name: 'stars' })
+            export class StarsPipe implements PipeTransform {
+              transform(value: number, max = 5): string {
+                const full = Math.max(0, Math.min(max, Math.round(value)));
+                return '★'.repeat(full) + '☆'.repeat(max - full);
+              }
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [FormsModule, StarsPipe],
+              template: `
+                <label>Rating <input type="number" min="0" max="5" [(ngModel)]="rating" /></label>
+                <p class="rating">{{ rating | stars }}</p>
+              `,
+            })
+            export class App {
+              rating = 4;
+            }
+      checks:
+        - render: { selector: ".rating", text: "★★★★☆" }
+        - interact: [{ type: "input", text: "2" }]
+        - render: { selector: ".rating", text: "★★☆☆☆" }
+        - interact: [{ type: "input", text: "9" }]
+        - render: { selector: ".rating", text: "★★★★★" }
+      rules:
+        - { kind: template-uses, name: "stars" }
+es:
+  slug: mini-proyecto-tarjeta-de-producto
+  title: "Mini-proyecto: tarjeta de producto"
+  summary: Junta lo del módulo en la tarjeta de un producto, con enlaces de propiedades, eventos, clases y pipes.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        La tarjeta de un producto de la tienda, en tres etapas:
+
+        1. **Mostrar** el precio con formato de moneda y desactivar el botón si no hay piezas.
+        2. **Elegir** cuántas piezas llevar con dos botones, sin pasar de las que hay.
+        3. **Calificar** con estrellas, con un pipe propio y un campo enlazado en las dos direcciones.
+
+        Cada sintaxis tiene su trabajo: `{{ }}` muestra un valor, `[propiedad]` lo pasa a un elemento, `(evento)` responde a lo que hace el usuario y `|` transforma lo que se ve.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<button [disabled]="stock === 0">Buy ({{ stock }} left)</button>`,
+        })
+        export class App {
+          stock = 0;
+        }
+        ```
+
+        ```text
+        Buy (0 left)
+        ```
+    price:
+      title: "Etapa 1: precio y disponibilidad"
+      text: |
+        El precio sale como un número suelto y el botón se puede presionar aunque no haya piezas.
+      instructions: |
+        Muestra el precio con el pipe `currency` en pesos (`'MXN'`) y desactiva el botón cuando `stock` sea 0.
+      hints:
+        - "`{{ product().price | currency: 'MXN' }}`"
+        - "Para desactivar un botón, enlaza su propiedad `disabled`."
+        - "`[disabled]=\"product().stock === 0\"`"
+      explanation: |
+        El pipe cambia solo cómo se ve el precio: el dato sigue siendo `129.9`. Y `[disabled]` sigue a la expresión: si llega mercancía, el botón se activa solo.
+      failure: El precio debe verse como `MX$129.90` y el botón, desactivado.
+    quantity:
+      title: "Etapa 2: cuántas piezas"
+      text: |
+        Los botones `-` y `+` todavía no hacen nada.
+      instructions: |
+        Haz que `-` y `+` llamen a `change(-1)` y `change(1)`, que `change` no baje de 1 ni pase de `stock`, y que el texto del inventario lleve la clase `low` cuando queden menos de 5.
+      hints:
+        - "`(click)=\"change(1)\"` en el botón `+`."
+        - "En `change`, calcula `this.quantity() + delta` y guárdalo con `set` solo si queda entre 1 y `stock`."
+        - "`[class.low]=\"stock < 5\"` en el párrafo del inventario."
+      explanation: |
+        El evento llama a un método y el método decide: así la regla de "entre 1 y lo que hay" vive en un solo lugar, no repartida en la plantilla.
+      failure: La cantidad debe quedarse entre 1 y 3, y el inventario llevar la clase `low`.
+    quiz:
+      title: Dónde va el formato
+      text: |
+        Una decisión de cada día.
+      question: "¿Por qué conviene formatear el precio con un pipe en la plantilla y no guardarlo ya como texto en el componente?"
+      options:
+        - Porque los pipes hacen que la página cargue más rápido
+        - Porque un componente no puede guardar textos con símbolos de moneda
+        - Porque el dato sigue siendo un número; el pipe solo cambia cómo se ve
+        - Porque así el precio se guarda en el navegador para la siguiente visita
+      explanation: |
+        Con el número intacto puedes sumarlo, compararlo o mandarlo a una API; el pipe solo decide cómo se ve, y lo puedes cambiar sin tocar el componente.
+    your-turn:
+      title: "Tu turno: las estrellas"
+      text: |
+        El pipe `stars` todavía devuelve el número tal cual.
+      instructions: |
+        Haz que `stars` devuelva tantas `★` como la calificación (redondeada y entre 0 y `max`) y complete con `☆` hasta `max`, y úsalo en la plantilla.
+      hints:
+        - "Limita el valor: `Math.max(0, Math.min(max, Math.round(value)))`."
+        - "`'★'.repeat(full) + '☆'.repeat(max - full)`"
+        - "En la plantilla: `{{ rating | stars }}`."
+      explanation: |
+        ¡Listo! El campo cambia `rating` con `[(ngModel)]` y el pipe vuelve a dibujar las estrellas: datos en el componente y formato en la plantilla.
+      failure: Las estrellas deben seguir a la calificación, sin pasar de cinco.
+en:
+  slug: mini-project-product-card
+  title: "Mini-project: product card"
+  summary: Put the module together in a product card, with property bindings, events, classes, and pipes.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A product card for the store, in three stages:
+
+        1. **Show** the price formatted as currency and disable the button when there are no units left.
+        2. **Choose** how many units to take with two buttons, without going over the stock.
+        3. **Rate** it with stars, with your own pipe and a field bound both ways.
+
+        Each syntax has its job: `{{ }}` shows a value, `[property]` passes it to an element, `(event)` responds to what the user does, and `|` transforms what's shown.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<button [disabled]="stock === 0">Buy ({{ stock }} left)</button>`,
+        })
+        export class App {
+          stock = 0;
+        }
+        ```
+
+        ```text
+        Buy (0 left)
+        ```
+    price:
+      title: "Stage 1: price and availability"
+      text: |
+        The price shows up as a bare number, and the button can be pressed even with no units left.
+      instructions: |
+        Show the price with the `currency` pipe in Mexican pesos (`'MXN'`) and disable the button when `stock` is 0.
+      hints:
+        - "`{{ product().price | currency: 'MXN' }}`"
+        - "To disable a button, bind its `disabled` property."
+        - "`[disabled]=\"product().stock === 0\"`"
+      explanation: |
+        The pipe only changes how the price looks: the data is still `129.9`. And `[disabled]` follows the expression: when stock arrives, the button turns on by itself.
+      failure: The price should show as `MX$129.90` and the button should be disabled.
+    quantity:
+      title: "Stage 2: how many units"
+      text: |
+        The `-` and `+` buttons don't do anything yet.
+      instructions: |
+        Make `-` and `+` call `change(-1)` and `change(1)`, keep `change` from going below 1 or above `stock`, and give the stock text the `low` class when fewer than 5 are left.
+      hints:
+        - "`(click)=\"change(1)\"` on the `+` button."
+        - "In `change`, compute `this.quantity() + delta` and store it with `set` only if it's between 1 and `stock`."
+        - "`[class.low]=\"stock < 5\"` on the stock paragraph."
+      explanation: |
+        The event calls a method and the method decides: that way the "between 1 and what's left" rule lives in one place, not spread across the template.
+      failure: The quantity should stay between 1 and 3, and the stock text should have the `low` class.
+    quiz:
+      title: Where formatting goes
+      text: |
+        An everyday decision.
+      question: "Why is it better to format the price with a pipe in the template instead of storing it as text in the component?"
+      options:
+        - Because pipes make the page load faster
+        - Because a component can't store text with currency symbols
+        - Because the data stays a number; the pipe only changes how it looks
+        - Because that way the price is saved in the browser for the next visit
+      explanation: |
+        With the number intact you can add it up, compare it, or send it to an API; the pipe only decides how it looks, and you can change that without touching the component.
+    your-turn:
+      title: "Your turn: the stars"
+      text: |
+        The `stars` pipe still returns the number as is.
+      instructions: |
+        Make `stars` return as many `★` as the rating (rounded and between 0 and `max`) and fill up to `max` with `☆`, and use it in the template.
+      hints:
+        - "Clamp the value: `Math.max(0, Math.min(max, Math.round(value)))`."
+        - "`'★'.repeat(full) + '☆'.repeat(max - full)`"
+        - "In the template: `{{ rating | stars }}`."
+      explanation: |
+        Done! The field changes `rating` with `[(ngModel)]` and the pipe redraws the stars: data in the component, formatting in the template.
+      failure: The stars should follow the rating, with no more than five.

@@ -1,0 +1,123 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: hard
+  tables: [employees]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT e.id, e.name, 1 AS level, m.name || ' > ' || e.name AS path
+    FROM employees AS e
+    JOIN employees AS m ON m.id = e.manager_id
+    WHERE e.manager_id = 1
+    ORDER BY path;
+  solution: |
+    WITH RECURSIVE chain AS (
+      SELECT id, name, 0 AS level, name AS path
+      FROM employees
+      WHERE id = 1
+      UNION ALL
+      SELECT e.id, e.name, c.level + 1, c.path || ' > ' || e.name
+      FROM employees AS e
+      JOIN chain AS c ON e.manager_id = c.id
+    )
+    SELECT id, name, level, path
+    FROM chain
+    ORDER BY path;
+  cases:
+    - sample: true
+      tables:
+        employees:
+          columns: [id, name, manager_id]
+          rows:
+            - [1, "Sofia", null]
+            - [2, "Andres", 1]
+            - [3, "Beatriz", 1]
+            - [4, "Carlos", 2]
+            - [5, "Diana", 4]
+            - [6, "Elena", null]
+            - [7, "Fabian", 6]
+      expected:
+        columns: [id, name, level, path]
+        rows:
+          - [1, "Sofia", 0, "Sofia"]
+          - [2, "Andres", 1, "Sofia > Andres"]
+          - [4, "Carlos", 2, "Sofia > Andres > Carlos"]
+          - [5, "Diana", 3, "Sofia > Andres > Carlos > Diana"]
+          - [3, "Beatriz", 1, "Sofia > Beatriz"]
+    - tables:
+        employees:
+          columns: [id, name, manager_id]
+          rows:
+            - [1, "Sofia", null]
+            - [2, "Tomas", 1]
+            - [3, "Ursula", 2]
+            - [4, "Victor", 2]
+            - [5, "Walter", 3]
+            - [6, "Ximena", 9]
+            - [9, "Yolanda", null]
+      expected:
+        columns: [id, name, level, path]
+        rows:
+          - [1, "Sofia", 0, "Sofia"]
+          - [2, "Tomas", 1, "Sofia > Tomas"]
+          - [3, "Ursula", 2, "Sofia > Tomas > Ursula"]
+          - [5, "Walter", 3, "Sofia > Tomas > Ursula > Walter"]
+          - [4, "Victor", 2, "Sofia > Tomas > Victor"]
+
+es:
+  slug: la-cadena-de-mando
+  title: La cadena de mando
+  summary: Recorrer una jerarquía de cualquier profundidad con `WITH RECURSIVE`.
+  statement: >-
+    Recursos humanos quiere ver el área de Sofia (`id` 1): ella y todos los que le reportan, directa
+    o indirectamente. Devuelve `id`, `name`, `level` (0 para Sofia, 1 para quienes le reportan
+    directo, 2 para los que les reportan a ellos, y así) y `path`, los nombres desde Sofia hasta el
+    empleado separados por ` > `, ordenados por `path`. Los empleados de otras áreas no aparecen.
+  hints:
+    - >-
+      El código inicial solo baja un nivel. No sabes cuántos niveles hay: necesitas repetir la unión
+      hasta que no salgan más empleados.
+    - >-
+      `WITH RECURSIVE`: una consulta para Sofia (`level` 0) y, con `UNION ALL`, otra que une
+      `employees` con la propia CTE por `manager_id`.
+    - >-
+      En la parte recursiva: `c.level + 1` y `c.path || ' > ' || e.name`, con
+      `JOIN chain AS c ON e.manager_id = c.id`.
+  explanation: >-
+    Una CTE recursiva tiene dos partes unidas con `UNION ALL`: la primera elige el punto de partida
+    (Sofia, nivel 0) y la segunda se une con lo que la CTE ya encontró para bajar un nivel: los
+    empleados cuyo `manager_id` es alguien de la cadena. PostgreSQL repite la segunda parte con las
+    filas nuevas de cada vuelta hasta que no salen más. `level` y `path` se arman sobre la marcha,
+    sumando 1 y pegando el nombre al camino del jefe, y ordenar por `path` deja a cada quien debajo de
+    su jefe. Si los datos pudieran tener un ciclo (A le reporta a B y B a A), la consulta no
+    terminaría: la cláusula `CYCLE` de PostgreSQL 14 o más lo detecta y lo corta.
+
+en:
+  slug: chain-of-command
+  title: The chain of command
+  summary: Walk a hierarchy of any depth with `WITH RECURSIVE`.
+  statement: >-
+    HR wants to see Sofia's area (`id` 1): her and everyone who reports to her, directly or
+    indirectly. Return `id`, `name`, `level` (0 for Sofia, 1 for her direct reports, 2 for the people
+    who report to them, and so on), and `path`, the names from Sofia down to the employee separated
+    by ` > `, ordered by `path`. Employees from other areas don't appear.
+  hints:
+    - >-
+      The starting code only goes down one level. You don't know how many levels there are: you need
+      to repeat the join until no more employees come out.
+    - >-
+      `WITH RECURSIVE`: one query for Sofia (`level` 0) and, with `UNION ALL`, another that joins
+      `employees` with the CTE itself on `manager_id`.
+    - >-
+      In the recursive part: `c.level + 1` and `c.path || ' > ' || e.name`, with
+      `JOIN chain AS c ON e.manager_id = c.id`.
+  explanation: >-
+    A recursive CTE has two parts joined with `UNION ALL`: the first picks the starting point (Sofia,
+    level 0), and the second joins with what the CTE has already found to go down one level: the
+    employees whose `manager_id` is someone in the chain. PostgreSQL repeats the second part with
+    each round's new rows until no more come out. `level` and `path` are built along the way, adding
+    1 and appending the name to the manager's path, and ordering by `path` puts everyone under their
+    manager. If the data could have a cycle (A reports to B and B to A), the query would never end:
+    the `CYCLE` clause in PostgreSQL 14 and later detects it and stops it.

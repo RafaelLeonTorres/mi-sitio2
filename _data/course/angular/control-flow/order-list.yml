@@ -1,0 +1,411 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: empty
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="clear" (click)="orders.set([])">Clear</button>
+                <ul>
+                  @for (order of orders(); track order.id) {
+                    <li>{{ order.customer }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+              ]);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="clear" (click)="orders.set([])">Clear</button>
+                <ul>
+                  @for (order of orders(); track order.id) {
+                    <li>{{ order.customer }}</li>
+                  } @empty {
+                    <li class="empty">No orders yet</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+              ]);
+            }
+      checks:
+        - render: { selector: "li", texts: ["Ana", "Luis"] }
+        - interact: [{ click: ".clear" }]
+        - render: { selector: ".empty", text: "No orders yet" }
+      rules:
+        - { kind: template-uses, name: "@empty" }
+    - id: status
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (order of orders(); track order.id) {
+                    <li>
+                      {{ order.customer }}
+                      <span class="badge">{{ order.status }}</span>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+                { id: 3, customer: 'Marta', status: 'cancelled' },
+              ]);
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <ul>
+                  @for (order of orders(); track order.id) {
+                    <li>
+                      {{ order.customer }}
+                      @switch (order.status) {
+                        @case ('shipped') {
+                          <span class="badge">Shipped</span>
+                        }
+                        @case ('pending') {
+                          <span class="badge">Waiting</span>
+                        }
+                        @default {
+                          <span class="badge">Cancelled</span>
+                        }
+                      }
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+                { id: 3, customer: 'Marta', status: 'cancelled' },
+              ]);
+            }
+      checks:
+        - render: { selector: ".badge", texts: ["Shipped", "Waiting", "Cancelled"] }
+      rules:
+        - { kind: template-uses, name: "@switch" }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <p class="summary"></p>
+                <button class="ship" (click)="shipAll()">Ship all</button>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+                { id: 3, customer: 'Marta', status: 'pending' },
+              ]);
+              pendingCount = computed(
+                () => this.orders().filter((order) => order.status === 'pending').length,
+              );
+
+              shipAll() {
+                this.orders.update((orders) =>
+                  orders.map((order) =>
+                    order.status === 'pending' ? { ...order, status: 'shipped' } : order,
+                  ),
+                );
+              }
+            }
+          solution: |
+            import { Component, computed, signal } from '@angular/core';
+
+            interface Order {
+              id: number;
+              customer: string;
+              status: 'pending' | 'shipped' | 'cancelled';
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @let pending = pendingCount();
+                @if (pending === 0) {
+                  <p class="summary">All shipped</p>
+                } @else {
+                  <p class="summary">{{ pending }} pending</p>
+                }
+                <button class="ship" (click)="shipAll()">Ship all</button>
+              `,
+            })
+            export class App {
+              orders = signal<Order[]>([
+                { id: 1, customer: 'Ana', status: 'shipped' },
+                { id: 2, customer: 'Luis', status: 'pending' },
+                { id: 3, customer: 'Marta', status: 'pending' },
+              ]);
+              pendingCount = computed(
+                () => this.orders().filter((order) => order.status === 'pending').length,
+              );
+
+              shipAll() {
+                this.orders.update((orders) =>
+                  orders.map((order) =>
+                    order.status === 'pending' ? { ...order, status: 'shipped' } : order,
+                  ),
+                );
+              }
+            }
+      checks:
+        - render: { selector: ".summary", text: "2 pending" }
+        - interact: [{ click: ".ship" }]
+        - render: { selector: ".summary", text: "All shipped" }
+      rules:
+        - { kind: template-uses, name: "@let" }
+        - { kind: template-uses, name: "@else" }
+es:
+  slug: mini-proyecto-lista-de-pedidos
+  title: "Mini-proyecto: lista de pedidos"
+  summary: Junta lo del módulo en una lista de pedidos con @for, @empty, @switch, @let y @if.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Una lista de pedidos que cambia según sus datos, en tres etapas:
+
+        1. **Avisar** cuando la lista está vacía, con `@empty`.
+        2. **Etiquetar** cada pedido según su estado, con `@switch`.
+        3. **Resumir** cuántos faltan por enviar, con `@let` y `@if`/`@else`.
+
+        Los bloques de control de flujo deciden qué parte de la plantilla existe: lo que no cumple la condición no se dibuja.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (name of names; track name) {
+              <span>{{ name }} </span>
+            } @empty {
+              <span>Nobody yet</span>
+            }
+          `,
+        })
+        export class App {
+          names: string[] = [];
+        }
+        ```
+
+        ```text
+        Nobody yet
+        ```
+    empty:
+      title: "Etapa 1: la lista vacía"
+      text: |
+        Al presionar `Clear`, la lista queda en blanco y no dice nada.
+      instructions: |
+        Cuando no haya pedidos, muestra `No orders yet` en un `<li class="empty">`.
+      hints:
+        - "`@for` acepta un bloque que se dibuja cuando la colección está vacía."
+        - "Va justo después de la llave que cierra el `@for`: `} @empty {`."
+        - "`@empty { <li class=\"empty\">No orders yet</li> }`"
+      explanation: |
+        `@empty` es parte del `@for`: no hace falta un `@if` aparte que vuelva a revisar la longitud de la lista.
+      failure: Al vaciar la lista debe aparecer `No orders yet`.
+    status:
+      title: "Etapa 2: el estado de cada pedido"
+      text: |
+        La etiqueta muestra el estado tal como viene en los datos (`pending`, `shipped`...).
+      instructions: |
+        Con `@switch` sobre `order.status`, muestra `Shipped` para `'shipped'`, `Waiting` para `'pending'` y `Cancelled` para cualquier otro, cada uno en un `<span class="badge">`.
+      hints:
+        - "`@switch (order.status) { ... }` dentro del `<li>`."
+        - "Cada caso: `@case ('shipped') { <span class=\"badge\">Shipped</span> }`."
+        - "El último va en `@default { ... }`."
+      explanation: |
+        `@switch` compara un valor contra varios casos y dibuja solo el que coincide; `@default` cubre lo que no tiene caso propio.
+      failure: Las etiquetas deben decir `Shipped`, `Waiting` y `Cancelled`.
+    quiz:
+      title: Por qué track
+      text: |
+        La parte del `@for` que siempre se pide.
+      question: "¿Para qué sirve `track order.id` en el `@for`?"
+      options:
+        - Para ordenar los pedidos de menor a mayor según su `id`
+        - Para que la lista muestre solo los pedidos que ya tienen un `id`
+        - Para que Angular guarde la lista en el navegador al cerrar la página
+        - Para reconocer cada fila y no rehacer las que siguen igual
+      explanation: |
+        Con `track`, cuando la lista cambia, Angular mueve, agrega o quita solo las filas necesarias en lugar de volver a crear todas; por eso conviene un dato único, como el `id`.
+    your-turn:
+      title: "Tu turno: el resumen"
+      text: |
+        El párrafo del resumen está vacío.
+      instructions: |
+        Guarda `pendingCount()` en una variable con `@let` y muestra `All shipped` si es 0 o, si no, `2 pending` (con el número), en el `<p class="summary">`.
+      hints:
+        - "`@let pending = pendingCount();` al principio de la plantilla."
+        - "`@if (pending === 0) { ... } @else { ... }`"
+        - "Cada rama trae su propio `<p class=\"summary\">`."
+      explanation: |
+        ¡Listo! `@let` lee la señal una vez y le da un nombre, y `@if`/`@else` elige qué mostrar: al enviar todo, el resumen cambia solo.
+      failure: El resumen debe decir `2 pending` y, después de `Ship all`, `All shipped`.
+en:
+  slug: mini-project-order-list
+  title: "Mini-project: order list"
+  summary: Put the module together in an order list with @for, @empty, @switch, @let, and @if.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        An order list that changes with its data, in three stages:
+
+        1. **Say so** when the list is empty, with `@empty`.
+        2. **Label** each order by its status, with `@switch`.
+        3. **Sum up** how many are still waiting, with `@let` and `@if`/`@else`.
+
+        Control flow blocks decide which part of the template exists: whatever doesn't meet the condition isn't drawn.
+
+        ```ts
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (name of names; track name) {
+              <span>{{ name }} </span>
+            } @empty {
+              <span>Nobody yet</span>
+            }
+          `,
+        })
+        export class App {
+          names: string[] = [];
+        }
+        ```
+
+        ```text
+        Nobody yet
+        ```
+    empty:
+      title: "Stage 1: the empty list"
+      text: |
+        When you press `Clear`, the list goes blank and says nothing.
+      instructions: |
+        When there are no orders, show `No orders yet` in an `<li class="empty">`.
+      hints:
+        - "`@for` accepts a block that's drawn when the collection is empty."
+        - "It goes right after the brace that closes the `@for`: `} @empty {`."
+        - "`@empty { <li class=\"empty\">No orders yet</li> }`"
+      explanation: |
+        `@empty` is part of the `@for`: you don't need a separate `@if` that checks the list's length again.
+      failure: Emptying the list should show `No orders yet`.
+    status:
+      title: "Stage 2: each order's status"
+      text: |
+        The label shows the status as it comes in the data (`pending`, `shipped`...).
+      instructions: |
+        With `@switch` on `order.status`, show `Shipped` for `'shipped'`, `Waiting` for `'pending'`, and `Cancelled` for anything else, each in a `<span class="badge">`.
+      hints:
+        - "`@switch (order.status) { ... }` inside the `<li>`."
+        - "Each case: `@case ('shipped') { <span class=\"badge\">Shipped</span> }`."
+        - "The last one goes in `@default { ... }`."
+      explanation: |
+        `@switch` compares one value against several cases and draws only the one that matches; `@default` covers whatever has no case of its own.
+      failure: The labels should say `Shipped`, `Waiting`, and `Cancelled`.
+    quiz:
+      title: Why track
+      text: |
+        The part of `@for` that's always required.
+      question: "What is `track order.id` for in the `@for`?"
+      options:
+        - To sort the orders from lowest to highest `id`
+        - To make the list show only the orders that already have an `id`
+        - To make Angular save the list in the browser when the page closes
+        - To recognize each row and not redo the ones that stay the same
+      explanation: |
+        With `track`, when the list changes, Angular moves, adds, or removes only the rows it needs to instead of recreating all of them; that's why a unique value, like the `id`, works best.
+    your-turn:
+      title: "Your turn: the summary"
+      text: |
+        The summary paragraph is empty.
+      instructions: |
+        Store `pendingCount()` in a variable with `@let` and show `All shipped` if it's 0 or, if not, `2 pending` (with the number), in the `<p class="summary">`.
+      hints:
+        - "`@let pending = pendingCount();` at the top of the template."
+        - "`@if (pending === 0) { ... } @else { ... }`"
+        - "Each branch has its own `<p class=\"summary\">`."
+      explanation: |
+        Done! `@let` reads the signal once and gives it a name, and `@if`/`@else` picks what to show: when everything ships, the summary changes on its own.
+      failure: The summary should say `2 pending` and, after `Ship all`, `All shipped`.

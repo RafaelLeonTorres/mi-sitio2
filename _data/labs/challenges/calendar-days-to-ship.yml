@@ -1,0 +1,98 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: easy
+  tables: [orders]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT id, ordered_at, shipped_at, extract(day FROM shipped_at - ordered_at) AS days
+    FROM orders
+    WHERE shipped_at - ordered_at >= interval '2 days'
+    ORDER BY id;
+  solution: |
+    SELECT id, ordered_at, shipped_at, shipped_at::date - ordered_at::date AS days
+    FROM orders
+    WHERE shipped_at::date - ordered_at::date >= 2
+    ORDER BY id;
+  cases:
+    - sample: true
+      tables:
+        orders:
+          columns: [id, ordered_at, shipped_at]
+          rows:
+            - [1, "2026-11-02 23:00:00", "2026-11-04 08:00:00"]
+            - [2, "2026-11-03 00:30:00", "2026-11-04 23:50:00"]
+            - [3, "2026-11-05 10:00:00", "2026-11-08 09:00:00"]
+            - [4, "2026-11-06 12:00:00", null]
+            - [5, "2026-11-07 08:00:00", "2026-11-07 17:00:00"]
+      expected:
+        columns: [id, ordered_at, shipped_at, days]
+        rows:
+          - [1, "2026-11-02 23:00:00", "2026-11-04 08:00:00", 2]
+          - [3, "2026-11-05 10:00:00", "2026-11-08 09:00:00", 3]
+    - tables:
+        orders:
+          columns: [id, ordered_at, shipped_at]
+          rows:
+            - [10, "2026-12-01 18:00:00", "2026-12-03 07:00:00"]
+            - [11, "2026-12-02 06:00:00", "2026-12-04 06:00:00"]
+            - [12, "2026-12-03 09:00:00", "2026-12-04 21:00:00"]
+      expected:
+        columns: [id, ordered_at, shipped_at, days]
+        rows:
+          - [10, "2026-12-01 18:00:00", "2026-12-03 07:00:00", 2]
+          - [11, "2026-12-02 06:00:00", "2026-12-04 06:00:00", 2]
+
+es:
+  slug: dias-de-calendario-hasta-el-envio
+  title: Días de calendario hasta el envío
+  summary: Restar fechas en lugar de `timestamp` para contar días del calendario, no horas.
+  statement: >-
+    La tienda promete que un pedido sale a más tardar al día siguiente de hacerse, sin importar la
+    hora. Devuelve los pedidos enviados que no cumplieron, los que salieron dos días de calendario o
+    más después: `id`, `ordered_at`, `shipped_at` y `days`, los días de calendario entre las dos
+    fechas, ordenados por `id`. Un pedido de las 23:00 que sale a las 08:00 de dos días después tardó
+    2 días de calendario, aunque solo hayan pasado 33 horas.
+  hints:
+    - >-
+      Restar dos `timestamp` mide el tiempo que pasó: 33 horas son `1 day 09:00:00`, menos de dos
+      días.
+    - >-
+      Convierte cada columna a `date` antes de restar: así solo cuenta el día del calendario.
+    - >-
+      `shipped_at::date - ordered_at::date` da un entero; quédate con los que dan 2 o más.
+  explanation: >-
+    Restar dos `timestamp` da un `interval` con días y horas (`1 day 09:00:00`), que mide el tiempo
+    que pasó, no los días del calendario. Para contar días de calendario hay que quitar la hora
+    primero: `shipped_at::date - ordered_at::date` resta dos `date` y da un entero, los días entre una
+    fecha y otra. Los pedidos sin `shipped_at` quedan fuera solos: la resta con `NULL` da `NULL` y la
+    comparación no es verdadera. `date_trunc('day', shipped_at)` también quita la hora, pero la resta
+    de dos `timestamp` sigue dando un `interval` (`2 days`), no un número.
+
+en:
+  slug: calendar-days-to-ship
+  title: Calendar days to ship
+  summary: Subtract dates instead of `timestamp`s to count calendar days, not hours.
+  statement: >-
+    The store promises that an order ships no later than the day after it's placed, whatever the
+    time. Return the shipped orders that broke the promise, the ones that shipped two or more
+    calendar days later: `id`, `ordered_at`, `shipped_at`, and `days`, the calendar days between the
+    two dates, ordered by `id`. An order placed at 23:00 that ships at 08:00 two days later took 2
+    calendar days, even though only 33 hours went by.
+  hints:
+    - >-
+      Subtracting two `timestamp`s measures elapsed time: 33 hours is `1 day 09:00:00`, less than two
+      days.
+    - >-
+      Cast each column to `date` before subtracting: that way only the calendar day counts.
+    - >-
+      `shipped_at::date - ordered_at::date` returns an integer; keep the ones that give 2 or more.
+  explanation: >-
+    Subtracting two `timestamp`s gives an `interval` with days and hours (`1 day 09:00:00`), which
+    measures elapsed time, not calendar days. To count calendar days you have to drop the time first:
+    `shipped_at::date - ordered_at::date` subtracts two `date`s and returns an integer, the days
+    between one date and the other. Orders without `shipped_at` drop out on their own: subtracting
+    `NULL` gives `NULL`, and the comparison isn't true. `date_trunc('day', shipped_at)` also drops the
+    time, but subtracting two `timestamp`s still gives an `interval` (`2 days`), not a number.

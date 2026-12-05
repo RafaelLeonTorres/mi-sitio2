@@ -1,16 +1,26 @@
 ---
-title: "How Reporteador works: PDF and Excel reports with .NET 11, Angular 22 and PostgreSQL"
-description: "A walkthrough of a portfolio project: one engine for the preview, the PDF and the Excel file, SQL that can't be injected, percentages that are never averaged, SUBTOTAL formulas and native charts with Open XML, and how much tagging a PDF weighs."
+title: "How Reporteador works: PDF and Excel reports with .NET 11, Angular 22, and PostgreSQL"
+seo_title: "How Reporteador works: PDF and Excel in .NET"
+description: "PDF and Excel reports from a single engine: SQL that can't be injected, percentages never averaged, SUBTOTAL formulas, and native charts."
 lang: en
 locale: en_US
 ref: como-funciona-reporteador
 date: 2026-11-30 08:00:00 -0600
 permalink: /en/blog/how-reporteador-works/
+image: /assets/img/blog/reporteador/og-en.png
 tags: [.NET, Angular, PostgreSQL, Docker, Excel, PDF]
 repo: https://github.com/RafaelLeonTorres/reporteador
 ---
 
 [Reporteador](https://github.com/RafaelLeonTorres/reporteador) lets you design a report over a distributor's sales (which columns, which filters, how to group, which chart), see it on screen and download it as **PDF** or **Excel**. The data is made up, but the problem is the one every business system has: the file must say exactly what the screen says, subtotals must add up, and the Excel file must be something you can keep working with. It's a portfolio project, so instead of listing features, this post explains how it's built and why I made each decision. The app's interface and the code are in Spanish.
+
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Reporteador demo video" poster="{{ '/assets/video/reporteador.webp' | relative_url }}">
+    <source src="{{ '/assets/video/reporteador.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/reporteador.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the sample report of sales by region and category, with its chart and subtotals; the chart switches to a donut by category without reloading, and the PDF downloads with the same content you see on screen.</figcaption>
+</figure>
 
 ## What it does
 
@@ -190,7 +200,7 @@ All you need is Docker. From the repository folder, `docker compose up -d --buil
 
 ## What's next
 
-Left out on purpose: uploading your own CSV or Excel as a source, server-side saved reports with users and scheduled delivery, and pivot tables. And one real to-do: testing with a screen reader, which a person has to do.
+Left out on purpose: uploading your own CSV or Excel as a source, server-side saved reports with users and scheduled delivery, and pivot tables.
 
 The code is at [github.com/RafaelLeonTorres/reporteador](https://github.com/RafaelLeonTorres/reporteador).
 

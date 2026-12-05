@@ -213,7 +213,10 @@ function tsqlSetup(challenge: SqlChallenge, data: SqlCase): string {
     const rows = data.tables?.[name] ?? (usesSampleRows(data) ? table.sample : undefined);
     return [table.ddl.trim(), ...(rows ? [tsqlInsert(table, rows)] : [])];
   });
-  return [...parts, challenge.setup?.trim() ?? ''].filter(Boolean).join('\n\n');
+  // Un ejercicio que crea sus propias tablas no trae ninguna de la base de ejemplo: el lote de montaje
+  // no puede ir vacío (el ejecutor lo rechaza), y los demás lotes se cuentan a partir de él.
+  const setup = [...parts, challenge.setup?.trim() ?? ''].filter(Boolean).join('\n\n');
+  return setup || '-- Sin tablas de la base de ejemplo.';
 }
 
 describe('el montaje en T-SQL', () => {

@@ -1,0 +1,321 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: next-value
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Categories]
+      starter: |
+        -- Create the sequence dbo.CategoryIds and use it to insert two categories.
+      solution: |
+        CREATE SEQUENCE dbo.CategoryIds START WITH 10 INCREMENT BY 1;
+
+        INSERT INTO Categories (Id, Name) VALUES (NEXT VALUE FOR dbo.CategoryIds, N'Snacks');
+        INSERT INTO Categories (Id, Name) VALUES (NEXT VALUE FOR dbo.CategoryIds, N'Gifts');
+      check: table
+      verify: |
+        SELECT Id, Name FROM Categories ORDER BY Id;
+      cases:
+        - sample: true
+        - tables:
+            Categories:
+              columns: [Id, Name]
+              rows: [[1, Tools], [2, Toys]]
+    - id: shared
+      kind: captured
+      script: |
+        CREATE SEQUENCE dbo.OrderNumbers AS int START WITH 100 INCREMENT BY 10;
+        GO
+        CREATE TABLE Orders (Number int NOT NULL DEFAULT (NEXT VALUE FOR dbo.OrderNumbers), Note nvarchar(20) NOT NULL);
+        CREATE TABLE Quotes (Number int NOT NULL DEFAULT (NEXT VALUE FOR dbo.OrderNumbers), Note nvarchar(20) NOT NULL);
+        GO
+        INSERT INTO Orders (Note) VALUES (N'first order');
+        INSERT INTO Quotes (Note) VALUES (N'first quote');
+        INSERT INTO Orders (Note) VALUES (N'second order');
+        INSERT INTO Orders (Number, Note) VALUES (5, N'by hand');
+        SELECT Number, Note FROM Orders ORDER BY Number;
+        SELECT Number, Note FROM Quotes ORDER BY Number;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Number, Note]
+                rows:
+                  - [5, "by hand"]
+                  - [100, "first order"]
+                  - [120, "second order"]
+              - columns: [Number, Note]
+                rows:
+                  - [110, "first quote"]
+            messages: []
+    - id: gaps
+      kind: captured
+      script: |
+        CREATE SEQUENCE dbo.InvoiceNumbers AS int START WITH 1000 INCREMENT BY 1;
+        GO
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers AS FirstNumber;
+        BEGIN TRANSACTION;
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers AS InsideTransaction;
+        ROLLBACK TRANSACTION;
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers AS AfterRollback;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [FirstNumber]
+                rows:
+                  - [1000]
+              - columns: [InsideTransaction]
+                rows:
+                  - [1001]
+              - columns: [AfterRollback]
+                rows:
+                  - [1002]
+            messages: []
+    - id: exhausted
+      kind: captured
+      script: |
+        CREATE SEQUENCE dbo.Tickets AS int START WITH 1 INCREMENT BY 1 MINVALUE 1 MAXVALUE 2 NO CYCLE NO CACHE;
+        GO
+        SELECT NEXT VALUE FOR dbo.Tickets AS Ticket;
+        SELECT NEXT VALUE FOR dbo.Tickets AS Ticket;
+        SELECT NEXT VALUE FOR dbo.Tickets AS Ticket;
+        GO
+        ALTER SEQUENCE dbo.Tickets RESTART WITH 1;
+        SELECT NEXT VALUE FOR dbo.Tickets AS Ticket;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [Ticket]
+                rows:
+                  - [1]
+              - columns: [Ticket]
+                rows:
+                  - [2]
+              - columns: [Ticket]
+                rows: []
+            messages:
+              - { number: 11728, level: 16, state: 1, line: 3, text: "The sequence object 'Tickets' has reached its minimum or maximum value. Restart the sequence object to allow new values to be generated." }
+          - results:
+              - columns: [Ticket]
+                rows:
+                  - [1]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: secuencias
+  title: Secuencias
+  summary: Cómo generar números con CREATE SEQUENCE y NEXT VALUE FOR, compartirlos entre tablas y qué huecos dejan.
+  steps:
+    what:
+      title: Un generador de números
+      text: |
+        Una **secuencia** es un objeto de la base de datos que entrega números consecutivos. Ya conoces `IDENTITY`, que ata la numeración a **una columna de una tabla**; la secuencia es independiente: existe por sí misma y cualquier instrucción puede pedirle el siguiente número.
+
+        ```tsql
+        CREATE SEQUENCE dbo.InvoiceNumbers
+            AS int
+            START WITH 1000
+            INCREMENT BY 1;
+
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers;     -- 1000
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers;     -- 1001
+
+        -- Como valor predeterminado de una columna
+        CREATE TABLE Invoices (
+            Number int NOT NULL DEFAULT (NEXT VALUE FOR dbo.InvoiceNumbers),
+            Customer nvarchar(40) NOT NULL
+        );
+        ```
+
+        - **`START WITH`**, **`INCREMENT BY`**, **`MINVALUE`** y **`MAXVALUE`** fijan el primer número, el paso y los límites. Con **`CYCLE`**, al llegar al máximo vuelve al mínimo; sin él, se agota.
+        - **`NEXT VALUE FOR`** pide el siguiente número, y cada llamada consume uno.
+        - Una secuencia puede **compartirse entre varias tablas**, y puedes pedir el número **antes** de insertar la fila (con `IDENTITY` solo lo sabes después).
+        - Una secuencia no impide que alguien escriba un número a mano, y **no garantiza que no haya huecos**.
+        - `ALTER SEQUENCE ... RESTART WITH n` la reinicia.
+
+        El primer ejercicio corre en tu navegador. Los demás pasos son capturados.
+    next-value:
+      title: Numerar con una secuencia
+      text: |
+        La tabla `Categories` guarda sus `Id` sin generarlos: cada alta debe traerlo. En lugar de inventar los números a mano, usa una secuencia que empieza en 10.
+      instructions: |
+        Crea la secuencia `dbo.CategoryIds`, que empieza en 10 y sube de uno en uno, y úsala para insertar dos categorías, `Snacks` y `Gifts`, cada una en su propio `INSERT`.
+      hints:
+        - La secuencia se crea con `CREATE SEQUENCE dbo.CategoryIds START WITH 10 INCREMENT BY 1;`.
+        - "El número se pide con `NEXT VALUE FOR dbo.CategoryIds`, en lugar de escribir el valor del `Id`."
+        - Cada `INSERT` lleva su propia llamada a `NEXT VALUE FOR`, así que `Snacks` recibe el 10 y `Gifts` el 11.
+      explanation: |
+        `NEXT VALUE FOR` entrega 10 en la primera llamada y 11 en la segunda: cada vez que se pide, la secuencia avanza. Como los números salen de un objeto aparte, las dos categorías nunca reciben el mismo `Id`, aunque otras instrucciones también lo usen al mismo tiempo.
+      failure: Debe existir la secuencia, y las dos categorías nuevas deben tener los `Id` 10 y 11.
+    shared:
+      title: Una secuencia para dos tablas
+      text: |
+        La secuencia `dbo.OrderNumbers` empieza en 100 y sube de 10 en 10, y las tablas `Orders` y `Quotes` la usan como valor predeterminado de su columna `Number`. Se insertan cuatro filas, en este orden: un pedido, una cotización, otro pedido, y un pedido con el número 5 escrito a mano.
+      predict:
+        question: ¿Qué número recibe `second order`?
+        options:
+          - "`110`: cada tabla lleva su propia cuenta."
+          - "`120`: la cotización ya había usado el 110."
+          - "`101`: la secuencia sube de uno en uno."
+          - Da un error, porque `Number` no se puede escribir a mano cuando tiene un valor predeterminado.
+        explanation: |
+          La secuencia es **una sola** para las dos tablas: `first order` recibió 100, `first quote` el 110 y `second order` el 120. El número 5 escrito a mano en el último `INSERT` se acepta sin ningún ajuste; con una columna `IDENTITY` habría dado el error 544 y habría hecho falta `SET IDENTITY_INSERT`. La secuencia no se entera del 5 ni lo compara con nada: es tu responsabilidad que no choque con otro.
+    gaps:
+      title: Los huecos
+      text: |
+        Un número que la secuencia ya entregó **no se devuelve**, aunque la transacción que lo pidió se deshaga. Este código pide un número, abre una transacción, pide otro y la deshace, y pide un tercero.
+      predict:
+        question: ¿Qué devuelve `AfterRollback`, la última llamada?
+        options:
+          - "`1001`: el `ROLLBACK` devolvió el número que se había pedido en la transacción."
+          - "`1002`: el `ROLLBACK` no devuelve el 1001, y el siguiente número es el 1002."
+          - "`1000`: el `ROLLBACK` reinició la secuencia."
+          - Un error, porque no se puede pedir un número después de un `ROLLBACK`.
+        explanation: |
+          Las secuencias **no participan en las transacciones**: el 1001 se consumió dentro de la transacción y siguió consumido después del `ROLLBACK`. Por eso queda un hueco. Lo mismo ocurre con `IDENTITY`, con un error en el `INSERT` o con un reinicio del servicio, que pierde los números que tenía listos en memoria. Si tu negocio exige números sin huecos (las facturas, en algunos países), no basta con una secuencia.
+    exhausted:
+      title: Una secuencia que se agota
+      text: |
+        Esta secuencia solo tiene dos números, del 1 al 2, y no está declarada con `CYCLE`. El código pide tres, y después la reinicia con `ALTER SEQUENCE` y pide otro más.
+      predict:
+        question: ¿Qué pasa con la tercera llamada?
+        options:
+          - Devuelve 3, porque `MAXVALUE` es solo una sugerencia.
+          - Da el error 11728, porque la secuencia llegó a su valor máximo.
+          - Vuelve a 1, porque las secuencias dan la vuelta siempre.
+          - Devuelve `NULL`.
+        explanation: |
+          Sin `CYCLE`, una secuencia que llegó a `MAXVALUE` da el error 11728 y no entrega más números hasta que la reinicies con `ALTER SEQUENCE ... RESTART WITH`, como muestra el último lote. Con `CYCLE`, habría vuelto al mínimo.
+    quiz:
+      title: Secuencia o IDENTITY
+      text: |
+        Las dos generan números, pero no son lo mismo.
+      question: ¿Qué ventaja tiene una secuencia sobre una columna `IDENTITY`?
+      options:
+        - No deja huecos en la numeración.
+        - Se puede compartir entre varias tablas y pedir el número antes de insertar la fila.
+        - Siempre es más rápida.
+        - Es la única que se puede usar en SQL Server 2022.
+      explanation: |
+        Ninguna de las dos evita los huecos, ninguna es siempre más rápida y las dos existen en SQL Server 2022. Lo que solo ofrece la secuencia es ser independiente de la tabla: sirve a varias tablas y permite saber el número **antes** de insertar, por ejemplo para usarlo en otras filas relacionadas.
+en:
+  slug: sequences
+  title: Sequences
+  summary: How to generate numbers with CREATE SEQUENCE and NEXT VALUE FOR, share them between tables, and what gaps they leave.
+  steps:
+    what:
+      title: A number generator
+      text: |
+        A **sequence** is a database object that hands out consecutive numbers. You already know `IDENTITY`, which ties the numbering to **a column of a table**; a sequence is independent: it exists on its own and any statement can ask it for the next number.
+
+        ```tsql
+        CREATE SEQUENCE dbo.InvoiceNumbers
+            AS int
+            START WITH 1000
+            INCREMENT BY 1;
+
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers;     -- 1000
+        SELECT NEXT VALUE FOR dbo.InvoiceNumbers;     -- 1001
+
+        -- As the default value of a column
+        CREATE TABLE Invoices (
+            Number int NOT NULL DEFAULT (NEXT VALUE FOR dbo.InvoiceNumbers),
+            Customer nvarchar(40) NOT NULL
+        );
+        ```
+
+        - **`START WITH`**, **`INCREMENT BY`**, **`MINVALUE`**, and **`MAXVALUE`** set the first number, the step, and the limits. With **`CYCLE`**, when it reaches the maximum it goes back to the minimum; without it, it runs out.
+        - **`NEXT VALUE FOR`** asks for the next number, and each call uses one up.
+        - A sequence can be **shared among several tables**, and you can ask for the number **before** inserting the row (with `IDENTITY` you only know it afterwards).
+        - A sequence doesn't stop anyone from writing a number by hand, and it **doesn't guarantee there are no gaps**.
+        - `ALTER SEQUENCE ... RESTART WITH n` restarts it.
+
+        The first exercise runs in your browser. The other steps are captured.
+    next-value:
+      title: Numbering with a sequence
+      text: |
+        The `Categories` table stores its `Id` without generating it: every insert has to bring one. Instead of making up the numbers by hand, use a sequence that starts at 10.
+      instructions: |
+        Create the sequence `dbo.CategoryIds`, which starts at 10 and goes up by one, and use it to insert two categories, `Snacks` and `Gifts`, each in its own `INSERT`.
+      hints:
+        - The sequence is created with `CREATE SEQUENCE dbo.CategoryIds START WITH 10 INCREMENT BY 1;`.
+        - "The number is requested with `NEXT VALUE FOR dbo.CategoryIds`, instead of writing the `Id` value."
+        - Each `INSERT` has its own call to `NEXT VALUE FOR`, so `Snacks` gets 10 and `Gifts` gets 11.
+      explanation: |
+        `NEXT VALUE FOR` gives 10 on the first call and 11 on the second: every time it's requested, the sequence moves forward. Since the numbers come from a separate object, the two categories never get the same `Id`, even if other statements are using it at the same time.
+      failure: The sequence must exist, and the two new categories must have the `Id` values 10 and 11.
+    shared:
+      title: One sequence for two tables
+      text: |
+        The sequence `dbo.OrderNumbers` starts at 100 and goes up by 10, and the `Orders` and `Quotes` tables use it as the default value of their `Number` column. Four rows are inserted, in this order: an order, a quote, another order, and an order with the number 5 written by hand.
+      predict:
+        question: What number does `second order` get?
+        options:
+          - "`110`: each table keeps its own count."
+          - "`120`: the quote had already used 110."
+          - "`101`: the sequence goes up by one."
+          - It fails, because `Number` can't be written by hand when it has a default value.
+        explanation: |
+          The sequence is **a single one** for both tables: `first order` got 100, `first quote` 110, and `second order` 120. The number 5 written by hand in the last `INSERT` is accepted with no adjustment; with an `IDENTITY` column it would have given error 544 and `SET IDENTITY_INSERT` would have been needed. The sequence doesn't notice the 5 or compare it with anything: it's your responsibility that it doesn't collide with another one.
+    gaps:
+      title: The gaps
+      text: |
+        A number the sequence has already handed out is **not returned**, even if the transaction that requested it is rolled back. This code asks for a number, opens a transaction, asks for another and rolls it back, and asks for a third.
+      predict:
+        question: What does `AfterRollback`, the last call, return?
+        options:
+          - "`1001`: the `ROLLBACK` gave back the number requested inside the transaction."
+          - "`1002`: the `ROLLBACK` doesn't give back 1001, and the next number is 1002."
+          - "`1000`: the `ROLLBACK` restarted the sequence."
+          - An error, because you can't ask for a number after a `ROLLBACK`.
+        explanation: |
+          Sequences **don't take part in transactions**: 1001 was consumed inside the transaction and stayed consumed after the `ROLLBACK`. That's why a gap is left. The same happens with `IDENTITY`, with an error in the `INSERT`, or with a service restart, which loses the numbers it had ready in memory. If your business requires numbers without gaps (invoices, in some countries), a sequence isn't enough.
+    exhausted:
+      title: A sequence that runs out
+      text: |
+        This sequence has only two numbers, 1 and 2, and isn't declared with `CYCLE`. The code asks for three, then restarts it with `ALTER SEQUENCE` and asks for one more.
+      predict:
+        question: What happens with the third call?
+        options:
+          - It returns 3, because `MAXVALUE` is only a suggestion.
+          - It fails with error 11728, because the sequence reached its maximum value.
+          - It goes back to 1, because sequences always wrap around.
+          - It returns `NULL`.
+        explanation: |
+          Without `CYCLE`, a sequence that reached `MAXVALUE` fails with error 11728 and hands out no more numbers until you restart it with `ALTER SEQUENCE ... RESTART WITH`, as the last batch shows. With `CYCLE`, it would have gone back to the minimum.
+    quiz:
+      title: Sequence or IDENTITY
+      text: |
+        Both generate numbers, but they aren't the same.
+      question: What advantage does a sequence have over an `IDENTITY` column?
+      options:
+        - It leaves no gaps in the numbering.
+        - It can be shared among several tables and the number can be requested before inserting the row.
+        - It's always faster.
+        - It's the only one that can be used in SQL Server 2022.
+      explanation: |
+        Neither avoids gaps, neither is always faster, and both exist in SQL Server 2022. What only the sequence offers is being independent of the table: it serves several tables and lets you know the number **before** inserting, for example to use it in other related rows.

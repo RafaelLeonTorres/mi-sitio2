@@ -1,4 +1,7 @@
 {%- assign t = site.data.ui[page.lang] -%}
+{%- comment -%} `level`: el nivel del título de cada publicación. 3 en la portada, bajo la sección "Publicaciones"; 2 en
+    el índice del blog, donde la lista va justo bajo el título de la página. {%- endcomment -%}
+{%- assign level = include.level | default: 3 -%}
 <ol class="post-list">
   {%- for post in include.posts limit: include.limit %}
   {%- assign words = post.content | strip_html | number_of_words %}
@@ -6,7 +9,7 @@
   <li class="post-item">
     <time datetime="{{ post.date | date_to_xmlschema }}">{% include date.html date=post.date %}</time>
     <div>
-      <h3><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h3>
+      <h{{ level }} class="post-item-title"><a href="{{ post.url | relative_url }}">{{ post.title }}</a></h{{ level }}>
       <p>{{ post.description }}</p>
       <p class="post-meta"><span>{{ minutes }} {{ t.posts.reading }}</span>{% for tag in post.tags %}<span class="tag">{{ tag }}</span>{% endfor %}</p>
     </div>

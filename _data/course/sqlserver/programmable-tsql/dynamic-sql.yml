@@ -1,0 +1,289 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: scope
+      kind: captured
+      script: |
+        DECLARE @Limit int = 100;
+        EXEC (N'SELECT @Limit AS Limit');
+        DECLARE @sql nvarchar(100) = N'SELECT ' + CAST(@Limit AS nvarchar(10)) + N' AS Limit';
+        PRINT @sql;
+        EXEC (@sql);
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Limit]
+                rows:
+                  - [100]
+            messages:
+              - { number: 137, level: 15, state: 2, line: 1, text: "Must declare the scalar variable \"@Limit\"." }
+              - { text: "SELECT 100 AS Limit" }
+    - id: params
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 189.00), (2, N'Tea', 95.00), (3, N'Grinder', 599.00);
+        DECLARE @sql nvarchar(200) = N'SELECT Id, Name FROM Products WHERE Price > @MinPrice ORDER BY Id;';
+        EXEC sp_executesql @sql, N'@MinPrice decimal(10, 2)', @MinPrice = 100;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Name]
+                rows:
+                  - [1, "Coffee"]
+                  - [3, "Grinder"]
+            messages: []
+    - id: injection
+      kind: captured
+      script: |
+        CREATE TABLE Users (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, IsAdmin bit NOT NULL);
+        INSERT INTO Users VALUES (1, N'ana', 0), (2, N'admin', 1);
+        GO
+        DECLARE @name nvarchar(50) = N'nobody'' OR 1 = 1 --';
+        DECLARE @sql nvarchar(300) = N'SELECT Id, Name FROM Users WHERE Name = ''' + @name + N'''';
+        PRINT @sql;
+        EXEC (@sql);
+        GO
+        DECLARE @name nvarchar(50) = N'nobody'' OR 1 = 1 --';
+        EXEC sp_executesql N'SELECT Id, Name FROM Users WHERE Name = @Name', N'@Name nvarchar(50)', @Name = @name;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name]
+                rows:
+                  - [1, "ana"]
+                  - [2, "admin"]
+            messages:
+              - { text: "SELECT Id, Name FROM Users WHERE Name = 'nobody' OR 1 = 1 --'" }
+          - results:
+              - columns: [Id, Name]
+                rows: []
+            messages: []
+    - id: identifiers
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee'), (2, N'Tea'), (3, N'Grinder');
+        SELECT QUOTENAME(N'Products') AS Plain, QUOTENAME(N'Order Lines') AS WithSpace, QUOTENAME(N'a]b') AS WithBracket;
+        DECLARE @table sysname = N'Products]; DROP TABLE Products; --';
+        DECLARE @sql nvarchar(200) = N'SELECT COUNT(*) AS N FROM ' + QUOTENAME(@table);
+        PRINT @sql;
+        EXEC sp_executesql @sql;
+        SELECT COUNT(*) AS StillThere FROM Products;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Plain, WithSpace, WithBracket]
+                rows:
+                  - ["[Products]", "[Order Lines]", "[a]]b]"]
+              - columns: [StillThere]
+                rows:
+                  - [3]
+            messages:
+              - { text: "SELECT COUNT(*) AS N FROM [Products]]; DROP TABLE Products; --]" }
+              - { number: 208, level: 16, state: 1, line: 1, text: "Invalid object name 'Products]; DROP TABLE Products; --'." }
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: sql-dinamico
+  title: SQL dinámico
+  summary: Cómo armar y ejecutar una instrucción desde un texto con EXEC y sp_executesql, y cómo evitar la inyección de SQL.
+  steps:
+    what:
+      title: Código que escribe código
+      text: |
+        A veces no sabes la instrucción completa hasta que el programa corre: el nombre de la tabla viene de una variable, o los filtros de una búsqueda dependen de lo que el usuario llenó. El **SQL dinámico** arma la instrucción como un texto y le pide a SQL Server que la ejecute.
+
+        ```tsql
+        -- Con EXEC: el texto se ejecuta tal cual
+        EXEC (N'SELECT COUNT(*) FROM Products');
+
+        -- Con sp_executesql: el texto lleva parámetros, y los valores viajan aparte
+        EXEC sp_executesql
+            N'SELECT Id, Name FROM Products WHERE Price > @MinPrice',
+            N'@MinPrice decimal(10, 2)',
+            @MinPrice = 100;
+        ```
+
+        - El texto se ejecuta en su **propio lote**: no ve las variables del lote que lo llamó. Los valores se pasan como parámetros de `sp_executesql` o se pegan al texto.
+        - `sp_executesql` exige que el texto y la lista de parámetros sean `nvarchar` (por eso la `N` antes de las comillas). Es la forma recomendada: los valores nunca se mezclan con el código.
+        - Los parámetros sirven para **valores**. Un nombre de tabla o de columna no puede ser un parámetro; si debe cambiar, se pega al texto, y entonces hay que protegerlo con `QUOTENAME`.
+        - El riesgo del SQL dinámico es la **inyección de SQL**: que alguien escriba un valor que se interprete como código. Esta lección te muestra cómo ocurre y cómo evitarla.
+
+        Los pasos son capturados: predice cada salida antes de verla.
+    scope:
+      title: El texto no ve tus variables
+      text: |
+        Este código declara `@Limit` y la usa dentro de un texto que se ejecuta con `EXEC`. Después arma otro texto que lleva el **valor** de la variable pegado, lo muestra con `PRINT` y lo ejecuta.
+      predict:
+        question: ¿Qué hace el primer `EXEC`, el que menciona `@Limit` dentro del texto?
+        options:
+          - Devuelve 100, porque la variable está declarada justo arriba.
+          - Devuelve `NULL`, porque en el texto la variable no tiene valor.
+          - Da el error 137, porque en el lote del texto `@Limit` no está declarada.
+          - Da un error de sintaxis, porque `EXEC` no acepta variables.
+        explanation: |
+          El texto corre en su propio lote, y ahí `@Limit` no existe: error 137. La salida del segundo intento muestra la solución sencilla: el `PRINT` enseña el texto ya armado, `SELECT 100 AS Limit`, con el valor pegado, y esa instrucción sí funciona. Pero pegar valores al texto es justo lo que abre la puerta a la inyección; los parámetros de `sp_executesql` son la forma segura.
+    params:
+      title: Parámetros con sp_executesql
+      text: |
+        Aquí el valor del filtro viaja como parámetro. El texto de la consulta declara `@MinPrice`, el segundo argumento dice su tipo y el tercero le da su valor. El texto de la consulta no cambia aunque el valor sí.
+      predict:
+        question: ¿Qué productos devuelve, con `@MinPrice = 100`?
+        options:
+          - "`Coffee` y `Grinder`, los que cuestan más de 100."
+          - Solo `Grinder`, el más caro.
+          - Los tres productos.
+          - Un error, porque no se pueden usar parámetros dentro de un texto.
+        explanation: |
+          `Coffee` cuesta 189.00 y `Grinder` 599.00; `Tea` cuesta 95.00 y queda fuera. Como el texto no cambia entre llamadas, SQL Server puede reutilizar su plan de ejecución con distintos valores, otra ventaja de los parámetros frente a pegar valores al texto.
+    injection:
+      title: La inyección de SQL
+      text: |
+        Esta es la falla más famosa del SQL dinámico. Una tabla de usuarios y un valor que "escribió el usuario": `nobody' OR 1 = 1 --`. El primer lote pega el valor entre comillas dentro del texto (y lo muestra con `PRINT`); el segundo lo pasa como parámetro.
+      predict:
+        question: ¿Cuántas filas devuelve cada forma, la del texto pegado y la del parámetro?
+        options:
+          - 0 y 0, porque ningún usuario se llama `nobody`.
+          - 2 y 0, porque el texto pegado ejecuta la condición `OR 1 = 1` y el parámetro no.
+          - 2 y 2, porque las dos hacen la misma consulta.
+          - 0 y 2, porque el parámetro es el que deja pasar el `OR`.
+        explanation: |
+          Con el texto pegado, la comilla del valor cierra el literal, `OR 1 = 1` entra como parte de la consulta y `--` convierte en comentario el resto: el `PRINT` lo muestra y la consulta devuelve **todos** los usuarios. Con el parámetro, el valor completo, comilla incluida, es solo un texto que se compara con `Name`: no hay ningún usuario con ese nombre y no devuelve nada. Las formas de "escapar" comillas a mano fallan tarde o temprano; el parámetro no necesita escaparse.
+    identifiers:
+      title: Nombres de tablas y QUOTENAME
+      text: |
+        Un nombre de tabla no puede ser un parámetro, así que se pega al texto. `QUOTENAME` lo envuelve entre corchetes y duplica cualquier `]` que traiga, de modo que el texto completo se lee como **un solo nombre**. Aquí hay una tabla `Products` y un nombre malicioso: `Products]; DROP TABLE Products; --`.
+      predict:
+        question: ¿Qué pasa con la tabla `Products`?
+        options:
+          - "Se borra: el `DROP TABLE` se ejecuta después del `SELECT`."
+          - Sigue ahí, y la consulta falla con el error 208 porque no existe una tabla con ese nombre tan raro.
+          - Sigue ahí, y la consulta cuenta sus 3 filas.
+          - Sigue ahí, y no hay ningún error.
+        explanation: |
+          `QUOTENAME` convirtió el nombre completo, `]` y `;` incluidos, en un solo identificador, así que SQL Server busca una tabla con ese nombre y no la encuentra: error 208. Lo que importa es que `Products` sigue intacta y su conteo da 3. (Sin `QUOTENAME`, pegar ese mismo texto sí habría ejecutado el `DROP TABLE`; no se capturó por prudencia, pero se comprobó en un servidor de pruebas.) La primera consulta muestra cómo trata `QUOTENAME` los espacios y los corchetes.
+    quiz:
+      title: La forma segura
+      text: |
+        Una página de búsqueda arma una consulta con lo que el visitante escribe en un cuadro de texto.
+      question: ¿Cuál de estas formas evita la inyección de SQL?
+      options:
+        - Pegar el valor entre comillas simples dentro del texto.
+        - Pasar el valor como parámetro de `sp_executesql`.
+        - Ejecutar el texto con `EXEC (@sql)` en lugar de `sp_executesql`.
+        - Quitar los espacios al principio y al final del valor.
+      explanation: |
+        Con un parámetro, el valor nunca se mezcla con el código: el servidor lo recibe aparte y siempre lo trata como un dato. Pegar el valor, aunque lleve comillas, deja que el texto escrito por el usuario cambie la instrucción; `EXEC (@sql)` no cambia eso, y quitar espacios no impide una comilla. Para nombres de tablas y columnas, que no pueden ser parámetros, usa `QUOTENAME` y, mejor, una lista de nombres permitidos.
+en:
+  slug: dynamic-sql
+  title: Dynamic SQL
+  summary: How to build and run a statement from text with EXEC and sp_executesql, and how to avoid SQL injection.
+  steps:
+    what:
+      title: Code that writes code
+      text: |
+        Sometimes you don't know the whole statement until the program runs: the table name comes from a variable, or the filters of a search depend on what the user filled in. **Dynamic SQL** builds the statement as text and asks SQL Server to run it.
+
+        ```tsql
+        -- With EXEC: the text runs as is
+        EXEC (N'SELECT COUNT(*) FROM Products');
+
+        -- With sp_executesql: the text has parameters, and the values travel separately
+        EXEC sp_executesql
+            N'SELECT Id, Name FROM Products WHERE Price > @MinPrice',
+            N'@MinPrice decimal(10, 2)',
+            @MinPrice = 100;
+        ```
+
+        - The text runs in its **own batch**: it doesn't see the variables of the batch that called it. Values are passed as parameters of `sp_executesql` or pasted into the text.
+        - `sp_executesql` requires the text and the parameter list to be `nvarchar` (hence the `N` before the quotes). It's the recommended way: values never get mixed with the code.
+        - Parameters are for **values**. A table or column name can't be a parameter; if it has to change, it's pasted into the text, and then it must be protected with `QUOTENAME`.
+        - The risk of dynamic SQL is **SQL injection**: someone typing a value that gets interpreted as code. This lesson shows how it happens and how to avoid it.
+
+        The steps are captured: predict each output before you see it.
+    scope:
+      title: The text doesn't see your variables
+      text: |
+        This code declares `@Limit` and uses it inside a text that runs with `EXEC`. Then it builds another text that has the variable's **value** pasted in, shows it with `PRINT`, and runs it.
+      predict:
+        question: What does the first `EXEC`, the one that mentions `@Limit` inside the text, do?
+        options:
+          - It returns 100, because the variable is declared right above.
+          - "It returns `NULL`, because inside the text the variable has no value."
+          - It fails with error 137, because in the text's batch `@Limit` isn't declared.
+          - It fails with a syntax error, because `EXEC` doesn't accept variables.
+        explanation: |
+          The text runs in its own batch, and there `@Limit` doesn't exist: error 137. The output of the second attempt shows the simple solution: the `PRINT` shows the text already built, `SELECT 100 AS Limit`, with the value pasted in, and that statement does work. But pasting values into the text is exactly what opens the door to injection; the parameters of `sp_executesql` are the safe way.
+    params:
+      title: Parameters with sp_executesql
+      text: |
+        Here the filter value travels as a parameter. The query text declares `@MinPrice`, the second argument gives its type, and the third gives its value. The query text doesn't change even when the value does.
+      predict:
+        question: Which products does it return, with `@MinPrice = 100`?
+        options:
+          - "`Coffee` and `Grinder`, the ones that cost more than 100."
+          - Only `Grinder`, the most expensive.
+          - All three products.
+          - An error, because parameters can't be used inside a text.
+        explanation: |
+          `Coffee` costs 189.00 and `Grinder` 599.00; `Tea` costs 95.00 and is left out. Since the text doesn't change between calls, SQL Server can reuse its execution plan with different values, another advantage of parameters over pasting values into the text.
+    injection:
+      title: SQL injection
+      text: |
+        This is the most famous flaw of dynamic SQL. A users table and a value "typed by the user": `nobody' OR 1 = 1 --`. The first batch pastes the value between quotes into the text (and shows it with `PRINT`); the second passes it as a parameter.
+      predict:
+        question: How many rows does each way return, the pasted text and the parameter?
+        options:
+          - 0 and 0, because no user is named `nobody`.
+          - 2 and 0, because the pasted text runs the `OR 1 = 1` condition and the parameter doesn't.
+          - 2 and 2, because both run the same query.
+          - 0 and 2, because the parameter is the one that lets the `OR` through.
+        explanation: |
+          With the pasted text, the quote in the value closes the literal, `OR 1 = 1` becomes part of the query, and `--` turns the rest into a comment: the `PRINT` shows it, and the query returns **all** the users. With the parameter, the whole value, quote included, is just a text compared with `Name`: no user has that name, and nothing comes back. Escaping quotes by hand fails sooner or later; a parameter needs no escaping.
+    identifiers:
+      title: Table names and QUOTENAME
+      text: |
+        A table name can't be a parameter, so it's pasted into the text. `QUOTENAME` wraps it in square brackets and doubles any `]` it carries, so the whole text reads as **a single name**. Here there's a `Products` table and a malicious name: `Products]; DROP TABLE Products; --`.
+      predict:
+        question: What happens to the `Products` table?
+        options:
+          - "It's dropped: the `DROP TABLE` runs after the `SELECT`."
+          - It's still there, and the query fails with error 208 because no table has that strange name.
+          - It's still there, and the query counts its 3 rows.
+          - It's still there, and there's no error at all.
+        explanation: |
+          `QUOTENAME` turned the whole name, `]` and `;` included, into a single identifier, so SQL Server looks for a table with that name and doesn't find it: error 208. What matters is that `Products` is intact and its count is 3. (Without `QUOTENAME`, pasting that same text would have run the `DROP TABLE`; it wasn't captured for safety, but it was checked on a test server.) The first query shows how `QUOTENAME` treats spaces and brackets.
+    quiz:
+      title: The safe way
+      text: |
+        A search page builds a query from what the visitor types in a text box.
+      question: Which of these ways avoids SQL injection?
+      options:
+        - Pasting the value between single quotes into the text.
+        - Passing the value as a parameter of `sp_executesql`.
+        - Running the text with `EXEC (@sql)` instead of `sp_executesql`.
+        - Trimming the spaces at the start and end of the value.
+      explanation: |
+        With a parameter, the value never mixes with the code: the server receives it separately and always treats it as data. Pasting the value, even with quotes, lets the text written by the user change the statement; `EXEC (@sql)` doesn't change that, and trimming spaces doesn't stop a quote. For table and column names, which can't be parameters, use `QUOTENAME` and, better, a list of allowed names.

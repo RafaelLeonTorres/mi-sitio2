@@ -24,10 +24,14 @@
 %%  6. \linkedin enlaza al perfil sin el sufijo /fr y \github a github.com.
 %%  7. \experience acepta una línea opcional (cliente o producto) y muestra el
 %%     periodo como «inicio» arriba y «– fin» abajo en la columna izquierda.
-%%  8. Comandos nuevos: \skillgroup para las habilidades y, para la carta,
-%%     \empresa, \puesto, \conempresa y \conpuesto.
+%%  8. Comandos nuevos: \skillgroup para las habilidades, \proyecto para los
+%%     proyectos de portafolio, \aniosdeexperiencia y, para la carta, \empresa,
+%%     \puesto, \conempresa y \conpuesto.
 %%  9. El ancho de la columna derecha se calcula a partir del ancho del texto.
 %%  10. Opción 11pt para la carta; solo se conserva el encabezado «alternative».
+%%  11. Márgenes de 1.3 cm a los lados y 1.2 cm arriba y abajo, menos espacio
+%%      entre puestos y proyectos en un solo párrafo, para que el CV quepa en dos
+%%      hojas. La carta fija sus propios márgenes con \geometry.
 
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{yaac-rl}[2026/11/16 v1.9.2-rl YAAC: Another Awesome CV, version modificada]
@@ -56,7 +60,7 @@
 \fi
 \RequirePackage{url,parskip}
 \RequirePackage[dvipsnames]{xcolor}
-\RequirePackage[margin=1.5cm]{geometry}
+\RequirePackage[hmargin=1.3cm, vmargin=1.2cm]{geometry}
 \RequirePackage{fontawesome}
 \RequirePackage{hyperref}
 \RequirePackage{titlesec}
@@ -186,7 +190,7 @@
       \idphoto
     \end{minipage}
   }{}
-  \bigskip
+  \medskip
 }
 
 % Pie de página opcional. Uso: \makecvfooter{<izquierda>}{<centro>}{<derecha>}
@@ -263,16 +267,32 @@
   \nopagebreak   & \footnotesize{\foreach \n in {#1}{\cvtag{\n}}}        \\
 }
 
-\newcommand\emptySeparator{\multicolumn{2}{c}{}\\}
+% Espacio corto entre puestos (antes era un renglón vacío completo).
+\newcommand\emptySeparator{\noalign{\vskip 4pt}}
 
-% Grupo de habilidades en media columna. Uso: \skillgroup{<grupo>}{<lista>}
+% Grupo de habilidades en media columna: el nombre del grupo y, en el mismo
+% párrafo, la lista. Uso: \skillgroup{<grupo>}{<lista>}
 \newcommand\skillgroup[2]{%
   \begin{minipage}[t]{\dimexpr0.5\linewidth-0.75em\relax}
-    \raggedright
-    \textbf{\color{accentcolor}#1}\par
-    {\small #2\par}
+    \raggedright\small
+    \textbf{\color{accentcolor}#1:}\enspace#2\par
   \end{minipage}%
 }
+
+% Proyecto de portafolio en un solo párrafo: el nombre, su dirección (sin https://)
+% como enlace y qué hace y con qué. Uso: \proyecto{<nombre>}{<dirección>}{<descripción>}
+\newcommand\proyecto[3]{%
+  \par
+  {\small\setlength{\parskip}{3pt plus 1pt}%
+    \textbf{\color{accentcolor}#1}\enspace
+    {\color{linkcolor}\href{https://#2}{#2}}\enspace\textendash\enspace#3\par}%
+}
+
+% Años de experiencia: los completos desde el primer empleo como desarrollador
+% (enero de 2018) hasta el día en que se compila, igual que career_start en
+% _data/profile.yml. El sitio compila el CV al publicarse y cada mes, así que la
+% cifra se mantiene al día sola.
+\newcommand\aniosdeexperiencia{\the\numexpr\year-2018\relax}
 
 % Dos columnas. Uso: \twocolumnsection{<izquierda>}{<derecha>}
 \newcommand*\twocolumnsection[2]{

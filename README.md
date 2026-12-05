@@ -3,7 +3,7 @@
 Sitio en español e inglés hecho con [Jekyll](https://jekyllrb.com/) y publicado en GitHub Pages:
 <https://rafaelleontorres.github.io/mi-sitio2/>
 
-Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista, el CV y las cartas en PDF.
+Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C#, SQL Server y PostgreSQL que corren en el navegador), los cursos interactivos de C#, SQL Server, PostgreSQL y Angular, el simulador de preguntas de entrevista y el CV en PDF.
 
 ## Dónde se edita cada cosa
 
@@ -14,11 +14,14 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Habilidades | `_data/skills.yml` |
 | Formación y cursos | `_data/education.yml` |
 | Proyectos del portafolio | `_data/projects.yml` |
+| Videos de demostración de los proyectos: los guiones y el grabador | `scripts/videos/` (los videos quedan en `assets/video/`) |
 | Entrevista: preguntas, temas con sus enlaces para repasar y textos (ES y EN) | `_data/interview/` (`questions/<tema>.yml`, `topics.yml` y `ui.yml`) |
 | Entrevista: la página, sus estilos y el simulador | `_layouts/interview.html`, `_includes/interview/`, `assets/css/interview.css`, `labs/quiz/`, `entrevista/` y `en/interview/` |
 | Correo, redes y rutas de los CV | `_data/profile.yml` |
 | El bloque de código del inicio | `_includes/record-es.html` y `_includes/record-en.html` |
 | Estilos (colores, tipografía, tema oscuro) | `assets/css/main.css` |
+| Fuentes del sitio (Atkinson Hyperlegible Next y Mono) y su licencia | `assets/fonts/` (sus `@font-face`, al principio de `assets/css/main.css`) |
+| Feeds Atom de las publicaciones, uno por idioma | `feed.xml`, `en/feed.xml` y `_includes/atom.xml` |
 | Menú móvil, tema, botón "Copiar" | `assets/js/main.js` |
 | CV en español e inglés | `latex/es/` y `latex/en/` (mismos nombres de archivo en los dos idiomas) |
 | Cartas de presentación | `latex/carta-es.tex` y `latex/carta-en.tex` |
@@ -26,6 +29,7 @@ Qué hay: el portafolio, el blog, el laboratorio (simuladores y retos de C# y SQ
 | Demos del laboratorio (TypeScript) | `labs/` (cada demo en `labs/<demo>/main.ts`) |
 | Compilación del laboratorio y su presupuesto de tamaño | `scripts/build-labs.mjs` y `scripts/budget.mjs` |
 | Plan del laboratorio | `PLAN.md` |
+| Plan de los ajustes de la auditoría de diciembre de 2026 | `PLAN-AJUSTES.md` |
 | Plan del curso interactivo de C# | `PLAN-CURSO.md` |
 | Planes de los cursos de PostgreSQL (publicado completo), SQL Server (publicado, con módulos por venir) y Angular (completo) | `PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md` |
 | Textos del laboratorio: índice y piezas compartidas (ES y EN) | `_data/labs/ui.yml` |
@@ -64,7 +68,8 @@ Cada entrada de los archivos de `_data` tiene una parte `es` y otra `en`. Si cam
 ```yaml
 ---
 title: "Título del post"
-description: "Resumen de una o dos líneas."
+seo_title: "Título corto"   # opcional: el del buscador, si title no cabe (ver abajo)
+description: "Resumen de una o dos líneas."   # 155 caracteres o menos
 lang: es            # en para la versión en inglés
 locale: es_MX       # en_US para la versión en inglés
 ref: mi-post        # igual en ambas versiones
@@ -72,8 +77,17 @@ date: 2026-11-16 10:00:00 -0600
 permalink: /blog/mi-post/      # /en/blog/my-post/ en inglés
 tags: [C#, .NET]
 repo: https://github.com/RafaelLeonTorres/mi-repo   # opcional: agrega el botón "Código en GitHub"
+image: /assets/img/blog/mi-post/og-es.png   # opcional: la imagen al compartir (1200 × 630)
+related: [otro-post, uno-mas]                # opcional: refs que van primero en "Sigue leyendo"
+last_modified_at: 2026-12-03 10:00:00 -0600  # opcional: si lo cambiaste a fondo; sale "Actualizado el ..."
 ---
 ```
+
+- **Título en el buscador.** Google corta el título cerca de los 60 caracteres, y el sitio le agrega " | Rafael León" (14). Si `title` es más largo, pon en `seo_title` una versión corta: la página sigue mostrando `title` en su encabezado.
+- **Descripción.** Es el resumen del buscador y de las redes, y el texto bajo el título; más de 155 caracteres se corta.
+- **Imagen al compartir.** Sin `image`, usa la tarjeta general del sitio (`og-es.png` u `og-en.png`). Los artículos de proyecto tienen la suya, que se dibuja con `npm run og` desde `_data/projects.yml` (ver [Proyectos](#proyectos)).
+- **Títulos en inglés:** en minúscula de oración ("How Cronista works: …") y con coma de Oxford.
+- **Lo que arma la plantilla sola:** el índice plegable, si el artículo tiene cinco secciones (`##`) o más; "Sigue leyendo", con los de `related` primero y después los que comparten más etiquetas; y la caja final con el CV, el correo y LinkedIn.
 
 Escribe el contenido en Markdown. Los bloques de código con ```` ```csharp ```` se resaltan solos y los genéricos (`List<T>`) se muestran correctamente. Evita escribir `{{` o `{%` fuera de un bloque `{% raw %}`, porque Jekyll los interpreta como Liquid.
 
@@ -88,14 +102,36 @@ Las imágenes van en `assets/img/blog/<slug>/`, en WebP. En el post se ponen den
 
 ## Proyectos
 
-Cada proyecto en `_data/projects.yml` aparece como "Próximamente". Cuando uno esté listo, agrega:
+Los proyectos están en `_data/projects.yml`, en el orden de la portada; el comentario al principio del archivo explica cada campo. Los que no tienen `status` salen en la lista "En camino", solo con su descripción. Cuando uno esté listo:
 
-```yaml
-  url: https://github.com/RafaelLeonTorres/nombre-del-repo
-  status: done
+1. Agrega `status: done`, `url` (el repositorio), `post` (el `ref` de su artículo), `stack`, `image` (WebP de 960 × 600 en `assets/img/proyectos/`) y, en `es` y `en`, `summary`, `tagline` e `image_alt`. Sale como tarjeta, con "Leer el artículo" y "Código"; el primero de la lista sale más grande.
+2. Dibuja la imagen para compartir su artículo con `npm run og -- NombreDelProyecto` (necesita Edge o Chrome; si no está en su lugar de siempre, su ruta va en `BROWSER`). Queda en `assets/img/blog/<proyecto>/og-es.png` y `og-en.png`; ponla en `image:` de cada versión del artículo.
+
+En el artículo, `repo` en el front matter agrega el botón "Código en GitHub".
+
+### Video de demostración
+
+El artículo de cada proyecto trae un recorrido en video, sin audio, y el README del proyecto lo tiene en GIF. Los graba `scripts/videos/grabar-demos.mjs` con la app corriendo en Docker: `scripts/videos/grabador.mjs` maneja Edge o Chrome sin ventana por el protocolo DevTools, con un puntero que se ve, y arma con ffmpeg el WebM, el MP4 y el póster en `assets/video/` y, si se le da una carpeta, el GIF. No instala nada: necesita Node 22 o más reciente, el navegador y ffmpeg (si no los encuentra, sus rutas van en `NAVEGADOR` y `FFMPEG`).
+
+```bash
+node scripts/videos/grabar-demos.mjs comprobante    # o reporteador, cronista, mediateca o todos
+node scripts/videos/grabar-demos.mjs todos /tmp/gif  # además, un GIF por proyecto en /tmp/gif
 ```
 
-Si el proyecto tiene un artículo, agrega también `post` con el `ref` del post (por ejemplo, `post: como-funciona-mediateca`): el título lleva al artículo, en el idioma de la página, y aparece "Código" con el enlace al repositorio. En el artículo, `repo` en el front matter agrega el botón "Código en GitHub".
+- Cada guion está en `grabar-demos.mjs` y busca los botones y los campos por su texto: si la interfaz cambia, dice qué no encontró. Las direcciones son las de cada `docker-compose.yml` (de 8080 a 8083) y se cambian con `COMPROBANTE_URL`, `REPORTEADOR_URL`, `CRONISTA_URL` o `MEDIATECA_URL`.
+- Mediateca pide sesión y contenido libre, así que se graba en una copia aparte: `scripts/videos/mediateca-demo.yml` dice cómo levantarla junto a la tuya y `scripts/videos/preparar-mediateca.mjs` crea sus bibliotecas y baja los metadatos. La cuenta de prueba sale de `MEDIATECA_USUARIO` y `MEDIATECA_CLAVE` y no se guarda.
+- El GIF va en `docs/capturas/demo.gif` del repositorio del proyecto, con una nota en su `docs/capturas/LEEME.md`.
+- En el artículo, el video va en una figura `demo`, más ancha que el texto (hasta 64rem), con `preload="none"` y su póster. El pie describe lo que pasa en el video: es lo que lee quien no lo puede ver.
+
+```html
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Mi proyecto" poster="{{ '/assets/video/mi-proyecto.webp' | relative_url }}">
+    <source src="{{ '/assets/video/mi-proyecto.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/mi-proyecto.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: lo que se ve, en orden.</figcaption>
+</figure>
+```
 
 ## Ver el sitio en tu computadora
 
@@ -187,6 +223,7 @@ Recompila las demos cada vez que guardas; Jekyll ve el cambio y recarga la pági
 
 1. Copia un reto de la misma categoría en `_data/labs/challenges/` y ponle de nombre el id del nuevo, en inglés (`<id>.yml`).
 2. En `shared` van las tablas que usa, la forma de revisarlo (`check`), el código inicial, la solución y los casos; en `es` y `en`, el `slug` de su página, el enunciado, tres pistas y la explicación. Las tablas compartidas están en `_data/labs/challenge-datasets.yml`.
+   - **Un reto de PostgreSQL** lleva además `dialect: postgresql`: su código corre tal cual, sin traducir de T-SQL, y usa la base del curso de PostgreSQL (`_data/course/postgresql/dataset.yml`, con las tablas en minúsculas, como `order_items`, y sus generadores `many_customers`, `many_orders` y `many_events`). En el catálogo va en los grupos de `language: postgresql`, y puede ir en la práctica de un módulo del curso de PostgreSQL.
 3. Agrega el id a su categoría en `shared.catalog` de `_data/labs/challenge-ui.yml`.
 4. `npm run pages` crea sus dos páginas.
 5. `npm test` revisa los datos, que las páginas estén al día y que la solución pase sus casos.
@@ -261,10 +298,11 @@ Usa el mismo adaptador y el mismo motor que el curso de SQL Server, con `dialect
 - **Ejercicios especiales:** un paso de plan (`check: plan` o `index`) usa un caso con `generate` y `explain: true`; un ejercicio cuya solución provoca un error a propósito declara su `sqlstate`; en `check: table`, la consulta `verify` no debe fallar con un código equivocado (usa el catálogo o una función temporal que atrape el error).
 - **Pruebas:** `scripts/postgresql-lessons.test.ts` corre cada solución en todos sus casos, comprueba que el código inicial no pase, compara cada ejemplo del texto y verifica que cada código de `errors.yml` sea el que devuelve PostgreSQL (cada uno tiene ahí su programa mínimo).
 - **Agregar una lección:** igual que en el de SQL Server (pasos 1, 2, 4 y 5), con tablas y columnas de `dataset.yml`; no hay pasos capturados. En los ejemplos, la cabecera va en minúsculas, como la escribe PostgreSQL.
+- **Cierre de módulo:** los retos de PostgreSQL del laboratorio (`dialect: postgresql`, ver "Agregar un reto de SQL") van en `practice.challenges` de cada módulo. Diez módulos tienen retos (20 en total); los de primeros pasos y transacciones solo enlazan publicaciones, y los de diseño de tablas y administración no tienen cierre.
 
 ## Curso de Angular
 
-El curso "Fundamentos de Angular" (`status: published`) tiene sus 14 módulos completos (82 lecciones) en español e inglés, en `/curso/angular/` y `/en/course/angular/`: TypeScript esencial, los componentes, las plantillas, el control de flujo, las señales (con un mini-proyecto), componentes a fondo, servicios, formularios, HTTP, enrutamiento, RxJS, rendimiento, un proyecto final guiado y un apéndice de lectura sobre el Angular anterior. Enseña Angular 22, sin zone.js. El plan y el estado están en `PLAN-CURSO-ANGULAR.md`.
+El curso "Fundamentos de Angular" (`status: published`) tiene sus 14 módulos completos (93 lecciones) en español e inglés, en `/curso/angular/` y `/en/course/angular/`: TypeScript esencial, los componentes, las plantillas, el control de flujo, las señales, componentes a fondo, servicios, formularios, HTTP, enrutamiento, RxJS, rendimiento, un proyecto final guiado y un apéndice sobre el Angular anterior. Cada módulo cierra con una lección «Mini-proyecto» que junta lo aprendido por etapas (el apéndice, con una migración; el primero y el último ya cierran con un proyecto). Enseña Angular 22, sin zone.js. El plan y el estado están en `PLAN-CURSO-ANGULAR.md`.
 
 Todo corre en el navegador del visitante, sin servidor:
 
@@ -315,7 +353,7 @@ En `_data/interview/questions/<tema>.yml`, con los dos idiomas y cuatro opciones
     why: "Why it is right."
 ```
 
-Un tema nuevo se agrega en `_data/interview/topics.yml` (nombre en los dos idiomas y enlaces para repasar) con su archivo en `questions/`. El tema `architecture` reúne Clean Architecture, capas, MVVM, CQRS y microservicios. `npm test` revisa que los dos idiomas estén completos, que haya al menos 50 preguntas en POO, .NET, SQL y API REST y 25 en los demás temas, y que la correcta no sea casi siempre la opción más larga. Los ids no deben cambiar sin necesidad: un intento guardado con una pregunta que ya no existe se descarta.
+Un tema nuevo se agrega en `_data/interview/topics.yml` (nombre en los dos idiomas y enlaces para repasar) con su archivo en `questions/`. El tema `architecture` reúne Clean Architecture, capas, MVVM, CQRS y microservicios. Otros temas que conviene conocer: `security` (OWASP Top 10, JWT, CORS e inyección), `docker-cicd` (contenedores y GitHub Actions), `integration-tests` (`WebApplicationFactory`, Testcontainers y Playwright) y `behavioral` (preguntas de comportamiento con el método STAR). `npm test` revisa que los dos idiomas estén completos, que haya al menos 50 preguntas en POO, .NET, SQL y API REST y 25 en los demás temas, y que la correcta no sea casi siempre la opción más larga. Los ids no deben cambiar sin necesidad: un intento guardado con una pregunta que ya no existe se descarta.
 
 ## CV y cartas de presentación (LaTeX)
 
@@ -325,7 +363,8 @@ Los PDF que se descargan desde el sitio se generan a partir de `latex/`:
 latex/
 ├── cv-es.tex, cv-en.tex          CV en español e inglés
 ├── carta-es.tex, carta-en.tex    cartas de presentación
-├── es/, en/                      secciones del CV (los mismos archivos en los dos idiomas)
+├── es/, en/                      secciones del CV (los mismos archivos en los dos idiomas),
+│                                 entre ellas proyectos.tex, los proyectos de portafolio
 ├── yaac-rl.cls                   plantilla: versión modificada de YAAC (Another Awesome CV)
 ├── fonts/, foto.jpg              fuente Source Sans Pro y foto (cuadrada; se recorta en círculo)
 ├── compilar.ps1, compilar.sh     compilan y copian los PDF al sitio
@@ -363,12 +402,12 @@ powershell -ExecutionPolicy Bypass -File .\latex\compilar.ps1
 
 Compila los cuatro documentos y copia cada PDF a la raíz del repositorio, con el nombre que usa el sitio (así no se rompe ningún enlace):
 
-| Documento | PDF que publica el sitio |
-|---|---|
-| `latex/cv-es.tex` | `Rafael_Leon_Resume_ES.pdf` |
-| `latex/cv-en.tex` | `Rafael_Leon_Resume_EN.pdf` |
-| `latex/carta-es.tex` | `Rafael_Leon_Carta_Presentacion_ES.pdf` |
-| `latex/carta-en.tex` | `Rafael_Leon_Carta_Presentacion_EN.pdf` |
+| Documento | PDF en la raíz | ¿Lo publica el sitio? |
+|---|---|---|
+| `latex/cv-es.tex` | `Rafael_Leon_Resume_ES.pdf` | Sí |
+| `latex/cv-en.tex` | `Rafael_Leon_Resume_EN.pdf` | Sí |
+| `latex/carta-es.tex` | `Rafael_Leon_Carta_Presentacion_ES.pdf` | No: una carta se escribe para cada vacante |
+| `latex/carta-en.tex` | `Rafael_Leon_Carta_Presentacion_EN.pdf` | No |
 
 Otras formas:
 
@@ -376,7 +415,9 @@ Otras formas:
 - En VS Code: `Ctrl+Shift+B` ejecuta la tarea *LaTeX: compilar CV y cartas*.
 - En Linux o macOS: `./latex/compilar.sh` (o `./latex/compilar.sh cv-es`).
 
-Después haz commit de los `.tex` y de los PDF de la raíz: GitHub Pages publica los PDF tal como están en el repositorio.
+Al publicar, el workflow vuelve a compilar el CV con TeX Live y reemplaza los PDF de la raíz por los recién compilados, así que el sitio siempre publica lo que dicen los `.tex`; los PDF de la raíz sirven para ver el sitio en tu computadora. Haz commit de los `.tex` y, si quieres que coincidan, también de los PDF.
+
+Los años de experiencia no se escriben a mano: `\aniosdeexperiencia` (en `yaac-rl.cls`) los cuenta desde enero de 2018 hasta el día en que se compila, como `career_start` en `_data/profile.yml` para el sitio. Por eso el workflow vuelve a publicar el día 1 de cada mes.
 
 ### Editar con vista previa en VS Code
 
@@ -391,7 +432,7 @@ Al inicio de `carta-es.tex` o `carta-en.tex`:
 \puesto{Desarrollador .NET Senior}
 ```
 
-Si los dejas vacíos, la carta es genérica. Si escribes una empresa o un puesto, el script deja ese PDF en `latex/privado/` y no toca la versión genérica que publica el sitio.
+Si los dejas vacíos, la carta es genérica. Si escribes una empresa o un puesto, el script deja ese PDF en `latex/privado/` y no toca la versión genérica de la raíz.
 
 ### Referencias (versión privada)
 
@@ -406,6 +447,16 @@ Quedan en `latex/privado/` como `Rafael_Leon_Resume_ES_con_referencias.pdf` y `.
 ## Validación y publicación
 
 - Cada pull request y cada push a `main` corren el workflow `Sitio` (`.github/workflows/sitio.yml`): revisa los tipos y el formato, corre las pruebas (el laboratorio y el curso), prueba con .NET los retos de C# y cada ejercicio del curso, publica el motor de C#, compila el laboratorio y construye el sitio con el mismo motor de GitHub Pages. Aparte, el trabajo `angular-aot` compila las soluciones del curso de Angular con el compilador real.
-- En los pull requests también compila los cuatro documentos LaTeX con TeX Live. Los PDF compilados quedan como artefacto `cv-y-cartas` en la ejecución del workflow.
+- También compila los cuatro documentos LaTeX con TeX Live y pone los CV recién compilados en la raíz antes de construir el sitio. En los pull requests, los PDF quedan como artefacto `cv-y-cartas` en la ejecución del workflow.
+- El día 1 de cada mes el workflow vuelve a publicar el sitio sin que haya cambios, para que los años de experiencia del sitio y del CV estén al día. GitHub pausa los workflows programados de un repositorio público que pasa 60 días sin actividad; si eso pasa, se reactiva en Actions → Sitio → Enable workflow.
 - Al mezclar a `main`, el mismo workflow publica el sitio, solo si todo lo anterior pasó. Para eso, en *Settings → Pages → Build and deployment*, *Source* debe ser **GitHub Actions**. Para volver a publicar directo desde la rama, cambia *Source* a *Deploy from a branch* (`main`, `/ (root)`).
 - Las direcciones antiguas (`post1.html`, `Post2.html`, etc.) redirigen a las publicaciones nuevas.
+
+## Licencia
+
+- **Código: MIT** ([LICENSE](LICENSE)). Es lo que construye el sitio o lo hace funcionar: las plantillas (`_layouts/`, `_includes/`), los estilos, el JavaScript y el TypeScript (`assets/css/`, `assets/js/`, `labs/`), los scripts y las herramientas (`scripts/`, `tools/`), el código .NET (`dotnet/`), los workflows y los scripts que compilan el CV. Los fragmentos de código de las publicaciones y de las lecciones también se pueden usar con esa licencia.
+- **Contenido: todos los derechos reservados.** Los textos (las publicaciones de `_posts/`; las lecciones, los retos y las preguntas de `_data/`, y los textos de las páginas), las imágenes (`assets/img/`), el CV y las cartas (sus fuentes en `latex/` y los PDF) son © 2024-2026 Rafael León Torres. Puedes leerlos y enlazarlos; para copiarlos o publicarlos en otro lugar, pide permiso.
+- **De terceros**, cada uno con su licencia:
+  - Las fuentes Atkinson Hyperlegible Next y Mono (`assets/fonts/`) y Source Sans Pro (`latex/fonts/`): SIL Open Font License 1.1. El texto de la licencia va junto a las fuentes.
+  - `latex/yaac-rl.cls`: versión modificada de YAAC (Another Awesome CV), © 2016 Christophe Roger, con la LaTeX Project Public License 1.3c.
+  - Las dependencias de npm y de NuGet, y lo que se compila con ellas (el motor de C# de `assets/labs/csharp/` y la vista previa de Angular de `assets/labs/angular/`), conservan las suyas.

@@ -1,0 +1,236 @@
+shared:
+  minutes: 12
+  steps:
+    - id: computed
+      kind: read
+    - id: recalculates
+      kind: captured
+      script: |
+        CREATE TABLE OrderItems (
+            Id int PRIMARY KEY,
+            Quantity int NOT NULL,
+            UnitPrice decimal(10, 2) NOT NULL,
+            LineTotal AS (Quantity * UnitPrice)
+        );
+        INSERT INTO OrderItems (Id, Quantity, UnitPrice) VALUES (1, 3, 19.99), (2, 1, 5.00);
+        UPDATE OrderItems SET Quantity = 4 WHERE Id = 1;
+        SELECT Id, Quantity, UnitPrice, LineTotal FROM OrderItems ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Quantity, UnitPrice, LineTotal]
+                rows:
+                  - [1, 4, "19.99", "79.96"]
+                  - [2, 1, "5.00", "5.00"]
+            messages: []
+    - id: read-only
+      kind: captured
+      script: |
+        CREATE TABLE OrderItems (
+            Id int PRIMARY KEY,
+            Quantity int NOT NULL,
+            UnitPrice decimal(10, 2) NOT NULL,
+            LineTotal AS (Quantity * UnitPrice)
+        );
+        INSERT INTO OrderItems (Id, Quantity, UnitPrice) VALUES (1, 3, 19.99);
+        GO
+        UPDATE OrderItems SET LineTotal = 100 WHERE Id = 1;
+        GO
+        INSERT INTO OrderItems (Id, Quantity, UnitPrice, LineTotal) VALUES (2, 1, 5.00, 5.00);
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 271, level: 16, state: 1, line: 1, text: "The column \"LineTotal\" cannot be modified because it is either a computed column or is the result of a UNION operator." }
+          - results: []
+            messages:
+              - { number: 271, level: 16, state: 1, line: 1, text: "The column \"LineTotal\" cannot be modified because it is either a computed column or is the result of a UNION operator." }
+    - id: view
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [OrderLines]
+      starter: |
+        -- Create the view OrderLinesWithTotal, with the columns of OrderLines and LineTotal
+        -- (Quantity times UnitPrice), and then show OrderId, LineNumber and LineTotal from it.
+      solution: |
+        CREATE VIEW OrderLinesWithTotal AS
+        SELECT OrderId, LineNumber, ProductId, Quantity, UnitPrice, Quantity * UnitPrice AS LineTotal
+        FROM OrderLines;
+        GO
+        SELECT OrderId, LineNumber, LineTotal FROM OrderLinesWithTotal ORDER BY OrderId, LineNumber;
+      check: rows
+      ordered: true
+      cases:
+        - sample: true
+        - tables:
+            OrderLines:
+              columns: [OrderId, LineNumber, ProductId, Quantity, UnitPrice]
+              rows: [[1, 1, 1, 2, 10], [1, 2, 2, 3, 5], [2, 1, 1, 1, 7.5]]
+    - id: persisted
+      kind: choice
+      answer: 1
+es:
+  slug: columnas-calculadas
+  title: Columnas calculadas
+  summary: Una columna cuyo valor sale de una expresión, con y sin PERSISTED, por qué no se puede escribir, y qué usar donde no existe.
+  steps:
+    computed:
+      title: Una columna que se calcula sola
+      text: |
+        Una **columna calculada** no guarda un dato que escribes: guarda una **expresión** sobre otras columnas de la misma fila. Se declara con `AS (expresión)` en lugar de un tipo:
+
+        ```tsql
+        CREATE TABLE OrderItems (
+            Id int PRIMARY KEY,
+            Quantity int NOT NULL,
+            UnitPrice decimal(10, 2) NOT NULL,
+            LineTotal AS (Quantity * UnitPrice)
+        );
+        ```
+
+        - Sin más, el valor se calcula **cada vez que se lee** y no ocupa espacio.
+        - Con `PERSISTED`, SQL Server lo **guarda** en la tabla y lo recalcula cuando cambian las columnas de las que depende. La expresión tiene que ser determinista.
+        - No se escribe en un `INSERT` ni en un `UPDATE`.
+
+        Sirve para que una regla de cálculo viva en un solo sitio, y para crear un índice sobre el resultado.
+    recalculates:
+      title: Cambia la cantidad, cambia el total
+      text: |
+        `OrderItems` calcula `LineTotal` como cantidad por precio. El código inserta dos renglones, cambia la cantidad del primero de 3 a 4 y consulta.
+      predict:
+        question: ¿Qué `LineTotal` tiene el renglón 1 al final?
+        options:
+          - 59.97, el que se calculó al insertar.
+          - 79.96, calculado con la cantidad nueva.
+          - Un error, porque el `UPDATE` no actualiza la columna calculada.
+        explanation: |
+          El valor nunca se queda viejo: es una expresión sobre la fila actual, así que `LineTotal` da 4 × 19.99 = 79.96. No hubo que cambiarlo.
+    read-only:
+      title: No se escribe en ella
+      text: |
+        El código intenta darle un valor a `LineTotal`: primero con un `UPDATE` y luego con un `INSERT`.
+      predict:
+        question: ¿Qué pasa con esas dos instrucciones?
+        options:
+          - Las dos se aplican, y `LineTotal` queda con el valor que se le dio.
+          - Las dos fallan con un error.
+          - El `UPDATE` falla y el `INSERT` ignora el valor.
+        explanation: |
+          Una columna calculada es de solo lectura: ambas instrucciones fallan con el error 271 y no cambian la tabla. Para cambiar su resultado se cambian las columnas de las que depende.
+    view:
+      title: Dónde no hay columnas calculadas
+      starter: |
+        -- Crea la vista OrderLinesWithTotal, con las columnas de OrderLines y LineTotal
+        -- (Quantity por UnitPrice), y luego muestra OrderId, LineNumber y LineTotal de ella.
+      text: |
+        Cuando no puedes cambiar la tabla (o el motor no tiene columnas calculadas), una **vista** da el mismo resultado: una consulta guardada con nombre. `CREATE VIEW` tiene que ir sola en su lote, así que se separa con `GO`.
+      differences: |
+        Las columnas calculadas (`AS (...)`) no corren en el navegador de este curso: la traducción a PostgreSQL no las convierte. Los dos pasos capturados de arriba muestran lo que hace SQL Server de verdad.
+      instructions: |
+        Crea la vista `OrderLinesWithTotal` con todas las columnas de `OrderLines` más `LineTotal` (`Quantity * UnitPrice`). Después consulta de ella `OrderId`, `LineNumber` y `LineTotal`, ordenados por pedido y renglón.
+      hints:
+        - La vista es un `SELECT` con la columna calculada `Quantity * UnitPrice AS LineTotal`.
+        - Después de `CREATE VIEW ... AS SELECT ...;` escribe `GO` en su propio renglón.
+        - Termina con `SELECT OrderId, LineNumber, LineTotal FROM OrderLinesWithTotal ORDER BY OrderId, LineNumber;`.
+      explanation: |
+        La vista calcula `LineTotal` cada vez que se consulta, como una columna calculada sin `PERSISTED`. La diferencia es que está fuera de la tabla: no se puede indexar igual ni se ve al hacer `SELECT *` de la tabla.
+      failure: Debe mostrar cada renglón con su total, en orden.
+    persisted:
+      title: ¿Cuándo se calcula?
+      text: |
+        `LineTotal AS (Quantity * UnitPrice)` sin `PERSISTED`, y una tabla con millones de renglones.
+      question: ¿Cuándo calcula SQL Server `LineTotal`?
+      options:
+        - Al crear la tabla, una sola vez.
+        - Cada vez que una consulta lo lee.
+        - Solo cuando se cambia `Quantity` o `UnitPrice`.
+      explanation: |
+        Sin `PERSISTED` no se guarda: se evalúa en cada lectura (y ocupa cero espacio). Con `PERSISTED` ocurre lo tercero: se guarda y solo se recalcula al cambiar las columnas de las que depende. Es útil si lo lees mucho y lo cambias poco.
+en:
+  slug: computed-columns
+  title: Computed columns
+  summary: A column whose value comes from an expression, with and without PERSISTED, why it can't be written, and what to use where it doesn't exist.
+  steps:
+    computed:
+      title: A column that calculates itself
+      text: |
+        A **computed column** doesn't store data you write: it stores an **expression** over other columns of the same row. It is declared with `AS (expression)` instead of a type:
+
+        ```tsql
+        CREATE TABLE OrderItems (
+            Id int PRIMARY KEY,
+            Quantity int NOT NULL,
+            UnitPrice decimal(10, 2) NOT NULL,
+            LineTotal AS (Quantity * UnitPrice)
+        );
+        ```
+
+        - By itself, the value is calculated **every time it is read** and takes no space.
+        - With `PERSISTED`, SQL Server **stores** it in the table and recalculates it when the columns it depends on change. The expression has to be deterministic.
+        - It isn't written in an `INSERT` or an `UPDATE`.
+
+        It lets a calculation rule live in a single place, and lets you create an index on the result.
+    recalculates:
+      title: The quantity changes, the total changes
+      text: |
+        `OrderItems` calculates `LineTotal` as quantity times price. The code inserts two lines, changes the quantity of the first from 3 to 4, and queries.
+      predict:
+        question: What `LineTotal` does line 1 have at the end?
+        options:
+          - 59.97, the one calculated on insert.
+          - 79.96, calculated with the new quantity.
+          - An error, because the `UPDATE` doesn't update the computed column.
+        explanation: |
+          The value is never stale: it is an expression over the current row, so `LineTotal` gives 4 × 19.99 = 79.96. It didn't need to be changed.
+    read-only:
+      title: You don't write to it
+      text: |
+        The code tries to give `LineTotal` a value: first with an `UPDATE` and then with an `INSERT`.
+      predict:
+        question: What happens with those two statements?
+        options:
+          - Both are applied, and `LineTotal` keeps the value it was given.
+          - Both fail with an error.
+          - The `UPDATE` fails and the `INSERT` ignores the value.
+        explanation: |
+          A computed column is read-only: both statements fail with error 271 and change nothing. To change its result, you change the columns it depends on.
+    view:
+      title: Where there are no computed columns
+      starter: |
+        -- Create the view OrderLinesWithTotal, with the columns of OrderLines and LineTotal
+        -- (Quantity times UnitPrice), and then show OrderId, LineNumber and LineTotal from it.
+      text: |
+        When you can't change the table (or the engine has no computed columns), a **view** gives the same result: a query saved with a name. `CREATE VIEW` has to be alone in its batch, so it is separated with `GO`.
+      differences: |
+        Computed columns (`AS (...)`) don't run in this course's browser: the translation to PostgreSQL doesn't convert them. The two captured steps above show what SQL Server really does.
+      instructions: |
+        Create the view `OrderLinesWithTotal` with all the columns of `OrderLines` plus `LineTotal` (`Quantity * UnitPrice`). Then query `OrderId`, `LineNumber`, and `LineTotal` from it, ordered by order and line.
+      hints:
+        - The view is a `SELECT` with the computed column `Quantity * UnitPrice AS LineTotal`.
+        - After `CREATE VIEW ... AS SELECT ...;` write `GO` on its own line.
+        - Finish with `SELECT OrderId, LineNumber, LineTotal FROM OrderLinesWithTotal ORDER BY OrderId, LineNumber;`.
+      explanation: |
+        The view calculates `LineTotal` every time it is queried, like a computed column without `PERSISTED`. The difference is that it lives outside the table: it can't be indexed the same way and it doesn't show up on a `SELECT *` of the table.
+      failure: It must show each line with its total, in order.
+    persisted:
+      title: When is it calculated?
+      text: |
+        `LineTotal AS (Quantity * UnitPrice)` without `PERSISTED`, and a table with millions of lines.
+      question: When does SQL Server calculate `LineTotal`?
+      options:
+        - When the table is created, just once.
+        - Every time a query reads it.
+        - Only when `Quantity` or `UnitPrice` is changed.
+      explanation: |
+        Without `PERSISTED` it isn't stored: it is evaluated on every read (and takes no space). With `PERSISTED` the third option happens: it is stored and only recalculated when the columns it depends on change. It helps if you read it a lot and change it little.

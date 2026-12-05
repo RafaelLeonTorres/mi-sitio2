@@ -138,7 +138,8 @@ export interface CsharpTexts {
 
 export interface UiTexts {
   readonly name: string;
-  readonly languages: Readonly<Record<'sql' | 'csharp', string>>;
+  /** Los grupos del catálogo: `postgresql` son los retos de SQL con `dialect: postgresql`. */
+  readonly languages: Readonly<Record<'sql' | 'csharp' | 'postgresql', string>>;
   readonly catalog: CatalogTexts;
   readonly challenge: ChallengeTexts;
   readonly results: ResultTexts;

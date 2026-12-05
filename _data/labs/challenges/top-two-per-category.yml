@@ -1,0 +1,131 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: medium
+  tables: [categories, products]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT c.name AS category, p.name AS product, p.price
+    FROM categories AS c
+    JOIN products AS p ON p.category_id = c.id
+    ORDER BY c.name, p.price DESC, p.id
+    LIMIT 2;
+  solution: |
+    SELECT c.name AS category, p.name AS product, p.price
+    FROM categories AS c
+    CROSS JOIN LATERAL (
+      SELECT id, name, price
+      FROM products
+      WHERE category_id = c.id
+      ORDER BY price DESC, id
+      LIMIT 2
+    ) AS p
+    ORDER BY c.name, p.price DESC, p.id;
+  cases:
+    - sample: true
+      tables:
+        categories:
+          columns: [id, name]
+          rows:
+            - [1, "Audio"]
+            - [2, "Computo"]
+            - [3, "Hogar"]
+        products:
+          columns: [id, sku, name, category_id, price]
+          rows:
+            - [1, "AU-1", "Bocina", 1, 900]
+            - [2, "AU-2", "Audifonos", 1, 1500]
+            - [3, "AU-3", "Microfono", 1, 700]
+            - [4, "CO-1", "Laptop", 2, 18000]
+            - [5, "CO-2", "Mouse", 2, 350]
+            - [6, "CO-3", "Monitor", 2, 4200]
+            - [7, "HO-1", "Lampara", 3, 450]
+      expected:
+        columns: [category, product, price]
+        rows:
+          - ["Audio", "Audifonos", 1500]
+          - ["Audio", "Bocina", 900]
+          - ["Computo", "Laptop", 18000]
+          - ["Computo", "Monitor", 4200]
+          - ["Hogar", "Lampara", 450]
+    - tables:
+        categories:
+          columns: [id, name]
+          rows:
+            - [1, "Cocina"]
+            - [2, "Jardin"]
+            - [3, "Oficina"]
+        products:
+          columns: [id, sku, name, category_id, price]
+          rows:
+            - [5, "CK-5", "Horno", 1, 500]
+            - [7, "CK-7", "Tostador", 1, 300]
+            - [6, "CK-6", "Exprimidor", 1, 300]
+            - [8, "OF-8", "Silla", 3, 2500]
+            - [9, "OF-9", "Escritorio", 3, 2500]
+            - [10, "OF-10", "Lampara", 3, 400]
+      expected:
+        columns: [category, product, price]
+        rows:
+          - ["Cocina", "Horno", 500]
+          - ["Cocina", "Exprimidor", 300]
+          - ["Oficina", "Silla", 2500]
+          - ["Oficina", "Escritorio", 2500]
+
+es:
+  slug: los-dos-mas-caros-de-cada-categoria
+  title: Los dos más caros de cada categoría
+  summary: Las primeras filas de cada grupo con una subconsulta `LATERAL` y `LIMIT`.
+  statement: >-
+    Para la portada de la tienda, devuelve los dos productos más caros de cada categoría: `category`
+    (el nombre de la categoría), `product` (el nombre del producto) y `price`, ordenados por
+    `category` y de mayor a menor precio. Si dos productos cuestan lo mismo, va primero el de menor
+    `id`. Una categoría con un solo producto muestra solo ese, y una sin productos no aparece.
+  hints:
+    - >-
+      El `LIMIT 2` de la consulta de afuera corta el resultado completo, no cada categoría.
+    - >-
+      Una subconsulta `LATERAL` en el `FROM` puede usar las columnas de `categories` y corre una vez
+      por cada categoría.
+    - >-
+      `CROSS JOIN LATERAL (SELECT id, name, price FROM products WHERE category_id = c.id
+      ORDER BY price DESC, id LIMIT 2) AS p`.
+  explanation: >-
+    `LATERAL` deja que una subconsulta del `FROM` use las columnas de las tablas que van antes, así
+    que corre una vez por cada categoría: `ORDER BY price DESC, id LIMIT 2` toma los dos más caros de
+    esa categoría, con el desempate que pide el enunciado. `CROSS JOIN LATERAL` descarta las
+    categorías para las que la subconsulta no devuelve nada; con `LEFT JOIN LATERAL (...) ON true` se
+    quedarían, con `NULL`. La otra forma es numerar con
+    `ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC, id)` en una CTE y quedarse con
+    los números 1 y 2. Con un índice en `(category_id, price DESC, id)`, la versión con `LATERAL` lee
+    solo dos filas por categoría.
+
+en:
+  slug: top-two-per-category
+  title: The two priciest in each category
+  summary: The first rows of each group with a `LATERAL` subquery and `LIMIT`.
+  statement: >-
+    For the store's home page, return the two most expensive products in each category: `category`
+    (the category name), `product` (the product name), and `price`, ordered by `category` and from
+    highest to lowest price. If two products cost the same, the one with the lower `id` comes first.
+    A category with a single product shows just that one, and one without products doesn't appear.
+  hints:
+    - >-
+      The outer query's `LIMIT 2` cuts the whole result, not each category.
+    - >-
+      A `LATERAL` subquery in the `FROM` can use the columns of `categories`, and it runs once per
+      category.
+    - >-
+      `CROSS JOIN LATERAL (SELECT id, name, price FROM products WHERE category_id = c.id
+      ORDER BY price DESC, id LIMIT 2) AS p`.
+  explanation: >-
+    `LATERAL` lets a subquery in the `FROM` use the columns of the tables before it, so it runs once
+    per category: `ORDER BY price DESC, id LIMIT 2` takes that category's two most expensive, with
+    the tiebreaker the task asks for. `CROSS JOIN LATERAL` drops the categories for which the
+    subquery returns nothing; with `LEFT JOIN LATERAL (...) ON true` they'd stay, with `NULL`. The
+    other way is to number them with
+    `ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY price DESC, id)` in a CTE and keep numbers
+    1 and 2. With an index on `(category_id, price DESC, id)`, the `LATERAL` version reads only two
+    rows per category.

@@ -1,0 +1,250 @@
+shared:
+  minutes: 12
+  steps:
+    - id: create-table
+      kind: read
+    - id: defaults
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE TABLE Suppliers (
+            Id int NOT NULL,
+            Name nvarchar(80) NOT NULL,
+            Country nvarchar(30) NULL
+        );
+        INSERT INTO Suppliers (Id, Name) VALUES (1, N'Cafe del Sur');
+      solution: |
+        CREATE TABLE Suppliers (
+            Id int NOT NULL,
+            Name nvarchar(80) NOT NULL,
+            Country nvarchar(30) NOT NULL DEFAULT 'Mexico'
+        );
+        INSERT INTO Suppliers (Id, Name) VALUES (1, N'Cafe del Sur');
+      check: table
+      verify: SELECT Id, Name, Country FROM Suppliers ORDER BY Id
+      cases:
+        - sample: true
+        - tables: {}
+    - id: money
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE TABLE Fees (
+            Id int NOT NULL,
+            Amount decimal(10, 0) NOT NULL
+        );
+        INSERT INTO Fees (Id, Amount) VALUES (1, 19.99);
+      solution: |
+        CREATE TABLE Fees (
+            Id int NOT NULL,
+            Amount decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Fees (Id, Amount) VALUES (1, 19.99);
+      check: table
+      verify: SELECT Id, Amount FROM Fees ORDER BY Id
+      cases:
+        - sample: true
+        - tables: {}
+    - id: too-long
+      kind: captured
+      script: |
+        CREATE TABLE Codes (Code varchar(3) NOT NULL);
+        INSERT INTO Codes (Code) VALUES ('ABC');
+        INSERT INTO Codes (Code) VALUES ('ABCDEF');
+        SELECT Code FROM Codes;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Code]
+                rows:
+                  - ["ABC"]
+            messages:
+              - { number: 2628, level: 16, state: 1, line: 3, text: "String or binary data would be truncated in table 'CourseDb.dbo.Codes', column 'Code'. Truncated value: 'ABC'." }
+              - { text: "The statement has been terminated." }
+    - id: text-type
+      kind: choice
+      answer: 1
+es:
+  slug: create-table-y-tipos
+  title: CREATE TABLE y tipos
+  summary: Crear una tabla con sus columnas, tipos, NOT NULL y valores por omisión, y elegir el tipo adecuado para cada dato.
+  steps:
+    create-table:
+      title: Una tabla con sus columnas
+      text: |
+        `CREATE TABLE` define el nombre de la tabla y, por cada columna, su nombre, su **tipo** y si admite `NULL`:
+
+        ```sql
+        CREATE TABLE Pets (
+            Id int NOT NULL,
+            Name nvarchar(50) NOT NULL,
+            BornAt date NULL
+        );
+        INSERT INTO Pets (Id, Name, BornAt) VALUES (1, N'Luna', '2024-03-05');
+        SELECT Id, Name, BornAt FROM Pets;
+        ```
+
+        ```text
+         Id | Name |   BornAt
+        ----+------+------------
+          1 | Luna | 2024-03-05
+        (1 fila)
+        ```
+
+        Los tipos de uso diario:
+
+        - **Enteros:** `int` (hasta unos 2 mil millones), `bigint`, `smallint` y `tinyint` (de 0 a 255).
+        - **Decimales exactos:** `decimal(p, s)`, con `p` dígitos en total y `s` después del punto. Para dinero, `decimal(10, 2)`; `float` y `real` son aproximados y no sirven para cuentas.
+        - **Texto:** `nvarchar(n)` guarda Unicode (2 bytes por carácter); `varchar(n)` guarda un byte por carácter y depende de la intercalación. `n` es el máximo, y `MAX` quita el límite.
+        - **Fechas:** `date`, `time`, `datetime2` (la que conviene hoy) y `datetime` (más antigua, con menos precisión).
+        - **Otros:** `bit` (0 o 1), `uniqueidentifier` (un GUID) y `varbinary`.
+
+        Una columna sin `NULL` ni `NOT NULL` admite `NULL`, salvo que sea llave primaria: escribe siempre lo que quieres.
+    defaults:
+      title: Un valor por omisión
+      text: |
+        `DEFAULT valor` es lo que se guarda si el `INSERT` no menciona la columna. El código de abajo crea la tabla `Suppliers` y agrega un proveedor sin país.
+      differences: |
+        Aquí los tipos de SQL Server se traducen a los de PostgreSQL: `nvarchar` pasa a `varchar`, `datetime2` a `timestamp` y `bit` a `smallint`. Por eso en el navegador un `bit` se ve como 0 o 1 y un `datetime2` no muestra sus siete decimales.
+      instructions: |
+        Cambia la definición de `Country` para que no admita `NULL` y tome `'Mexico'` cuando no se le da valor.
+      hints:
+        - Una columna obligatoria lleva `NOT NULL`.
+        - El valor por omisión se escribe con `DEFAULT`, después del tipo.
+        - La columna es `Country nvarchar(30) NOT NULL DEFAULT 'Mexico'`.
+      explanation: |
+        El `INSERT` no menciona `Country`, así que toma el valor de `DEFAULT`. Sin él, el proveedor se guardaba con el país vacío (`NULL`).
+      failure: El proveedor debe quedar con el país Mexico.
+    money:
+      title: El tipo correcto para el dinero
+      text: |
+        Esta tabla guarda una tarifa de 19.99, pero su columna `Amount` se definió como `decimal(10, 0)`: diez dígitos y ninguno después del punto.
+      instructions: |
+        Cambia el tipo de `Amount` para que conserve los centavos.
+      hints:
+        - El segundo número de `decimal(p, s)` son los dígitos después del punto.
+        - Necesitas dos.
+        - La columna es `Amount decimal(10, 2) NOT NULL`.
+      explanation: |
+        Con `decimal(10, 0)`, 19.99 se redondea a 20 al guardarse, y el dato original se pierde. Elige el tipo antes de llenar la tabla.
+      failure: La tarifa debe guardarse como 19.99.
+    too-long:
+      title: Un texto que no cabe
+      text: |
+        `Codes.Code` es `varchar(3)`: caben tres caracteres. El código guarda `ABC` y luego intenta guardar `ABCDEF`.
+      predict:
+        question: ¿Qué hace el segundo `INSERT`?
+        options:
+          - Guarda `ABC`, recortando lo que sobra sin avisar.
+          - Da un error y no guarda la fila.
+          - Guarda `ABCDEF`, porque `varchar` crece solo.
+        explanation: |
+          SQL Server no recorta en silencio: la instrucción falla con el error 2628 y la fila no se guarda. La tabla se queda solo con `ABC`.
+    text-type:
+      title: Elegir el tipo de un texto
+      text: |
+        Una tabla de clientes guarda nombres con acentos, ñ y también nombres en otros alfabetos.
+      question: ¿Qué tipo conviene para el nombre?
+      options:
+        - "`varchar(100)`, porque ocupa un byte por carácter."
+        - "`nvarchar(100)`, porque guarda Unicode."
+        - "`char(100)`, porque es de largo fijo."
+        - "`text`, porque no tiene límite."
+      explanation: |
+        `nvarchar` guarda Unicode y no depende de la página de códigos de la intercalación. `text` está marcado como obsoleto: en su lugar se usa `varchar(max)` o `nvarchar(max)`.
+en:
+  slug: create-table-and-data-types
+  title: CREATE TABLE and data types
+  summary: Create a table with its columns, types, NOT NULL, and default values, and choose the right type for each piece of data.
+  steps:
+    create-table:
+      title: A table with its columns
+      text: |
+        `CREATE TABLE` defines the table's name and, for each column, its name, its **type**, and whether it admits `NULL`:
+
+        ```sql
+        CREATE TABLE Pets (
+            Id int NOT NULL,
+            Name nvarchar(50) NOT NULL,
+            BornAt date NULL
+        );
+        INSERT INTO Pets (Id, Name, BornAt) VALUES (1, N'Luna', '2024-03-05');
+        SELECT Id, Name, BornAt FROM Pets;
+        ```
+
+        ```text
+         Id | Name |   BornAt
+        ----+------+------------
+          1 | Luna | 2024-03-05
+        (1 row)
+        ```
+
+        The everyday types:
+
+        - **Integers:** `int` (up to about 2 billion), `bigint`, `smallint`, and `tinyint` (0 to 255).
+        - **Exact decimals:** `decimal(p, s)`, with `p` digits in total and `s` after the point. For money, `decimal(10, 2)`; `float` and `real` are approximate and aren't meant for accounting.
+        - **Text:** `nvarchar(n)` stores Unicode (2 bytes per character); `varchar(n)` stores one byte per character and depends on the collation. `n` is the maximum, and `MAX` removes the limit.
+        - **Dates:** `date`, `time`, `datetime2` (the one to use today), and `datetime` (older, with less precision).
+        - **Others:** `bit` (0 or 1), `uniqueidentifier` (a GUID), and `varbinary`.
+
+        A column with neither `NULL` nor `NOT NULL` admits `NULL`, unless it is a primary key: always write what you want.
+    defaults:
+      title: A default value
+      text: |
+        `DEFAULT value` is what gets stored if the `INSERT` doesn't mention the column. The code below creates the `Suppliers` table and adds a supplier without a country.
+      differences: |
+        Here the SQL Server types are translated to PostgreSQL's: `nvarchar` becomes `varchar`, `datetime2` becomes `timestamp`, and `bit` becomes `smallint`. That's why in the browser a `bit` shows as 0 or 1 and a `datetime2` doesn't show its seven decimals.
+      instructions: |
+        Change the definition of `Country` so it doesn't admit `NULL` and takes `'Mexico'` when no value is given.
+      hints:
+        - A required column carries `NOT NULL`.
+        - The default value is written with `DEFAULT`, after the type.
+        - The column is `Country nvarchar(30) NOT NULL DEFAULT 'Mexico'`.
+      explanation: |
+        The `INSERT` doesn't mention `Country`, so it takes the `DEFAULT` value. Without it, the supplier was saved with an empty country (`NULL`).
+      failure: The supplier must end up with the country Mexico.
+    money:
+      title: The right type for money
+      text: |
+        This table stores a fee of 19.99, but its `Amount` column was defined as `decimal(10, 0)`: ten digits and none after the point.
+      instructions: |
+        Change the type of `Amount` so it keeps the cents.
+      hints:
+        - The second number of `decimal(p, s)` is the digits after the point.
+        - You need two.
+        - The column is `Amount decimal(10, 2) NOT NULL`.
+      explanation: |
+        With `decimal(10, 0)`, 19.99 is rounded to 20 when saved, and the original data is lost. Choose the type before filling the table.
+      failure: The fee must be saved as 19.99.
+    too-long:
+      title: A text that doesn't fit
+      text: |
+        `Codes.Code` is `varchar(3)`: three characters fit. The code saves `ABC` and then tries to save `ABCDEF`.
+      predict:
+        question: What does the second `INSERT` do?
+        options:
+          - It saves `ABC`, cutting what is left over without warning.
+          - It fails and doesn't save the row.
+          - It saves `ABCDEF`, because `varchar` grows by itself.
+        explanation: |
+          SQL Server doesn't cut silently: the statement fails with error 2628 and the row isn't saved. The table is left with only `ABC`.
+    text-type:
+      title: Choosing the type of a text
+      text: |
+        A customers table stores names with accents, ñ, and also names in other alphabets.
+      question: Which type is right for the name?
+      options:
+        - "`varchar(100)`, because it takes one byte per character."
+        - "`nvarchar(100)`, because it stores Unicode."
+        - "`char(100)`, because it is fixed length."
+        - "`text`, because it has no limit."
+      explanation: |
+        `nvarchar` stores Unicode and doesn't depend on the collation's code page. `text` is marked as deprecated: use `varchar(max)` or `nvarchar(max)` instead.

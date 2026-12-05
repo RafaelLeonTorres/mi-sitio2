@@ -1,0 +1,297 @@
+shared:
+  minutes: 14
+  steps:
+    - id: accumulate
+      kind: read
+    - id: running
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, Total FROM Orders;
+      solution: |
+        SELECT Id, Total,
+               SUM(Total) OVER (ORDER BY OrderDate, Id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS RunningTotal
+        FROM Orders;
+      check: rows
+      names: [Id, Total, RunningTotal]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, OrderDate, Total]
+              rows:
+                - [1, "2026-01-01 08:00:00", 10]
+                - [2, "2026-01-03 08:00:00", 20]
+                - [3, "2026-01-02 08:00:00", 5]
+    - id: per-customer
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId, Total FROM Orders;
+      solution: |
+        SELECT Id, CustomerId, Total,
+               SUM(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id ROWS UNBOUNDED PRECEDING) AS CustomerRunning
+        FROM Orders;
+      check: rows
+      names: [Id, CustomerId, Total, CustomerRunning]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate, Total]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00", 10]
+                - [2, 1, "2026-01-02 08:00:00", 30]
+                - [3, 2, "2026-01-15 08:00:00", 5]
+    - id: ties
+      kind: choice
+      answer: 1
+    - id: moving
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, Total,
+               SUM(Total) OVER (ORDER BY OrderDate, Id ROWS UNBOUNDED PRECEDING) AS LastTwo
+        FROM Orders;
+      solution: |
+        SELECT Id, Total,
+               SUM(Total) OVER (ORDER BY OrderDate, Id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) AS LastTwo
+        FROM Orders;
+      check: rows
+      names: [Id, Total, LastTwo]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, OrderDate, Total]
+              rows:
+                - [1, "2026-01-01 08:00:00", 10]
+                - [2, "2026-01-03 08:00:00", 20]
+                - [3, "2026-01-02 08:00:00", 5]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [OrderLines]
+      starter: |
+        -- Show OrderId, ProductId, Quantity and Units: the units sold of that product up to that line.
+      solution: |
+        SELECT OrderId, ProductId, Quantity,
+               SUM(Quantity) OVER (PARTITION BY ProductId ORDER BY OrderId, LineNumber ROWS UNBOUNDED PRECEDING) AS Units
+        FROM OrderLines;
+      check: rows
+      names: [OrderId, ProductId, Quantity, Units]
+      cases:
+        - sample: true
+        - tables:
+            OrderLines:
+              columns: [OrderId, LineNumber, ProductId, Quantity]
+              rows: [[1, 1, 1, 2], [2, 1, 1, 3], [2, 2, 2, 1]]
+es:
+  slug: acumulados-y-marcos
+  title: Acumulados y marcos
+  summary: Sumas acumuladas y promedios móviles con ORDER BY dentro de OVER y marcos con ROWS.
+  steps:
+    accumulate:
+      title: Sumar hasta la fila actual
+      text: |
+        Cuando una función de ventana lleva `ORDER BY` dentro de `OVER`, deja de calcular sobre toda la partición y calcula sobre un **marco**: las filas desde el principio hasta la fila actual. Con `SUM`, eso es un **acumulado**:
+
+        ```sql
+        SELECT Id, Total,
+               SUM(Total) OVER (ORDER BY OrderDate
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS Running
+        FROM Orders
+        ORDER BY OrderDate;
+        ```
+
+        ```text
+         Id  | Total  | Running
+        -----+--------+---------
+         101 | 518.00 |  518.00
+         102 | 189.00 |  707.00
+         103 |  95.00 |  802.00
+         104 | 449.00 | 1251.00
+         105 | 658.00 | 1909.00
+         106 |  59.00 | 1968.00
+        (6 filas)
+        ```
+
+        El **marco** se escribe con `ROWS BETWEEN <inicio> AND <fin>`. Los extremos pueden ser `UNBOUNDED PRECEDING` (desde la primera fila), `n PRECEDING` (n filas antes), `CURRENT ROW`, `n FOLLOWING` y `UNBOUNDED FOLLOWING`. Así, `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` es una ventana móvil de tres filas. Si solo escribes el inicio, el fin es la fila actual: `ROWS UNBOUNDED PRECEDING`.
+
+        Si omites el marco y hay `ORDER BY`, el marco es `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, que se comporta distinto con los empates (más abajo). Casi siempre quieres `ROWS` explícito.
+    running:
+      title: El acumulado de ventas
+      text: |
+        La consulta de abajo muestra cada pedido con su total. Agrega el total acumulado, pedido por pedido, en el orden en que ocurrieron.
+      instructions: |
+        Muestra `Id`, `Total` y el total acumulado de todos los pedidos hasta ese (`RunningTotal`), en orden de fecha.
+      hints:
+        - Usa `SUM(Total)` con `OVER` y un `ORDER BY OrderDate`.
+        - Escribe el marco con `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+        - La consulta completa es `SELECT Id, Total, SUM(Total) OVER (ORDER BY OrderDate, Id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS RunningTotal FROM Orders;`.
+      explanation: |
+        Cada fila suma todos los pedidos anteriores y el suyo. La última muestra 1968.00, la suma de todos. Agregar `Id` al `ORDER BY` desempata pedidos con la misma fecha.
+      failure: Cada pedido con la suma de los totales hasta ese pedido, en orden de fecha.
+    per-customer:
+      title: Un acumulado por cliente
+      text: |
+        Con `PARTITION BY`, el acumulado vuelve a empezar en cada partición.
+      instructions: |
+        Muestra `Id`, `CustomerId`, `Total` y el total acumulado de los pedidos de ese cliente hasta ese pedido (`CustomerRunning`), en orden de fecha.
+      hints:
+        - Parte por `CustomerId`.
+        - Ordena por `OrderDate` y usa `ROWS UNBOUNDED PRECEDING`.
+        - La consulta completa es `SELECT Id, CustomerId, Total, SUM(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id ROWS UNBOUNDED PRECEDING) AS CustomerRunning FROM Orders;`.
+      explanation: |
+        Para Ana, el 101 muestra 518.00 y el 103 muestra 613.00. Cada cliente empieza otra vez desde su primer pedido.
+      failure: Cada pedido con el acumulado de su cliente hasta ese pedido.
+    ties:
+      title: ROWS frente al marco por omisión
+      text: |
+        Cuatro renglones, cada uno de 1 unidad, con precios 10, 20, 20 y 30. Calculas `SUM(Quantity) OVER (ORDER BY UnitPrice)`, **sin** escribir `ROWS`.
+      question: ¿Qué acumulado muestra cada uno de los dos renglones de precio 20?
+      options:
+        - 2 el primero y 3 el segundo, según el orden en que los lea.
+        - "3 los dos: el marco por omisión incluye a todos los empatados."
+        - 2 los dos, porque se cuenta hasta el primero de los empatados.
+        - Un error, porque hay empates en el `ORDER BY`.
+      explanation: |
+        Sin `ROWS`, el marco por omisión es `RANGE`, que incluye a todas las filas que empatan con la actual: los dos renglones de 20 ven las cuatro filas hasta ellos (1 + 1 + 1) y muestran 3. Con `ROWS UNBOUNDED PRECEDING`, uno mostraría 2 y el otro 3. Y en SQL Server, `RANGE` suele ser más lento que `ROWS`: por eso conviene escribir el marco.
+    moving:
+      title: Una ventana móvil
+      text: |
+        La consulta de abajo acumula todo. Para una ventana móvil, el marco no empieza en la primera fila, sino cerca de la actual.
+      differences: |
+        En SQL Server, `ROWS` admite `n PRECEDING` y `n FOLLOWING`, pero `RANGE` solo admite `UNBOUNDED` y `CURRENT ROW`: `RANGE BETWEEN 1 PRECEDING AND CURRENT ROW` da error. Y el marco `ROWS` tiene que tener `ORDER BY` en la ventana.
+      instructions: |
+        Cambia el marco para que `LastTwo` sume el total de cada pedido y el del pedido inmediatamente anterior (dos pedidos en total, o uno si es el primero).
+      hints:
+        - El marco ya no empieza en `UNBOUNDED PRECEDING`.
+        - Para "la fila anterior y la actual" el marco empieza en `1 PRECEDING`.
+        - Usa `ROWS BETWEEN 1 PRECEDING AND CURRENT ROW`.
+      explanation: |
+        El primer pedido solo tiene su propio total (518.00) y los demás suman dos: el 102 muestra 518.00 + 189.00 = 707.00. Con un promedio en lugar de `SUM`, sería un promedio móvil.
+      failure: Cada pedido con la suma de su total y el del pedido anterior.
+    your-turn:
+      title: "Tu turno: unidades vendidas por producto"
+      starter: |
+        -- Muestra OrderId, ProductId, Quantity y Units: las unidades vendidas de ese producto hasta esa línea.
+      text: |
+        Cada línea de pedido (`OrderLines`) vende cierta cantidad de un producto. Quieres un acumulado por producto, en el orden en que se vendieron.
+      instructions: |
+        Muestra `OrderId`, `ProductId`, `Quantity` y las unidades acumuladas de ese producto hasta esa línea (`Units`), en orden de pedido y de línea.
+      hints:
+        - Parte por `ProductId`.
+        - Ordena por `OrderId` y `LineNumber`, y suma `Quantity` con `ROWS UNBOUNDED PRECEDING`.
+        - La consulta completa es `SELECT OrderId, ProductId, Quantity, SUM(Quantity) OVER (PARTITION BY ProductId ORDER BY OrderId, LineNumber ROWS UNBOUNDED PRECEDING) AS Units FROM OrderLines;`.
+      explanation: |
+        El producto 2 se vendió una unidad en el pedido 101 y dos en el 105, así que su acumulado pasa de 1 a 3. Cada producto lleva su propia cuenta.
+      failure: Cada línea con las unidades acumuladas de su producto.
+en:
+  slug: running-totals-and-frames
+  title: Running totals and frames
+  summary: Running sums and moving averages with ORDER BY inside OVER and ROWS frames.
+  steps:
+    accumulate:
+      title: Adding up to the current row
+      text: |
+        When a window function has `ORDER BY` inside `OVER`, it stops calculating over the whole partition and calculates over a **frame**: the rows from the beginning up to the current row. With `SUM`, that's a **running total**:
+
+        ```sql
+        SELECT Id, Total,
+               SUM(Total) OVER (ORDER BY OrderDate
+                                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS Running
+        FROM Orders
+        ORDER BY OrderDate;
+        ```
+
+        ```text
+         Id  | Total  | Running
+        -----+--------+---------
+         101 | 518.00 |  518.00
+         102 | 189.00 |  707.00
+         103 |  95.00 |  802.00
+         104 | 449.00 | 1251.00
+         105 | 658.00 | 1909.00
+         106 |  59.00 | 1968.00
+        (6 rows)
+        ```
+
+        The **frame** is written with `ROWS BETWEEN <start> AND <end>`. The ends can be `UNBOUNDED PRECEDING` (from the first row), `n PRECEDING` (n rows before), `CURRENT ROW`, `n FOLLOWING`, and `UNBOUNDED FOLLOWING`. So `ROWS BETWEEN 2 PRECEDING AND CURRENT ROW` is a moving window of three rows. If you only write the start, the end is the current row: `ROWS UNBOUNDED PRECEDING`.
+
+        If you omit the frame and there's an `ORDER BY`, the frame is `RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`, which behaves differently with ties (below). Almost always you want an explicit `ROWS`.
+    running:
+      title: The sales running total
+      text: |
+        The query below shows each order with its total. Add the running total, order by order, in the order they happened.
+      instructions: |
+        Show `Id`, `Total`, and the running total of all orders up to that one (`RunningTotal`), in date order.
+      hints:
+        - Use `SUM(Total)` with `OVER` and an `ORDER BY OrderDate`.
+        - Write the frame as `ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW`.
+        - The whole query is `SELECT Id, Total, SUM(Total) OVER (ORDER BY OrderDate, Id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS RunningTotal FROM Orders;`.
+      explanation: |
+        Each row adds up all the previous orders and its own. The last one shows 1968.00, the sum of all. Adding `Id` to the `ORDER BY` breaks ties between orders with the same date.
+      failure: Each order with the sum of the totals up to that order, in date order.
+    per-customer:
+      title: A running total per customer
+      text: |
+        With `PARTITION BY`, the running total starts over in each partition.
+      instructions: |
+        Show `Id`, `CustomerId`, `Total`, and the running total of that customer's orders up to that order (`CustomerRunning`), in date order.
+      hints:
+        - Partition by `CustomerId`.
+        - Order by `OrderDate` and use `ROWS UNBOUNDED PRECEDING`.
+        - The whole query is `SELECT Id, CustomerId, Total, SUM(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id ROWS UNBOUNDED PRECEDING) AS CustomerRunning FROM Orders;`.
+      explanation: |
+        For Ana, the 101 shows 518.00 and the 103 shows 613.00. Each customer starts over from their first order.
+      failure: Each order with its customer's running total up to that order.
+    ties:
+      title: ROWS versus the default frame
+      text: |
+        Four lines, each of 1 unit, with prices 10, 20, 20, and 30. You calculate `SUM(Quantity) OVER (ORDER BY UnitPrice)`, **without** writing `ROWS`.
+      question: What running total does each of the two lines with price 20 show?
+      options:
+        - 2 the first and 3 the second, depending on the order it reads them.
+        - "3 both: the default frame includes all the tied rows."
+        - 2 both, because it counts up to the first of the tied rows.
+        - An error, because there are ties in the `ORDER BY`.
+      explanation: |
+        Without `ROWS`, the default frame is `RANGE`, which includes all the rows that tie with the current one: both 20 lines see the four rows up to them (1 + 1 + 1) and show 3. With `ROWS UNBOUNDED PRECEDING`, one would show 2 and the other 3. And in SQL Server, `RANGE` is usually slower than `ROWS`: that's why it pays to write the frame.
+    moving:
+      title: A moving window
+      text: |
+        The query below accumulates everything. For a moving window, the frame doesn't start at the first row, but near the current one.
+      differences: |
+        In SQL Server, `ROWS` accepts `n PRECEDING` and `n FOLLOWING`, but `RANGE` only accepts `UNBOUNDED` and `CURRENT ROW`: `RANGE BETWEEN 1 PRECEDING AND CURRENT ROW` raises an error. And a `ROWS` frame needs an `ORDER BY` in the window.
+      instructions: |
+        Change the frame so `LastTwo` adds each order's total and the total of the order immediately before it (two orders in all, or one if it's the first).
+      hints:
+        - The frame no longer starts at `UNBOUNDED PRECEDING`.
+        - For "the previous row and the current one" the frame starts at `1 PRECEDING`.
+        - Use `ROWS BETWEEN 1 PRECEDING AND CURRENT ROW`.
+      explanation: |
+        The first order only has its own total (518.00) and the rest add two: the 102 shows 518.00 + 189.00 = 707.00. With an average instead of `SUM`, it would be a moving average.
+      failure: Each order with the sum of its total and the previous order's.
+    your-turn:
+      title: "Your turn: units sold per product"
+      starter: |
+        -- Show OrderId, ProductId, Quantity and Units: the units sold of that product up to that line.
+      text: |
+        Each order line (`OrderLines`) sells some quantity of a product. You want a running total per product, in the order they were sold.
+      instructions: |
+        Show `OrderId`, `ProductId`, `Quantity`, and the accumulated units of that product up to that line (`Units`), in order and line order.
+      hints:
+        - Partition by `ProductId`.
+        - Order by `OrderId` and `LineNumber`, and add up `Quantity` with `ROWS UNBOUNDED PRECEDING`.
+        - The whole query is `SELECT OrderId, ProductId, Quantity, SUM(Quantity) OVER (PARTITION BY ProductId ORDER BY OrderId, LineNumber ROWS UNBOUNDED PRECEDING) AS Units FROM OrderLines;`.
+      explanation: |
+        Product 2 sold one unit in order 101 and two in 105, so its running total goes from 1 to 3. Each product keeps its own count.
+      failure: Each line with the running units of its product.

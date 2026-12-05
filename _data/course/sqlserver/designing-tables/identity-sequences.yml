@@ -1,0 +1,314 @@
+shared:
+  minutes: 14
+  steps:
+    - id: identity
+      kind: read
+    - id: seed
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE TABLE Tickets (
+            Id int IDENTITY(1, 1) PRIMARY KEY,
+            Note nvarchar(30) NOT NULL
+        );
+        INSERT INTO Tickets (Note) VALUES (N'first'), (N'second'), (N'third');
+      solution: |
+        CREATE TABLE Tickets (
+            Id int IDENTITY(100, 10) PRIMARY KEY,
+            Note nvarchar(30) NOT NULL
+        );
+        INSERT INTO Tickets (Note) VALUES (N'first'), (N'second'), (N'third');
+      check: table
+      verify: SELECT Id, Note FROM Tickets ORDER BY Id
+      cases:
+        - sample: true
+        - tables: {}
+    - id: scope
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products]
+      starter: |
+        INSERT INTO Products (Sku, Name, CategoryId, Price)
+        VALUES ('TAZ-001', 'Taza', 3, 120.00);
+      solution: |
+        INSERT INTO Products (Sku, Name, CategoryId, Price)
+        VALUES ('TAZ-001', 'Taza', 3, 120.00);
+        SELECT SCOPE_IDENTITY() AS NewId;
+      check: rows
+      names: [NewId]
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku]
+              rows: [[41, A-1]]
+    - id: gaps
+      kind: captured
+      script: |
+        CREATE TABLE Tickets (
+            Id int IDENTITY(1, 1) PRIMARY KEY,
+            Code nvarchar(10) NOT NULL CONSTRAINT UQ_Tickets_Code UNIQUE
+        );
+        INSERT INTO Tickets (Code) VALUES (N'A');
+        INSERT INTO Tickets (Code) VALUES (N'A');
+        INSERT INTO Tickets (Code) VALUES (N'B');
+        SELECT Id, Code FROM Tickets ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Code]
+                rows:
+                  - [1, "A"]
+                  - [3, "B"]
+            messages:
+              - { number: 2627, level: 14, state: 1, line: 6, text: "Violation of UNIQUE KEY constraint 'UQ_Tickets_Code'. Cannot insert duplicate key in object 'dbo.Tickets'. The duplicate key value is (A)." }
+              - { text: "The statement has been terminated." }
+    - id: explicit
+      kind: captured
+      script: |
+        CREATE TABLE Tickets (
+            Id int IDENTITY(1, 1) PRIMARY KEY,
+            Note nvarchar(20) NOT NULL
+        );
+        INSERT INTO Tickets (Id, Note) VALUES (50, N'manual');
+        SET IDENTITY_INSERT Tickets ON;
+        INSERT INTO Tickets (Id, Note) VALUES (50, N'manual');
+        SET IDENTITY_INSERT Tickets OFF;
+        INSERT INTO Tickets (Note) VALUES (N'auto');
+        SELECT Id, Note FROM Tickets ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Note]
+                rows:
+                  - [50, "manual"]
+                  - [51, "auto"]
+            messages:
+              - { number: 544, level: 16, state: 1, line: 5, text: "Cannot insert explicit value for identity column in table 'Tickets' when IDENTITY_INSERT is set to OFF." }
+    - id: sequence
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE SEQUENCE InvoiceNumber START WITH 1 INCREMENT BY 1;
+        CREATE TABLE Invoices (
+            Number int NOT NULL,
+            Customer nvarchar(40) NOT NULL
+        );
+        INSERT INTO Invoices (Number, Customer) VALUES (NEXT VALUE FOR InvoiceNumber, N'Ana');
+        INSERT INTO Invoices (Number, Customer) VALUES (NEXT VALUE FOR InvoiceNumber, N'Luis');
+      solution: |
+        CREATE SEQUENCE InvoiceNumber START WITH 5000 INCREMENT BY 1;
+        CREATE TABLE Invoices (
+            Number int NOT NULL,
+            Customer nvarchar(40) NOT NULL
+        );
+        INSERT INTO Invoices (Number, Customer) VALUES (NEXT VALUE FOR InvoiceNumber, N'Ana');
+        INSERT INTO Invoices (Number, Customer) VALUES (NEXT VALUE FOR InvoiceNumber, N'Luis');
+      check: table
+      verify: SELECT Number, Customer FROM Invoices ORDER BY Number
+      cases:
+        - sample: true
+        - tables: {}
+es:
+  slug: identity-y-secuencias
+  title: IDENTITY y secuencias
+  summary: Números que genera la base, con IDENTITY y con SEQUENCE, cómo leer el último, y por qué quedan huecos.
+  steps:
+    identity:
+      title: Números automáticos
+      text: |
+        Una columna con `IDENTITY(semilla, incremento)` recibe sola su valor: empieza en la semilla y suma el incremento en cada fila nueva. No se escribe en el `INSERT`.
+
+        ```sql
+        CREATE TABLE Tickets (
+            Id int IDENTITY(100, 10) PRIMARY KEY,
+            Note nvarchar(30) NOT NULL
+        );
+        INSERT INTO Tickets (Note) VALUES (N'first'), (N'second');
+        SELECT Id, Note FROM Tickets ORDER BY Id;
+        ```
+
+        ```text
+         Id  |  Note
+        -----+--------
+         100 | first
+         110 | second
+        (2 filas)
+        ```
+
+        Para saber qué número recibió la fila que acabas de insertar, usa `SCOPE_IDENTITY()` o la cláusula `OUTPUT` de la lección anterior. `@@IDENTITY` también lo da, pero se confunde si un trigger inserta en otra tabla.
+
+        Una **secuencia** (`SEQUENCE`) es un contador independiente de cualquier tabla: lo pides con `NEXT VALUE FOR nombre`, y varias tablas pueden compartirlo.
+    seed:
+      title: Empezar en 100, de 10 en 10
+      text: |
+        Esta tabla de boletos numera desde 1, de uno en uno.
+      differences: |
+        En SQL Server, una columna `IDENTITY` rechaza un valor escrito a mano (error 544) a menos que actives `SET IDENTITY_INSERT`. En el navegador se traduce a `GENERATED BY DEFAULT AS IDENTITY` de PostgreSQL, que sí lo acepta: el paso capturado de más abajo muestra lo que hace SQL Server.
+      instructions: |
+        Cambia la definición de `Id` para que empiece en 100 y avance de 10 en 10.
+      hints:
+        - Los dos números de `IDENTITY` son la semilla y el incremento.
+        - La semilla es el primer valor.
+        - Escribe `IDENTITY(100, 10)`.
+      explanation: |
+        Los boletos reciben 100, 110 y 120. La semilla y el incremento se fijan al crear la tabla.
+      failure: Los boletos deben quedar con los Id 100, 110 y 120.
+    scope:
+      title: ¿Qué número me tocó?
+      text: |
+        El `INSERT` de abajo agrega una taza y su `Id` lo genera la tabla.
+      instructions: |
+        Después del `INSERT`, consulta `SCOPE_IDENTITY()` con el nombre `NewId`.
+      hints:
+        - Agrega un `SELECT` después del `INSERT`.
+        - La función es `SCOPE_IDENTITY()`.
+        - Escribe `SELECT SCOPE_IDENTITY() AS NewId;`.
+      explanation: |
+        `SCOPE_IDENTITY()` devuelve el último valor de identidad que generó **esta sesión, en este ámbito**, y por eso es más seguro que `@@IDENTITY`. El tipo que devuelve es `numeric(38, 0)`.
+      failure: Debe devolver el Id de la fila recién insertada, con el nombre NewId.
+    gaps:
+      title: Los huecos no se rellenan
+      text: |
+        `Tickets.Code` es `UNIQUE`. El código inserta `A`, repite `A` (que falla) e inserta `B`.
+      predict:
+        question: ¿Qué `Id` recibe la fila `B`?
+        options:
+          - 2, porque el intento fallido no guardó nada.
+          - 3, porque el intento fallido ya había gastado el 2.
+          - 1, porque `IDENTITY` se reinicia tras un error.
+        explanation: |
+          El número de `IDENTITY` se toma antes de saber si la fila cabe, y no se devuelve. La fila `B` recibe el 3, y en la tabla queda un hueco. Por eso un `IDENTITY` sirve para identificar filas, no para contarlas ni para numerar facturas sin huecos.
+    explicit:
+      title: Escribir el Id a mano
+      text: |
+        El código intenta insertar el `Id` 50 en una columna `IDENTITY`; después activa `SET IDENTITY_INSERT`, lo repite y vuelve a insertar sin `Id`.
+      predict:
+        question: ¿Qué `Id` recibe la fila `auto`?
+        options:
+          - 1, porque es la primera que genera la tabla.
+          - 51, porque el contador sigue después del 50 que se acaba de insertar.
+          - 2, porque el intento con el 50 gastó el 1.
+        explanation: |
+          Sin `SET IDENTITY_INSERT` el primer `INSERT` falla con el error 544. Con ella en `ON`, el 50 entra y el contador salta a ese valor, así que la siguiente fila recibe el 51.
+    sequence:
+      title: Una secuencia para las facturas
+      text: |
+        La secuencia `InvoiceNumber` empieza en 1, y cada factura toma el siguiente número con `NEXT VALUE FOR`.
+      instructions: |
+        Haz que la secuencia empiece en 5000.
+      hints:
+        - La opción de inicio está en `CREATE SEQUENCE`.
+        - Se llama `START WITH`.
+        - Escribe `START WITH 5000 INCREMENT BY 1`.
+      explanation: |
+        Las facturas reciben 5000 y 5001. A diferencia de `IDENTITY`, la secuencia no pertenece a una tabla: puedes pedir un número, usarlo en varios `INSERT` o repartirlo entre varias tablas.
+      failure: Las facturas deben quedar con los números 5000 y 5001.
+en:
+  slug: identity-and-sequences
+  title: IDENTITY and sequences
+  summary: Numbers generated by the database, with IDENTITY and SEQUENCE, how to read the last one, and why gaps appear.
+  steps:
+    identity:
+      title: Automatic numbers
+      text: |
+        A column with `IDENTITY(seed, increment)` gets its value by itself: it starts at the seed and adds the increment on every new row. It isn't written in the `INSERT`.
+
+        ```sql
+        CREATE TABLE Tickets (
+            Id int IDENTITY(100, 10) PRIMARY KEY,
+            Note nvarchar(30) NOT NULL
+        );
+        INSERT INTO Tickets (Note) VALUES (N'first'), (N'second');
+        SELECT Id, Note FROM Tickets ORDER BY Id;
+        ```
+
+        ```text
+         Id  |  Note
+        -----+--------
+         100 | first
+         110 | second
+        (2 rows)
+        ```
+
+        To find out what number the row you just inserted got, use `SCOPE_IDENTITY()` or the `OUTPUT` clause from the previous lesson. `@@IDENTITY` gives it too, but it gets confused if a trigger inserts into another table.
+
+        A **sequence** (`SEQUENCE`) is a counter independent of any table: you ask for it with `NEXT VALUE FOR name`, and several tables can share it.
+    seed:
+      title: Starting at 100, in steps of 10
+      text: |
+        This tickets table numbers from 1, one by one.
+      differences: |
+        In SQL Server, an `IDENTITY` column rejects a value written by hand (error 544) unless you turn on `SET IDENTITY_INSERT`. In the browser it is translated to PostgreSQL's `GENERATED BY DEFAULT AS IDENTITY`, which does accept it: the captured step below shows what SQL Server does.
+      instructions: |
+        Change the definition of `Id` so it starts at 100 and goes up in steps of 10.
+      hints:
+        - The two numbers of `IDENTITY` are the seed and the increment.
+        - The seed is the first value.
+        - Write `IDENTITY(100, 10)`.
+      explanation: |
+        The tickets get 100, 110, and 120. The seed and the increment are fixed when the table is created.
+      failure: The tickets must end up with the Ids 100, 110, and 120.
+    scope:
+      title: Which number did I get?
+      text: |
+        The `INSERT` below adds a mug and its `Id` is generated by the table.
+      instructions: |
+        After the `INSERT`, query `SCOPE_IDENTITY()` with the name `NewId`.
+      hints:
+        - Add a `SELECT` after the `INSERT`.
+        - The function is `SCOPE_IDENTITY()`.
+        - Write `SELECT SCOPE_IDENTITY() AS NewId;`.
+      explanation: |
+        `SCOPE_IDENTITY()` returns the last identity value generated by **this session, in this scope**, which is why it is safer than `@@IDENTITY`. The type it returns is `numeric(38, 0)`.
+      failure: It must return the Id of the row just inserted, with the name NewId.
+    gaps:
+      title: Gaps aren't filled
+      text: |
+        `Tickets.Code` is `UNIQUE`. The code inserts `A`, repeats `A` (which fails), and inserts `B`.
+      predict:
+        question: What `Id` does row `B` get?
+        options:
+          - 2, because the failed attempt saved nothing.
+          - 3, because the failed attempt had already used 2.
+          - 1, because `IDENTITY` resets after an error.
+        explanation: |
+          The `IDENTITY` number is taken before knowing whether the row fits, and it isn't given back. Row `B` gets 3, and there is a gap in the table. That is why an `IDENTITY` serves to identify rows, not to count them or to number invoices without gaps.
+    explicit:
+      title: Writing the Id by hand
+      text: |
+        The code tries to insert `Id` 50 into an `IDENTITY` column; then it turns on `SET IDENTITY_INSERT`, repeats it, and inserts again without an `Id`.
+      predict:
+        question: What `Id` does the `auto` row get?
+        options:
+          - 1, because it is the first one the table generates.
+          - 51, because the counter continues after the 50 that was just inserted.
+          - 2, because the attempt with 50 used up 1.
+        explanation: |
+          Without `SET IDENTITY_INSERT` the first `INSERT` fails with error 544. With it `ON`, the 50 goes in and the counter jumps to that value, so the next row gets 51.
+    sequence:
+      title: A sequence for invoices
+      text: |
+        The `InvoiceNumber` sequence starts at 1, and each invoice takes the next number with `NEXT VALUE FOR`.
+      instructions: |
+        Make the sequence start at 5000.
+      hints:
+        - The start option is in `CREATE SEQUENCE`.
+        - It is called `START WITH`.
+        - Write `START WITH 5000 INCREMENT BY 1`.
+      explanation: |
+        The invoices get 5000 and 5001. Unlike `IDENTITY`, the sequence doesn't belong to a table: you can ask for a number, use it in several `INSERT` statements, or share it among several tables.
+      failure: The invoices must end up with the numbers 5000 and 5001.

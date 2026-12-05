@@ -1,0 +1,317 @@
+shared:
+  minutes: 14
+  steps:
+    - id: alter
+      kind: read
+    - id: add-default
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products]
+      starter: |
+        ALTER TABLE Products ADD Stock int NULL;
+      solution: |
+        ALTER TABLE Products ADD Stock int NOT NULL DEFAULT 0;
+      check: table
+      verify: SELECT Sku, Stock FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku]
+              rows: [[1, A-1], [2, A-2]]
+    - id: drop-column
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Customers]
+      starter: |
+        -- Remove the Phone column from Customers.
+      solution: |
+        ALTER TABLE Customers DROP COLUMN Phone;
+      check: table
+      verify: SELECT * FROM Customers ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name, City]
+              rows: [[1, Ana, CDMX], [2, Luis, Puebla]]
+    - id: add-fk
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders, OrderLines]
+      starter: |
+        ALTER TABLE OrderLines
+        ADD CONSTRAINT FK_OrderLines_Orders FOREIGN KEY (OrderId) REFERENCES Orders (Id);
+        DELETE FROM Orders WHERE Status = 'cancelled';
+      solution: |
+        ALTER TABLE OrderLines
+        ADD CONSTRAINT FK_OrderLines_Orders FOREIGN KEY (OrderId) REFERENCES Orders (Id) ON DELETE CASCADE;
+        DELETE FROM Orders WHERE Status = 'cancelled';
+      check: table
+      verify: SELECT OrderId, LineNumber FROM OrderLines ORDER BY OrderId, LineNumber
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status]
+              rows: [[1, shipped], [2, cancelled]]
+            OrderLines:
+              columns: [OrderId, LineNumber]
+              rows: [[1, 1], [2, 1], [2, 2]]
+    - id: not-null
+      kind: captured
+      script: |
+        CREATE TABLE Members (Id int PRIMARY KEY, Name nvarchar(60) NOT NULL);
+        INSERT INTO Members (Id, Name) VALUES (1, N'Ana');
+        GO
+        ALTER TABLE Members ADD Email nvarchar(100) NOT NULL;
+        GO
+        ALTER TABLE Members ADD Email nvarchar(100) NOT NULL DEFAULT N'';
+        GO
+        SELECT Id, Name, Email FROM Members;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 4901, level: 16, state: 1, line: 1, text: "ALTER TABLE only allows columns to be added that can contain nulls, or have a DEFAULT definition specified, or the column being added is an identity or timestamp column, or alternatively if none of the previous conditions are satisfied the table must be empty to allow addition of this column. Column 'Email' cannot be added to non-empty table 'Members' because it does not satisfy these conditions." }
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name, Email]
+                rows:
+                  - [1, "Ana", ""]
+            messages: []
+    - id: alter-column
+      kind: captured
+      script: |
+        CREATE TABLE Notes (Id int PRIMARY KEY, Body nvarchar(10) NULL);
+        INSERT INTO Notes (Id, Body) VALUES (1, N'short');
+        ALTER TABLE Notes ALTER COLUMN Body nvarchar(100) NULL;
+        INSERT INTO Notes (Id, Body) VALUES (2, N'a note that is much longer than ten characters');
+        GO
+        ALTER TABLE Notes ALTER COLUMN Body nvarchar(10) NULL;
+        GO
+        SELECT Id, Body FROM Notes ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 2628, level: 16, state: 1, line: 1, text: "String or binary data would be truncated in table 'CourseDb.dbo.Notes', column 'Body'. Truncated value: ''." }
+              - { text: "The statement has been terminated." }
+          - results:
+              - columns: [Id, Body]
+                rows:
+                  - [1, "short"]
+                  - [2, "a note that is much longer than ten characters"]
+            messages: []
+es:
+  slug: alter-table
+  title: ALTER TABLE
+  summary: Agregar y quitar columnas, cambiar el tipo, y agregar restricciones a una tabla que ya tiene datos.
+  steps:
+    alter:
+      title: Cambiar una tabla que ya existe
+      text: |
+        `ALTER TABLE` cambia la estructura de una tabla sin perder sus filas:
+
+        ```sql
+        ALTER TABLE Categories ADD Active int NOT NULL DEFAULT 1;
+        GO
+        SELECT Id, Name, Active FROM Categories ORDER BY Id;
+        ```
+
+        ```text
+         Id |    Name    | Active
+        ----+------------+--------
+          1 | Café       |      1
+          2 | Té         |      1
+          3 | Accesorios |      1
+        (3 filas)
+        ```
+
+        El `GO` no es un detalle: SQL Server revisa todo el lote antes de correrlo, y la columna `Active` todavía no existe para el `SELECT` del mismo lote. Después de cambiar la estructura, empieza un lote nuevo.
+
+        - `ADD columna tipo`: agrega una columna. En SQL Server no se escribe la palabra `COLUMN`.
+        - `DROP COLUMN columna`: la quita, con sus datos.
+        - `ALTER COLUMN columna nuevo_tipo [NULL | NOT NULL]`: cambia el tipo o si admite `NULL`. Hay que repetir el `NULL` o `NOT NULL` que quieras conservar.
+        - `ADD CONSTRAINT ...` y `DROP CONSTRAINT nombre`: agregan o quitan una restricción.
+
+        Con la tabla llena, SQL Server comprueba que las filas **actuales** cumplan lo que pides.
+    add-default:
+      title: Una columna nueva con valor
+      text: |
+        La tabla `Products` todavía no lleva control de existencias. El código agrega `Stock`, pero admite `NULL`, y los productos que ya existen quedan con `NULL`.
+      instructions: |
+        Agrega la columna `Stock` de tipo `int`, obligatoria (`NOT NULL`) y con 0 como valor por omisión.
+      hints:
+        - Cambia `NULL` por `NOT NULL`.
+        - Agrega `DEFAULT 0` después.
+        - La instrucción completa es `ALTER TABLE Products ADD Stock int NOT NULL DEFAULT 0;`.
+      explanation: |
+        Para agregar una columna `NOT NULL` a una tabla con filas hace falta un `DEFAULT`: SQL Server lo usa para llenar las filas que ya estaban.
+      failure: Todos los productos deben quedar con Stock en 0.
+    drop-column:
+      title: Quitar una columna
+      starter: |
+        -- Quita la columna Phone de Customers.
+      text: |
+        Ya nadie usa el teléfono de los clientes.
+      instructions: |
+        Quita la columna `Phone` de `Customers`.
+      hints:
+        - Empieza con `ALTER TABLE Customers`.
+        - La acción es `DROP COLUMN`.
+        - La instrucción completa es `ALTER TABLE Customers DROP COLUMN Phone;`.
+      explanation: |
+        La columna y sus datos desaparecen. SQL Server no te deja quitar una columna de la que dependa una restricción o un índice, hasta que quites antes esa dependencia.
+      failure: La tabla ya no debe tener la columna Phone.
+    add-fk:
+      title: Agregar una llave foránea con cascada
+      text: |
+        `OrderLines` no tiene ninguna llave foránea hacia `Orders`. El código la agrega y borra los pedidos cancelados, pero sin una regla de cascada el borrado se rechaza.
+      instructions: |
+        Haz que al borrar un pedido se borren también sus renglones, en la misma restricción.
+      hints:
+        - La regla va al final de la definición de la llave foránea.
+        - Es `ON DELETE` con la acción `CASCADE`.
+        - Termina con `REFERENCES Orders (Id) ON DELETE CASCADE`.
+      explanation: |
+        Al agregar la llave foránea, SQL Server revisó que todos los renglones tuvieran su pedido. Con `ON DELETE CASCADE`, el pedido 106 se borra con su renglón.
+      failure: El renglón del pedido cancelado debe borrarse con el pedido.
+    not-null:
+      title: Una columna obligatoria en una tabla con datos
+      text: |
+        `Members` ya tiene una fila. El código intenta agregar `Email` como `NOT NULL`, primero sin valor por omisión y luego con él.
+      predict:
+        question: ¿Qué pasa con el primer `ALTER TABLE`?
+        options:
+          - Agrega la columna con el correo vacío (`''`).
+          - Agrega la columna con `NULL` en la fila existente.
+          - Da un error, porque la fila que ya está no tendría valor.
+        explanation: |
+          Sin `DEFAULT`, las filas actuales quedarían con `NULL` en una columna que no lo admite: SQL Server rechaza el cambio con el error 4901. Con `DEFAULT N''`, la fila de Ana recibe el valor vacío.
+    alter-column:
+      title: Cambiar el tipo de una columna
+      text: |
+        `ALTER COLUMN` no corre en el navegador de este curso, así que se ve con la salida real de SQL Server. El código amplía `Body` de 10 a 100 caracteres, guarda una nota larga y luego intenta volver a 10.
+      predict:
+        question: ¿Qué pasa con el último `ALTER COLUMN`, el que reduce `Body` a 10?
+        options:
+          - Recorta la nota larga a 10 caracteres.
+          - Da un error y no cambia la columna.
+          - Cambia la columna sin tocar la nota, que sigue completa.
+        explanation: |
+          Ampliar una columna es seguro; reducirla no, si hay datos que no caben. SQL Server avisa con un error de truncamiento y deja la columna como estaba.
+en:
+  slug: alter-table
+  title: ALTER TABLE
+  summary: Add and remove columns, change the type, and add constraints to a table that already has data.
+  steps:
+    alter:
+      title: Changing a table that already exists
+      text: |
+        `ALTER TABLE` changes a table's structure without losing its rows:
+
+        ```sql
+        ALTER TABLE Categories ADD Active int NOT NULL DEFAULT 1;
+        GO
+        SELECT Id, Name, Active FROM Categories ORDER BY Id;
+        ```
+
+        ```text
+         Id |    Name    | Active
+        ----+------------+--------
+          1 | Café       |      1
+          2 | Té         |      1
+          3 | Accesorios |      1
+        (3 rows)
+        ```
+
+        The `GO` isn't a detail: SQL Server checks the whole batch before running it, and the `Active` column doesn't exist yet for the `SELECT` in the same batch. After changing the structure, start a new batch.
+
+        - `ADD column type`: adds a column. In SQL Server the word `COLUMN` isn't written.
+        - `DROP COLUMN column`: removes it, with its data.
+        - `ALTER COLUMN column new_type [NULL | NOT NULL]`: changes the type or whether it admits `NULL`. You have to repeat the `NULL` or `NOT NULL` you want to keep.
+        - `ADD CONSTRAINT ...` and `DROP CONSTRAINT name`: add or remove a constraint.
+
+        With the table full, SQL Server checks that the **current** rows meet what you ask for.
+    add-default:
+      title: A new column with a value
+      text: |
+        The `Products` table doesn't track stock yet. The code adds `Stock`, but it admits `NULL`, and the products that already exist are left with `NULL`.
+      instructions: |
+        Add the `Stock` column of type `int`, required (`NOT NULL`) and with 0 as the default value.
+      hints:
+        - Change `NULL` to `NOT NULL`.
+        - Add `DEFAULT 0` after it.
+        - The whole statement is `ALTER TABLE Products ADD Stock int NOT NULL DEFAULT 0;`.
+      explanation: |
+        To add a `NOT NULL` column to a table with rows you need a `DEFAULT`: SQL Server uses it to fill the rows that were already there.
+      failure: Every product must end up with Stock at 0.
+    drop-column:
+      title: Removing a column
+      starter: |
+        -- Remove the Phone column from Customers.
+      text: |
+        Nobody uses the customers' phone number anymore.
+      instructions: |
+        Remove the `Phone` column from `Customers`.
+      hints:
+        - Start with `ALTER TABLE Customers`.
+        - The action is `DROP COLUMN`.
+        - The whole statement is `ALTER TABLE Customers DROP COLUMN Phone;`.
+      explanation: |
+        The column and its data disappear. SQL Server doesn't let you remove a column that a constraint or an index depends on until you remove that dependency first.
+      failure: The table must no longer have the Phone column.
+    add-fk:
+      title: Adding a foreign key with cascade
+      text: |
+        `OrderLines` has no foreign key to `Orders`. The code adds it and deletes the cancelled orders, but without a cascade rule the delete is rejected.
+      instructions: |
+        Make deleting an order also delete its lines, in the same constraint.
+      hints:
+        - The rule goes at the end of the foreign key definition.
+        - It is `ON DELETE` with the `CASCADE` action.
+        - It ends with `REFERENCES Orders (Id) ON DELETE CASCADE`.
+      explanation: |
+        When adding the foreign key, SQL Server checked that every line had its order. With `ON DELETE CASCADE`, order 106 is deleted together with its line.
+      failure: The line of the cancelled order must be deleted with the order.
+    not-null:
+      title: A required column in a table with data
+      text: |
+        `Members` already has a row. The code tries to add `Email` as `NOT NULL`, first without a default value and then with one.
+      predict:
+        question: What happens with the first `ALTER TABLE`?
+        options:
+          - It adds the column with an empty email (`''`).
+          - It adds the column with `NULL` in the existing row.
+          - It fails, because the row that is already there would have no value.
+        explanation: |
+          Without `DEFAULT`, the current rows would be left with `NULL` in a column that doesn't admit it: SQL Server rejects the change with error 4901. With `DEFAULT N''`, Ana's row gets the empty value.
+    alter-column:
+      title: Changing a column's type
+      text: |
+        `ALTER COLUMN` doesn't run in this course's browser, so it is seen with SQL Server's real output. The code widens `Body` from 10 to 100 characters, saves a long note, and then tries to go back to 10.
+      predict:
+        question: What happens with the last `ALTER COLUMN`, the one that shrinks `Body` to 10?
+        options:
+          - It cuts the long note to 10 characters.
+          - It fails and doesn't change the column.
+          - It changes the column without touching the note, which stays whole.
+        explanation: |
+          Widening a column is safe; shrinking it isn't, if there is data that doesn't fit. SQL Server warns with a truncation error and leaves the column as it was.

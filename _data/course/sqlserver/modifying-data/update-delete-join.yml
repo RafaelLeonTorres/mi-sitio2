@@ -1,0 +1,244 @@
+shared:
+  minutes: 14
+  steps:
+    - id: join-dml
+      kind: read
+    - id: staging-prices
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products, StagingProducts]
+      starter: |
+        -- Update the catalog prices with the ones in StagingProducts.
+      solution: |
+        UPDATE p
+        SET p.Price = s.Price
+        FROM Products AS p
+        INNER JOIN StagingProducts AS s ON s.Sku = p.Sku;
+      check: table
+      verify: SELECT Sku, Price FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Price]
+              rows: [[1, A-1, 10], [2, A-2, 20]]
+            StagingProducts:
+              columns: [Sku, Price]
+              rows: [[A-2, 25], [A-9, 99]]
+    - id: raise-by-name
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products, Categories]
+      starter: |
+        UPDATE Products SET Price = ROUND(Price * 1.10, 2);
+      solution: |
+        UPDATE p
+        SET p.Price = ROUND(p.Price * 1.10, 2)
+        FROM Products AS p
+        INNER JOIN Categories AS c ON c.Id = p.CategoryId
+        WHERE c.Name = N'Café';
+      check: table
+      verify: SELECT Sku, Price FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Categories:
+              columns: [Id, Name]
+              rows: [[1, Café], [2, Té]]
+            Products:
+              columns: [Id, Sku, CategoryId, Price]
+              rows: [[1, A-1, 1, 10], [2, A-2, 2, 20], [3, A-3, 1, 30]]
+    - id: no-orders
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Customers, Orders]
+      starter: |
+        -- Delete the customers who have never placed an order.
+      solution: |
+        DELETE c
+        FROM Customers AS c
+        LEFT JOIN Orders AS o ON o.CustomerId = c.Id
+        WHERE o.Id IS NULL;
+      check: table
+      verify: SELECT Id, Name FROM Customers ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Ana], [2, Luis], [3, Maria]]
+            Orders:
+              columns: [Id, CustomerId]
+              rows: [[10, 1], [11, 1], [12, 3]]
+    - id: two-matches
+      kind: choice
+      answer: 2
+es:
+  slug: update-y-delete-con-join
+  title: UPDATE y DELETE con JOIN
+  summary: Cambiar o borrar filas usando los datos de otra tabla, con FROM y JOIN, y qué pasa si hay dos coincidencias.
+  steps:
+    join-dml:
+      title: Cambiar con datos de otra tabla
+      text: |
+        T-SQL permite agregar un `FROM` con `JOIN` a un `UPDATE` o a un `DELETE`. Lo que se cambia o se borra se nombra justo después de la palabra (con su alias), y el `FROM` dice de dónde salen los datos:
+
+        ```sql
+        UPDATE p
+        SET p.Price = s.Price
+        FROM Products AS p
+        INNER JOIN StagingProducts AS s ON s.Sku = p.Sku;
+        SELECT Sku, Price FROM Products WHERE Sku = 'CAF-001';
+        ```
+
+        ```text
+           Sku   | Price
+        ---------+--------
+         CAF-001 | 199.00
+        (1 fila)
+        ```
+
+        Solo cambian los productos que tienen pareja en `StagingProducts`. Con `INNER JOIN` las filas sin pareja quedan fuera; con `LEFT JOIN` se conservan, y por eso es la forma de encontrar las filas **sin** pareja que se quieren borrar.
+    staging-prices:
+      title: Precios del proveedor
+      starter: |
+        -- Actualiza los precios del catálogo con los de StagingProducts.
+      text: |
+        `StagingProducts` trae los precios nuevos que mandó un proveedor, con su `Sku`.
+      differences: |
+        Un `UPDATE` con `LEFT JOIN`, `RIGHT JOIN` o `FULL JOIN` corre en SQL Server, pero no en el navegador de este curso: aquí solo se traduce el `UPDATE` con `INNER JOIN` (o con `CROSS JOIN` y comas). El `DELETE` con cualquier `JOIN` sí corre.
+      instructions: |
+        Actualiza el precio de los productos de `Products` que están en `StagingProducts` con el precio de ahí.
+      hints:
+        - Escribe `UPDATE p SET p.Price = s.Price` y después el `FROM`.
+        - En el `FROM` une `Products AS p` con `StagingProducts AS s`.
+        - La condición del `JOIN` es `ON s.Sku = p.Sku`.
+      explanation: |
+        El `JOIN` relaciona cada producto con su fila de carga. `TE-003`, que solo está en la carga, no existe en el catálogo y no se agrega: un `UPDATE` no crea filas.
+      failure: Solo cambian los productos presentes en la carga, con su nuevo precio.
+    raise-by-name:
+      title: Filtrar por otra tabla
+      text: |
+        El código de abajo sube todos los precios 10 %. La categoría no está en `Products`, solo su número (`CategoryId`).
+      instructions: |
+        Sube 10 % (redondeado a dos decimales) solo el precio de los productos de la categoría de nombre `Café`.
+      hints:
+        - Une `Products AS p` con `Categories AS c` por `c.Id = p.CategoryId`.
+        - Filtra con `WHERE c.Name = N'Café'`.
+        - El `SET` es `p.Price = ROUND(p.Price * 1.10, 2)`.
+      explanation: |
+        El `JOIN` deja pasar solo los productos de la categoría pedida, y el `UPDATE` cambia únicamente esas filas.
+      failure: Solo deben cambiar los productos de la categoría Café.
+    no-orders:
+      title: Clientes sin pedidos
+      starter: |
+        -- Borra los clientes que nunca han hecho un pedido.
+      text: |
+        Un `LEFT JOIN` conserva todos los clientes, y los que no tienen pedidos traen `NULL` en las columnas de `Orders`.
+      instructions: |
+        Borra de `Customers` a los clientes que no tienen ningún pedido en `Orders`.
+      hints:
+        - Une `Customers AS c` con `Orders AS o` con `LEFT JOIN`.
+        - Los clientes sin pedido son los que tienen `o.Id IS NULL`.
+        - Escribe `DELETE c` seguido del `FROM`.
+      explanation: |
+        Los clientes 5 y 6 de los datos de ejemplo no tienen pedidos y son los únicos que desaparecen.
+      failure: Solo deben desaparecer los clientes sin pedidos.
+    two-matches:
+      title: Dos coincidencias
+      text: |
+        `StagingProducts` llega con dos filas para `CAF-001`, una con 199.00 y otra con 205.00, y se ejecuta el `UPDATE` con `JOIN` de esta lección.
+      question: ¿Qué hace SQL Server?
+      options:
+        - Da un error, porque hay dos coincidencias.
+        - Actualiza el producto dos veces, y queda el promedio.
+        - Actualiza el producto con uno de los dos precios, sin avisar y sin garantizar cuál.
+        - Se salta ese producto.
+      explanation: |
+        Un `UPDATE ... FROM` no se queja: usa una de las filas que coinciden, y cuál es no está definido. Antes de actualizar, asegúrate de que la tabla de origen tiene una sola fila por llave. `MERGE`, que verás al final del módulo, sí da un error en ese caso.
+en:
+  slug: update-and-delete-with-join
+  title: UPDATE and DELETE with JOIN
+  summary: Change or delete rows using the data of another table, with FROM and JOIN, and what happens with two matches.
+  steps:
+    join-dml:
+      title: Changing with data from another table
+      text: |
+        T-SQL lets you add a `FROM` with `JOIN` to an `UPDATE` or a `DELETE`. What is changed or deleted is named right after the keyword (with its alias), and the `FROM` says where the data comes from:
+
+        ```sql
+        UPDATE p
+        SET p.Price = s.Price
+        FROM Products AS p
+        INNER JOIN StagingProducts AS s ON s.Sku = p.Sku;
+        SELECT Sku, Price FROM Products WHERE Sku = 'CAF-001';
+        ```
+
+        ```text
+           Sku   | Price
+        ---------+--------
+         CAF-001 | 199.00
+        (1 row)
+        ```
+
+        Only the products that have a match in `StagingProducts` change. With `INNER JOIN` the rows without a match are left out; with `LEFT JOIN` they are kept, which makes it the way to find the rows **without** a match that you want to delete.
+    staging-prices:
+      title: The supplier's prices
+      starter: |
+        -- Update the catalog prices with the ones in StagingProducts.
+      text: |
+        `StagingProducts` holds the new prices a supplier sent, with their `Sku`.
+      differences: |
+        An `UPDATE` with `LEFT JOIN`, `RIGHT JOIN`, or `FULL JOIN` runs in SQL Server, but not in this course's browser: here only the `UPDATE` with `INNER JOIN` (or with `CROSS JOIN` and commas) is translated. A `DELETE` with any `JOIN` does run.
+      instructions: |
+        Update the price of the `Products` rows that are in `StagingProducts` with the price from there.
+      hints:
+        - Write `UPDATE p SET p.Price = s.Price` and then the `FROM`.
+        - In the `FROM`, join `Products AS p` with `StagingProducts AS s`.
+        - The `JOIN` condition is `ON s.Sku = p.Sku`.
+      explanation: |
+        The `JOIN` relates each product with its load row. `TE-003`, which is only in the load, doesn't exist in the catalog and isn't added: an `UPDATE` doesn't create rows.
+      failure: Only the products present in the load change, to their new price.
+    raise-by-name:
+      title: Filtering by another table
+      text: |
+        The code below raises every price by 10%. The category isn't in `Products`, only its number (`CategoryId`).
+      instructions: |
+        Raise by 10% (rounded to two decimals) only the price of the products whose category is named `Café`.
+      hints:
+        - Join `Products AS p` with `Categories AS c` through `c.Id = p.CategoryId`.
+        - Filter with `WHERE c.Name = N'Café'`.
+        - The `SET` is `p.Price = ROUND(p.Price * 1.10, 2)`.
+      explanation: |
+        The `JOIN` lets through only the products of the requested category, and the `UPDATE` changes only those rows.
+      failure: Only the products of the Café category must change.
+    no-orders:
+      title: Customers without orders
+      starter: |
+        -- Delete the customers who have never placed an order.
+      text: |
+        A `LEFT JOIN` keeps every customer, and those without orders carry `NULL` in the `Orders` columns.
+      instructions: |
+        Delete from `Customers` the customers that have no order in `Orders`.
+      hints:
+        - Join `Customers AS c` with `Orders AS o` using `LEFT JOIN`.
+        - The customers without an order are the ones with `o.Id IS NULL`.
+        - Write `DELETE c` followed by the `FROM`.
+      explanation: |
+        Customers 5 and 6 of the sample data have no orders and are the only ones that disappear.
+      failure: Only the customers without orders must disappear.
+    two-matches:
+      title: Two matches
+      text: |
+        `StagingProducts` arrives with two rows for `CAF-001`, one at 199.00 and another at 205.00, and the `UPDATE` with `JOIN` of this lesson runs.
+      question: What does SQL Server do?
+      options:
+        - It fails with an error, because there are two matches.
+        - It updates the product twice, and the average remains.
+        - It updates the product with one of the two prices, without warning and without guaranteeing which.
+        - It skips that product.
+      explanation: |
+        An `UPDATE ... FROM` doesn't complain: it uses one of the matching rows, and which one is undefined. Before updating, make sure the source table has a single row per key. `MERGE`, which you'll see at the end of the module, does give an error in that case.

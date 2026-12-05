@@ -1,0 +1,316 @@
+shared:
+  minutes: 14
+  steps:
+    - id: named-query
+      kind: read
+    - id: spent
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers, Orders]
+      starter: |
+        SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId;
+      solution: |
+        WITH spent AS (
+            SELECT CustomerId, SUM(Total) AS Spent
+            FROM Orders
+            WHERE Status = 'shipped'
+            GROUP BY CustomerId
+        )
+        SELECT c.Name, s.Spent
+        FROM Customers AS c
+        JOIN spent AS s ON s.CustomerId = c.Id;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Zoe], [2, Iván]]
+            Orders:
+              columns: [Id, CustomerId, Status, Total]
+              rows: [[7, 1, shipped, 100], [8, 1, shipped, 50], [9, 2, cancelled, 70]]
+    - id: above-average
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT CustomerId, SUM(Total) AS Spent
+        FROM Orders
+        WHERE Status = 'shipped'
+        GROUP BY CustomerId;
+      solution: |
+        WITH spent AS (
+            SELECT CustomerId, SUM(Total) AS Spent
+            FROM Orders
+            WHERE Status = 'shipped'
+            GROUP BY CustomerId
+        ),
+        average_spent AS (
+            SELECT AVG(Spent) AS Average FROM spent
+        )
+        SELECT s.CustomerId, s.Spent
+        FROM spent AS s
+        CROSS JOIN average_spent AS a
+        WHERE s.Spent > a.Average;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Status, Total]
+              rows: [[7, 1, shipped, 100], [8, 2, shipped, 300], [9, 3, shipped, 20]]
+    - id: common-status
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Status, COUNT(*) AS OrderCount FROM Orders GROUP BY Status;
+      solution: |
+        WITH counts AS (
+            SELECT Status, COUNT(*) AS OrderCount FROM Orders GROUP BY Status
+        )
+        SELECT Status FROM counts WHERE OrderCount = (SELECT MAX(OrderCount) FROM counts);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status]
+              rows: [[1, pending], [2, pending], [3, shipped]]
+    - id: stored
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers]
+      starter: |
+        -- With a CTE, show the cities that have more than one customer, and how many.
+      solution: |
+        WITH per_city AS (
+            SELECT City, COUNT(*) AS Customers FROM Customers GROUP BY City
+        )
+        SELECT City, Customers FROM per_city WHERE Customers > 1;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name, City]
+              rows: [[1, A, Norte], [2, B, Norte], [3, C, Sur], [4, D, Sur], [5, E, Este]]
+es:
+  slug: with-y-cte
+  title: WITH y las CTE
+  summary: Ponerle nombre a una consulta con WITH para leerla mejor, encadenarla y usarla más de una vez.
+  steps:
+    named-query:
+      title: Una consulta con nombre
+      text: |
+        Una **expresión de tabla común** (CTE) le pone nombre a una consulta con `WITH` y la deja lista para usarla como una tabla en la consulta que sigue:
+
+        ```sql
+        WITH shipped AS (
+            SELECT CustomerId, Total FROM Orders WHERE Status = 'shipped'
+        )
+        SELECT CustomerId, COUNT(*) AS ShippedOrders
+        FROM shipped
+        GROUP BY CustomerId
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId | ShippedOrders
+        ------------+---------------
+                  1 |             2
+                  2 |             1
+                  4 |             1
+        (3 filas)
+        ```
+
+        Hace lo mismo que una tabla derivada, pero se lee de arriba hacia abajo: primero qué es `shipped` y luego qué haces con ella. Además, **se puede usar varias veces** en la consulta y se pueden **encadenar** varias separadas por coma, donde una usa a la anterior:
+
+        ```tsql
+        WITH a AS (SELECT ...),
+             b AS (SELECT ... FROM a)
+        SELECT ... FROM b;
+        ```
+
+        La CTE solo existe durante la sentencia que la sigue. En T-SQL, si hay una sentencia antes en el mismo lote, tiene que terminar con `;`: `WITH` también sirve para otras cosas (como los hints de una tabla) y SQL Server lo confunde si no hay un punto y coma antes.
+    spent:
+      title: Gasto por cliente
+      text: |
+        La consulta de abajo suma todos los pedidos, incluso los cancelados. Hay que sumar solo los enviados y poner el nombre del cliente.
+      differences: |
+        En SQL Server, la sentencia anterior a un `WITH` tiene que terminar en `;` (error 319 si no), y la CTE no admite `ORDER BY` dentro, salvo con `TOP` u `OFFSET`.
+      instructions: |
+        Con una CTE llamada `spent` que sume el `Total` de los pedidos enviados (`shipped`) de cada cliente, muestra el nombre del cliente (`Name`) y su total (`Spent`).
+      hints:
+        - La CTE agrupa `Orders` por `CustomerId`, con `WHERE Status = 'shipped'`.
+        - Después de la CTE, une `Customers` con `spent` por `CustomerId = Id`.
+        - La consulta completa es `WITH spent AS (SELECT CustomerId, SUM(Total) AS Spent FROM Orders WHERE Status = 'shipped' GROUP BY CustomerId) SELECT c.Name, s.Spent FROM Customers AS c JOIN spent AS s ON s.CustomerId = c.Id;`.
+      explanation: |
+        Los clientes sin pedidos enviados no aparecen: con `JOIN`, solo salen los que tienen pareja en la CTE. María tiene un pedido pero pendiente, y por eso tampoco sale.
+      failure: Cada cliente con pedidos enviados, con el total de esos pedidos.
+    above-average:
+      title: Dos CTE encadenadas
+      text: |
+        Una CTE puede usar a la anterior. Aquí la primera suma por cliente y la segunda saca el promedio de esas sumas.
+      instructions: |
+        Muestra el `CustomerId` y el gasto (`Spent`) de los clientes cuyo gasto en pedidos enviados es mayor que el gasto promedio por cliente.
+      hints:
+        - Escribe una CTE `spent` con la suma por cliente y otra, `average_spent`, con `AVG(Spent)`.
+        - La segunda CTE devuelve una sola fila, así que puedes unirla con `CROSS JOIN`.
+        - Filtra con `WHERE s.Spent > a.Average` sobre `spent AS s CROSS JOIN average_spent AS a`.
+      explanation: |
+        Los clientes con pedidos enviados gastan 613, 189 y 658, y el promedio es 486.67: solo el cliente 1 y el 4 lo superan. `CROSS JOIN` con una CTE de una sola fila agrega el promedio a cada fila.
+      failure: Solo los clientes con un gasto mayor que el promedio.
+    common-status:
+      title: Usar la CTE dos veces
+      text: |
+        Esta CTE se necesita en dos lugares: para listar los estados y para saber cuál es el máximo. Una tabla derivada tendría que escribirse dos veces.
+      instructions: |
+        Muestra el estado (`Status`) de pedido más frecuente: el que tiene más pedidos.
+      hints:
+        - La CTE cuenta los pedidos por `Status`.
+        - La consulta de afuera filtra con `OrderCount = (SELECT MAX(OrderCount) FROM ...)`.
+        - La consulta completa es `WITH counts AS (SELECT Status, COUNT(*) AS OrderCount FROM Orders GROUP BY Status) SELECT Status FROM counts WHERE OrderCount = (SELECT MAX(OrderCount) FROM counts);`.
+      explanation: |
+        De los seis pedidos de ejemplo, cuatro están enviados. Si hubiera un empate, saldrían los dos estados.
+      failure: El estado con más pedidos.
+    stored:
+      title: ¿La CTE guarda su resultado?
+      text: |
+        Usas una CTE dos veces en la misma consulta y piensas en lo que hace el servidor con ella.
+      question: ¿Qué es una CTE para SQL Server?
+      options:
+        - Una tabla temporal que se llena una vez y se reutiliza.
+        - "Un nombre para una consulta: si la usas dos veces, el servidor puede calcularla dos veces."
+        - Una copia que dura hasta que se cierra la conexión.
+        - Una tabla que se guarda solo si escribes `MATERIALIZED`.
+      explanation: |
+        La CTE no guarda nada: es un nombre para la consulta, como una vista que solo vive en esa sentencia. SQL Server la expande donde la usas, y si la necesitas muchas veces sobre un resultado caro, una tabla temporal (módulo 9) puede ser mejor. `MATERIALIZED` es de PostgreSQL.
+    your-turn:
+      title: "Tu turno: ciudades con varios clientes"
+      starter: |
+        -- Con una CTE, muestra las ciudades que tienen más de un cliente, y cuántos.
+      text: |
+        Primero cuenta los clientes por ciudad y luego filtra.
+      instructions: |
+        Con una CTE llamada `per_city`, muestra las ciudades (`City`) que tienen más de un cliente y cuántos son (`Customers`).
+      hints:
+        - La CTE agrupa `Customers` por `City` con `COUNT(*) AS Customers`.
+        - La consulta de afuera filtra la CTE con `WHERE Customers > 1`.
+        - La consulta completa es `WITH per_city AS (SELECT City, COUNT(*) AS Customers FROM Customers GROUP BY City) SELECT City, Customers FROM per_city WHERE Customers > 1;`.
+      explanation: |
+        En los datos de ejemplo solo CDMX tiene dos clientes. Con `HAVING` se llega al mismo resultado; la CTE gana cuando después del conteo quieres seguir haciendo cosas.
+      failure: Las ciudades con más de un cliente, con su cantidad.
+en:
+  slug: with-and-ctes
+  title: WITH and CTEs
+  summary: Name a query with WITH to read it better, chain it, and use it more than once.
+  steps:
+    named-query:
+      title: A query with a name
+      text: |
+        A **common table expression** (CTE) names a query with `WITH` and leaves it ready to use as a table in the query that follows:
+
+        ```sql
+        WITH shipped AS (
+            SELECT CustomerId, Total FROM Orders WHERE Status = 'shipped'
+        )
+        SELECT CustomerId, COUNT(*) AS ShippedOrders
+        FROM shipped
+        GROUP BY CustomerId
+        ORDER BY CustomerId;
+        ```
+
+        ```text
+         CustomerId | ShippedOrders
+        ------------+---------------
+                  1 |             2
+                  2 |             1
+                  4 |             1
+        (3 rows)
+        ```
+
+        It does the same as a derived table, but reads from top to bottom: first what `shipped` is and then what you do with it. Besides, it **can be used several times** in the query and several can be **chained**, separated by commas, where one uses the one before:
+
+        ```tsql
+        WITH a AS (SELECT ...),
+             b AS (SELECT ... FROM a)
+        SELECT ... FROM b;
+        ```
+
+        The CTE only exists during the statement that follows it. In T-SQL, if there's a statement before it in the same batch, it has to end with `;`: `WITH` is also used for other things (such as table hints) and SQL Server gets confused if there's no semicolon before it.
+    spent:
+      title: Spend per customer
+      text: |
+        The query below adds up all orders, even the cancelled ones. You have to add up only the shipped ones and put the customer's name.
+      differences: |
+        In SQL Server, the statement before a `WITH` must end in `;` (error 319 if not), and the CTE doesn't accept `ORDER BY` inside, except with `TOP` or `OFFSET`.
+      instructions: |
+        With a CTE called `spent` that adds up the `Total` of each customer's shipped (`shipped`) orders, show the customer's name (`Name`) and their total (`Spent`).
+      hints:
+        - The CTE groups `Orders` by `CustomerId`, with `WHERE Status = 'shipped'`.
+        - After the CTE, join `Customers` with `spent` on `CustomerId = Id`.
+        - The whole query is `WITH spent AS (SELECT CustomerId, SUM(Total) AS Spent FROM Orders WHERE Status = 'shipped' GROUP BY CustomerId) SELECT c.Name, s.Spent FROM Customers AS c JOIN spent AS s ON s.CustomerId = c.Id;`.
+      explanation: |
+        Customers without shipped orders don't appear: with `JOIN`, only those with a match in the CTE come out. María has an order but it's pending, so she doesn't come out either.
+      failure: Each customer with shipped orders, with the total of those orders.
+    above-average:
+      title: Two chained CTEs
+      text: |
+        A CTE can use the one before it. Here the first adds up per customer and the second takes the average of those sums.
+      instructions: |
+        Show the `CustomerId` and the spend (`Spent`) of the customers whose spend on shipped orders is greater than the average spend per customer.
+      hints:
+        - Write a CTE `spent` with the sum per customer and another, `average_spent`, with `AVG(Spent)`.
+        - The second CTE returns a single row, so you can join it with `CROSS JOIN`.
+        - Filter with `WHERE s.Spent > a.Average` over `spent AS s CROSS JOIN average_spent AS a`.
+      explanation: |
+        The customers with shipped orders spend 613, 189, and 658, and the average is 486.67: only customers 1 and 4 beat it. `CROSS JOIN` with a one-row CTE adds the average to every row.
+      failure: Only the customers with a spend greater than the average.
+    common-status:
+      title: Using the CTE twice
+      text: |
+        This CTE is needed in two places: to list the statuses and to know which is the maximum. A derived table would have to be written twice.
+      instructions: |
+        Show the most frequent order status (`Status`): the one with the most orders.
+      hints:
+        - The CTE counts the orders per `Status`.
+        - The outer query filters with `OrderCount = (SELECT MAX(OrderCount) FROM ...)`.
+        - The whole query is `WITH counts AS (SELECT Status, COUNT(*) AS OrderCount FROM Orders GROUP BY Status) SELECT Status FROM counts WHERE OrderCount = (SELECT MAX(OrderCount) FROM counts);`.
+      explanation: |
+        Of the six sample orders, four are shipped. If there were a tie, both statuses would come out.
+      failure: The status with the most orders.
+    stored:
+      title: Does the CTE save its result?
+      text: |
+        You use a CTE twice in the same query and you wonder what the server does with it.
+      question: What is a CTE to SQL Server?
+      options:
+        - A temporary table that is filled once and reused.
+        - "A name for a query: if you use it twice, the server may calculate it twice."
+        - A copy that lasts until the connection closes.
+        - A table that is saved only if you write `MATERIALIZED`.
+      explanation: |
+        A CTE stores nothing: it's a name for the query, like a view that only lives in that statement. SQL Server expands it where you use it, and if you need it many times over an expensive result, a temporary table (module 9) may be better. `MATERIALIZED` is PostgreSQL.
+    your-turn:
+      title: "Your turn: cities with several customers"
+      starter: |
+        -- With a CTE, show the cities that have more than one customer, and how many.
+      text: |
+        First count the customers per city and then filter.
+      instructions: |
+        With a CTE called `per_city`, show the cities (`City`) that have more than one customer and how many there are (`Customers`).
+      hints:
+        - The CTE groups `Customers` by `City` with `COUNT(*) AS Customers`.
+        - The outer query filters the CTE with `WHERE Customers > 1`.
+        - The whole query is `WITH per_city AS (SELECT City, COUNT(*) AS Customers FROM Customers GROUP BY City) SELECT City, Customers FROM per_city WHERE Customers > 1;`.
+      explanation: |
+        In the sample data only CDMX has two customers. With `HAVING` you reach the same result; the CTE wins when, after the count, you want to keep doing things.
+      failure: The cities with more than one customer, with their count.

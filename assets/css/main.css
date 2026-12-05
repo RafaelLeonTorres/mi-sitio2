@@ -5,6 +5,60 @@
    en el morado de .NET. Todo lo demás se mantiene sobrio.
    ========================================================================== */
 
+/* --- Fuentes ------------------------------------------------------------ */
+/* Atkinson Hyperlegible Next y Mono, del Braille Institute, alojadas en el sitio (assets/fonts/): son los
+   mismos archivos y subconjuntos que servía Google Fonts, sin pedirle nada a otro dominio. Licencia SIL Open
+   Font License 1.1 (assets/fonts/OFL-*.txt). Las normales son variables (peso de 200 a 800); la cursiva solo
+   trae el 400. El navegador baja latin-ext solo si la página tiene alguno de esos caracteres. */
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-italic-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-next-italic-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-mono-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Mono";
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("../fonts/atkinson-hyperlegible-mono-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 /* --- Tokens ------------------------------------------------------------- */
 :root {
   --paper: #fbfbfd;
@@ -279,7 +333,7 @@ main:focus { outline: none; }
   font-weight: 600;
 }
 /* En pantalla ancha se abre al pasar el puntero o al enfocar con el teclado; Escape lo cierra */
-@media (min-width: 1201px) {
+@media (min-width: 1024px) {
   .site-nav .submenu {
     position: absolute;
     top: 100%;
@@ -301,10 +355,15 @@ main:focus { outline: none; }
   .site-nav .has-submenu.is-dismissed > .submenu { display: none; }
 }
 /* Con nueve enlaces (en español) el menú no cabe en la columna de 72 rem con el relleno de antes: en
-   pantalla ancha se compacta, y por debajo de 1200 px pasa al menú del botón */
-@media (min-width: 1201px) {
+   pantalla ancha se compacta. Entre 1024 y 1200 px se esconden los tres que llevan a secciones del inicio
+   que están justo debajo del hero (Sobre mí, Experiencia y Habilidades: `wide: true` en _data/ui.yml), y
+   por debajo de 1024 px pasa al menú del botón, con todos. */
+@media (min-width: 1024px) {
   .header-inner { gap: 0.75rem; }
   .site-nav > ul > li > a { padding-inline: 0.45rem; font-size: 0.93rem; }
+}
+@media (min-width: 1024px) and (max-width: 1200px) {
+  .site-nav .nav-wide { display: none; }
 }
 
 .header-actions {
@@ -348,7 +407,7 @@ main:focus { outline: none; }
   :root:not([data-theme="light"]) .icon-moon { display: none; }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1023px) {
   .nav-toggle { display: grid; }
   .header-actions { margin-left: auto; }
   .site-nav {
@@ -403,6 +462,10 @@ main:focus { outline: none; }
 @media (min-width: 1000px) {
   .hero-grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
 }
+/* Con dos columnas y menos de 1200 px, la línea más larga del registro no cabía a 0.98rem */
+@media (min-width: 1000px) and (max-width: 1199px) {
+  .hero-code .record { font-size: 0.88rem; }
+}
 
 .hero-photo {
   width: 112px;
@@ -441,6 +504,23 @@ main:focus { outline: none; }
   gap: 0.75rem;
   margin-top: 1.75rem;
 }
+
+/* Las cifras del sitio, debajo de los botones */
+.hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.4rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hero-stats a {
+  color: var(--ink-2);
+  font-weight: 600;
+  text-decoration: none;
+}
+.hero-stats a:hover { color: var(--accent); text-decoration: underline; }
+.hero-stats strong { color: var(--ink); font-size: 1.3rem; font-weight: 800; }
 
 .social {
   display: flex;
@@ -657,6 +737,83 @@ a.project-title { color: var(--ink); }
 .project-link .icon { width: 0.85rem; height: 0.85rem; }
 .post-repo { margin: 0 0 1.5rem; }
 
+/* Proyectos terminados: una tarjeta por proyecto; la primera ocupa las dos columnas */
+.project-cards {
+  display: grid;
+  gap: 1.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 760px) {
+  .project-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .project-card.is-featured { grid-column: 1 / -1; }
+}
+.project-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+}
+.project-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  object-position: top left;
+  border-bottom: 1px solid var(--line);
+  background: var(--band);
+}
+.project-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.35rem 1.5rem 1.5rem;
+}
+.project-body h3 { margin: 0; font-size: 1.45rem; font-weight: 800; letter-spacing: -0.02em; }
+.project-body h3 a { color: var(--ink); text-decoration: none; }
+.project-body h3 a:hover { color: var(--accent); text-decoration: underline; }
+.project-body > p { margin: 0; color: var(--ink-2); }
+.project-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: auto 0 0;
+  padding-top: 0.4rem;
+}
+.project-actions .btn { padding: 0.55rem 0.95rem; font-size: 0.95rem; }
+@media (min-width: 960px) {
+  .project-card.is-featured { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  .project-card.is-featured .project-shot { height: 100%; border-bottom: 0; border-right: 1px solid var(--line); }
+  .project-card.is-featured .project-body { justify-content: center; padding: 2rem 2.25rem; }
+  .project-card.is-featured h3 { font-size: 1.9rem; }
+}
+
+/* Los que vienen */
+.projects-next {
+  margin-top: 2.25rem;
+  padding: 1.25rem 1.5rem 1.4rem;
+  border-radius: var(--radius-l);
+  background: var(--band);
+}
+.projects-next h3 { margin: 0 0 0.7rem; font-size: 1.05rem; font-weight: 800; }
+.projects-next ul {
+  display: grid;
+  gap: 0.35rem 2.5rem;
+  margin: 0;
+  padding-left: 1.15rem;
+  color: var(--ink-2);
+}
+.projects-next li::marker { color: var(--accent); }
+@media (min-width: 760px) {
+  .projects-next ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 /* Lista de publicaciones */
 .post-list { margin: 0; padding: 0; list-style: none; }
 .post-item {
@@ -670,9 +827,9 @@ a.project-title { color: var(--ink); }
   .post-item { grid-template-columns: 13rem minmax(0, 1fr); }
 }
 .post-item time { padding-top: 0.25rem; color: var(--ink-2); font-size: 0.95rem; font-weight: 600; }
-.post-item h3 { margin: 0 0 0.4rem; font-size: 1.35rem; }
-.post-item h3 a { color: var(--ink); text-decoration: none; }
-.post-item h3 a:hover { color: var(--accent); text-decoration: underline; }
+.post-item-title { margin: 0 0 0.4rem; font-size: 1.35rem; }
+.post-item-title a { color: var(--ink); text-decoration: none; }
+.post-item-title a:hover { color: var(--accent); text-decoration: underline; }
 .post-item p { max-width: var(--measure); margin: 0 0 0.7rem; color: var(--ink-2); }
 
 .post-meta {
@@ -758,7 +915,9 @@ a.project-title { color: var(--ink); }
 
 .post { padding-block: clamp(2.5rem, 6vw, 4.5rem); }
 .post-header,
+.post-toc,
 .post-content,
+.post-cta,
 .post-footer {
   max-width: 46rem;
   margin-inline: auto;
@@ -840,6 +999,21 @@ a.project-title { color: var(--ink); }
   font-size: 0.92rem;
   text-align: center;
 }
+/* Los videos de demostración se graban a 1200 px: se salen de la columna del texto (hasta 64rem)
+   para que lo que se ve en la pantalla se alcance a leer. En un celular ocupan el ancho disponible. */
+.post-content .demo {
+  --demo-ancho: min(64rem, 100vw - 2.5rem);
+  width: var(--demo-ancho);
+  margin-inline: calc((100% - var(--demo-ancho)) / 2);
+}
+.post-content .demo video {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: #000;
+}
 
 :not(pre) > code {
   padding: 0.1em 0.35em;
@@ -847,7 +1021,11 @@ a.project-title { color: var(--ink); }
   border-radius: 5px;
   background: var(--code-bg);
   font-size: 0.88em;
+  /* Un nombre largo (`IAsyncEnumerable<T>`, una URL) no debe desbordar la página en el teléfono. */
+  overflow-wrap: anywhere;
 }
+/* Lo mismo con un enlace que muestra la dirección (github.com/...): se parte solo si no cabe en la línea. */
+.post-content :is(p, li) { overflow-wrap: break-word; }
 
 .post-content .highlight,
 .post-content pre { position: relative; }
@@ -907,6 +1085,46 @@ a.project-title { color: var(--ink); }
 .more-posts { margin: 0 0 2rem; padding-left: 1.2rem; }
 .more-posts li { margin-bottom: 0.5rem; }
 .more-posts li::marker { color: var(--accent); }
+
+/* Índice de los artículos largos: cerrado, para no empujar el texto */
+.post-toc {
+  margin-bottom: 2.25rem;
+  padding: 0.85rem 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+.post-toc summary { cursor: pointer; font-weight: 800; }
+.post-toc-count { margin-left: 0.35rem; color: var(--ink-2); font-size: 0.9rem; font-weight: 600; }
+.post-toc ol { margin: 0.85rem 0 0.2rem; padding-left: 1.35rem; }
+.post-toc li { margin-bottom: 0.3rem; }
+.post-toc li::marker { color: var(--accent); font-weight: 700; }
+
+/* Al final de cada artículo: quién lo escribió y cómo contactarlo */
+.post-cta {
+  display: flex;
+  gap: 1.15rem;
+  align-items: flex-start;
+  margin-top: 3.5rem;
+  padding: 1.5rem;
+  border-radius: var(--radius-l);
+  background: var(--band);
+}
+.post-cta-photo {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.post-cta h2 { margin: 0 0 0.35rem; font-size: 1.25rem; }
+.post-cta p { margin: 0; color: var(--ink-2); }
+.post-cta .post-cta-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.post-cta-actions .btn { padding: 0.55rem 0.95rem; font-size: 0.95rem; }
+@media (max-width: 520px) {
+  .post-cta { flex-direction: column; }
+}
+.post-cta + .post-footer { margin-top: 2.5rem; }
 
 /* --- Impresión ---------------------------------------------------------- */
 @media print {

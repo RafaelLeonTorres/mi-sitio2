@@ -1,16 +1,18 @@
 ---
-title: "SOLID in Practice: Refactoring a .NET Reporting Service"
-description: "A service with four reasons to change, refactored step by step with the five SOLID principles, dependency injection, and tests with xUnit and Moq. Includes a correct Liskov substitution example."
+title: "SOLID in practice: refactoring a .NET reporting service"
+seo_title: "SOLID in practice with a .NET service"
+description: "A reporting service with four reasons to change, refactored with the five SOLID principles, dependency injection, and tests with xUnit."
 lang: en
 locale: en_US
 ref: solid-en-la-practica
 date: 2025-09-23 10:30:00 -0600
 permalink: /en/blog/solid-in-practice/
+last_modified_at: 2026-12-03 10:00:00 -0600
 image: /assets/img/og-en.png
 tags: [SOLID, C#, Architecture]
 ---
 
-SOLID is not a set of rules for having more interfaces. It's a way to lower the cost of change, so that adding a report format or switching databases touches one class instead of twenty. Instead of five isolated examples, this post refactors a single service step by step.
+SOLID is not a set of rules for having more interfaces. It's a way to lower the cost of change, so that adding a report format or switching databases touches one class instead of twenty. Instead of five isolated examples, this post refactors a single service step by step, with C# 15 and ASP.NET Core 11's dependency injection.
 
 ## The starting point
 
@@ -134,13 +136,40 @@ builder.Services.AddSingleton<IReportGenerator, CsvGenerator>(); // new format: 
 builder.Services.AddScoped<ReportService>();
 ```
 
+What about .NET 8's keyed services (`AddKeyedSingleton`)? They fit when the key is known while writing the code: a class that always exports CSV can ask for `[FromKeyedServices(ReportFormat.Csv)] IReportGenerator csv` in its constructor. When the user picks the format on each request, the dictionary is clearer than asking the container for the service in the middle of a method, which hides the class's dependencies.
+
+### A decorator: adding without touching
+
+The inventory is queried every time someone opens the report, and stock doesn't change much within a minute. Caching can be added without editing the repository or the service: a class that implements the same interface, wraps the real repository, and adds exactly one thing.
+
+```csharp
+public sealed class CachedInventory(IInventoryRepository inner, IMemoryCache cache)
+    : IInventoryRepository
+{
+    public async Task<IReadOnlyList<InventoryRow>> GetAsync(int pharmacyId, CancellationToken ct) =>
+        await cache.GetOrCreateAsync($"inventory:{pharmacyId}", entry =>
+        {
+            entry.AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(1);
+            return inner.GetAsync(pharmacyId, ct);
+        }) ?? [];
+}
+```
+
+```csharp
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<InventoryRepository>();
+builder.Services.AddScoped<IInventoryRepository>(sp => new CachedInventory(
+    sp.GetRequiredService<InventoryRepository>(),
+    sp.GetRequiredService<IMemoryCache>()));
+```
+
+Three principles work together here: the repository doesn't know there's a cache (S), neither does the service (D), and removing it means changing one registration (O). The same works for timing, retries, or audit logging.
+
 ## L: Liskov substitution
 
 A derived type must be usable wherever the base type is expected without making the program behave incorrectly. What matters is **behavior**, not the signature: a class can implement every method of an interface and still break the principle.
 
-> In the earlier version of this post I used the penguin that inherits `Fly()` and leaves it empty. That code doesn't illustrate the principle: it violates it. Here is a more realistic example and its fix.
-
-A read-only catalog that implements a generic repository:
+The classic example of the penguin that inherits `Fly()` and leaves it empty doesn't illustrate the principle: it violates it. A more realistic case is a read-only catalog that implements a generic repository:
 
 ```csharp
 public interface IRepository<T>
@@ -194,7 +223,11 @@ A good practice is to let the consumer define the interface: the service states 
 
 ## D: dependency inversion
 
-High-level modules don't depend on low-level ones; both depend on abstractions. `ReportService` doesn't know whether data comes from SQL Server or an API, or whether the audit log is a table or a file. That's why it can be tested in milliseconds, with no database:
+High-level modules don't depend on low-level ones; both depend on abstractions. `ReportService` doesn't know whether data comes from SQL Server or an API, or whether the audit log is a table or a file.
+
+The dependencies come in through the primary constructor (C# 12). One detail: its parameters aren't `readonly` fields, so nothing prevents reassigning them inside the class. If the team wants that guarantee, assign them to a field: `private readonly IAuditLog _audit = audit;`.
+
+Since everything comes in through the constructor, the service can be tested in milliseconds, with no database:
 
 ```csharp
 public class ReportServiceTests
@@ -225,6 +258,7 @@ public class ReportServiceTests
 
 - One interface per class, with no second implementation and no test that needs it, only adds noise.
 - Abstract when the second case shows up or when the variation point is obvious, not "just in case."
+- Don't turn every `switch` into a hierarchy of strategies. If the cases are few and stable, a `switch` over a `closed` hierarchy (C# 15) is shorter, and the compiler warns when one is missing; I explain it in [modern OOP in C#]({{ '/en/blog/modern-oop-csharp/' | relative_url }}).
 - In a script or a small service, simplicity wins. SOLID is a tool, not a goal.
 
 ## Checklist

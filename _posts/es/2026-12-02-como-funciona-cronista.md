@@ -1,11 +1,13 @@
 ---
 title: "Cómo funciona Cronista: tareas programadas con reintentos en .NET y PostgreSQL"
-description: "Recorrido por un proyecto de portafolio: una cola sobre PostgreSQL con FOR UPDATE SKIP LOCKED, arrendamientos con latido y cercado para que un trabajador muerto no pise a otro, reintentos que sobreviven a un reinicio, una guardia contra SSRF y un panel en vivo con Angular."
+seo_title: "Cómo funciona Cronista: tareas con reintentos"
+description: "Una cola sobre PostgreSQL con FOR UPDATE SKIP LOCKED, arrendamientos con cercado, reintentos que sobreviven a un reinicio y un panel en vivo."
 lang: es
 locale: es_MX
 ref: como-funciona-cronista
 date: 2026-12-02 09:00:00 -0600
 permalink: /blog/como-funciona-cronista/
+image: /assets/img/blog/cronista/og-es.png
 tags: [.NET, PostgreSQL, Angular, Docker, Concurrencia]
 repo: https://github.com/RafaelLeonTorres/cronista
 ---
@@ -13,6 +15,14 @@ repo: https://github.com/RafaelLeonTorres/cronista
 [Cronista](https://github.com/RafaelLeonTorres/cronista) ejecuta tareas a su hora (con cron, cada cierto tiempo, una sola vez o a pedido), las **reintenta con espera creciente** cuando fallan y muestra en un panel qué corrió, qué falló y qué está esperando. Es un proyecto de portafolio, así que en este post, más que listar funciones, cuento cómo está armado y por qué tomé cada decisión. Lo más interesante pasa en la base de datos: varios trabajadores corren a la vez sobre las mismas filas, ninguna ejecución se toma dos veces y, si un trabajador muere a media tarea, otro la recoge.
 
 > Las tareas de ejemplo no hacen nada útil: llaman a un servicio de práctica incluido que falla a propósito, para que el panel tenga reintentos, tiempos límite y fallos que mostrar. La primera semana de historial es inventada y se marca como «De ejemplo».
+
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Cronista" poster="{{ '/assets/video/cronista.webp' | relative_url }}">
+    <source src="{{ '/assets/video/cronista.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/cronista.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el resumen, la lista de tareas, una ejecución de «Servicio inestable» que falló dos veces y salió bien a la tercera, y el formulario de una tarea nueva, con la vista previa de sus próximas ejecuciones y la espera de cada reintento.</figcaption>
+</figure>
 
 ## Qué hace
 
@@ -118,6 +128,6 @@ Dos detalles que se aprenden con el uso. nginx tiene que servir esa respuesta si
 
 El backend tiene 388 pruebas unitarias y 191 de integración, y el panel, 281. Las que más valen son las de integración, contra un PostgreSQL 18 real y desechable (Testcontainers): planificadores que compiten por la misma ocurrencia, trabajadores que reclaman en paralelo, un arrendamiento vencido que se recupera, un «zombi» al que se le impide escribir, un trabajador que muere a media ejecución, el apagado ordenado y el flujo completo de reintentos adelantando el reloj. Además, una **prueba de humo** corre en la CI con los cinco contenedores y a través de nginx: crea una tarea que falla dos veces, comprueba que se reintentó, que la guardia corta la dirección de metadatos, que el aviso del trabajador llega por la base, la API y nginx hasta el cliente, y que nginx pone las cabeceras y los límites.
 
-## Qué falta
+## Lo que dejé fuera
 
-No tiene cuentas ni roles, ni dependencias entre tareas, ni avisos cuando algo falla; un traslape se omite o se permite, pero no se encola. Falta probar el panel con un lector de pantalla (lo tiene que hacer una persona) y decidir si habrá demo pública. El código, el plan por fases y cómo correrlo con `docker compose up -d --build --wait` están en [el repositorio](https://github.com/RafaelLeonTorres/cronista).
+No tiene cuentas ni roles, ni dependencias entre tareas, ni avisos cuando algo falla; un traslape se omite o se permite, pero no se encola. El código, el plan por fases y cómo correrlo con `docker compose up -d --build --wait` están en [el repositorio](https://github.com/RafaelLeonTorres/cronista).

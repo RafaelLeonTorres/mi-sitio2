@@ -1,0 +1,323 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: rollback
+      kind: captured
+      script: |
+        CREATE TABLE Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(40) NOT NULL,
+            Balance decimal(10, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Accounts VALUES (1, N'Ana', 500.00), (2, N'Luis', 100.00);
+        BEGIN TRANSACTION;
+        UPDATE Accounts SET Balance = Balance - 200 WHERE Id = 1;
+        PRINT 'Open transactions inside: ' + CAST(@@TRANCOUNT AS varchar(10));
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+        ROLLBACK TRANSACTION;
+        PRINT 'Open transactions after: ' + CAST(@@TRANCOUNT AS varchar(10));
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "300.00"]
+                  - [2, "100.00"]
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "500.00"]
+                  - [2, "100.00"]
+            messages:
+              - { text: "Open transactions inside: 1" }
+              - { text: "Open transactions after: 0" }
+    - id: half
+      kind: captured
+      script: |
+        CREATE TABLE Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(40) NOT NULL,
+            Balance decimal(10, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Accounts VALUES (1, N'Ana', 500.00), (2, N'Luis', 100.00);
+        UPDATE Accounts SET Balance = Balance - 700 WHERE Id = 1;
+        UPDATE Accounts SET Balance = Balance + 700 WHERE Id = 2;
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "500.00"]
+                  - [2, "800.00"]
+            messages:
+              - { number: 547, level: 16, state: 0, line: 7, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+              - { text: "The statement has been terminated." }
+    - id: xact-abort
+      kind: captured
+      script: |
+        CREATE TABLE Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(40) NOT NULL,
+            Balance decimal(10, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Accounts VALUES (1, N'Ana', 500.00), (2, N'Luis', 100.00);
+        GO
+        SET XACT_ABORT ON;
+        BEGIN TRANSACTION;
+        UPDATE Accounts SET Balance = Balance - 700 WHERE Id = 1;
+        UPDATE Accounts SET Balance = Balance + 700 WHERE Id = 2;
+        COMMIT TRANSACTION;
+        GO
+        SELECT @@TRANCOUNT AS OpenTransactions;
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 547, level: 16, state: 0, line: 3, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+          - results:
+              - columns: [OpenTransactions]
+                rows:
+                  - [0]
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "500.00"]
+                  - [2, "100.00"]
+            messages: []
+    - id: pattern
+      kind: captured
+      script: |
+        CREATE TABLE Accounts (
+            Id int PRIMARY KEY,
+            Holder nvarchar(40) NOT NULL,
+            Balance decimal(10, 2) NOT NULL CONSTRAINT CK_Accounts_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Accounts VALUES (1, N'Ana', 500.00), (2, N'Luis', 100.00);
+        GO
+        BEGIN TRY
+            BEGIN TRANSACTION;
+            UPDATE Accounts SET Balance = Balance - 700 WHERE Id = 1;
+            UPDATE Accounts SET Balance = Balance + 700 WHERE Id = 2;
+            COMMIT TRANSACTION;
+        END TRY
+        BEGIN CATCH
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END CATCH;
+        GO
+        SELECT @@TRANCOUNT AS OpenTransactions;
+        SELECT Id, Balance FROM Accounts ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 547, level: 16, state: 0, line: 3, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Accounts_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Accounts\", column 'Balance'." }
+          - results:
+              - columns: [OpenTransactions]
+                rows:
+                  - [0]
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "500.00"]
+                  - [2, "100.00"]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 3
+es:
+  slug: transacciones-y-xact-abort
+  title: Transacciones y XACT_ABORT
+  summary: Cómo agrupar cambios para que ocurran todos o ninguno, con BEGIN TRANSACTION, COMMIT, ROLLBACK y XACT_ABORT.
+  steps:
+    what:
+      title: Todo o nada
+      text: |
+        Una **transacción** agrupa varias instrucciones para que ocurran **todas o ninguna**. Es lo que protege una transferencia entre cuentas: restar a una y sumar a la otra no deben quedar a medias.
+
+        ```tsql
+        BEGIN TRANSACTION;                -- abre la transacción
+        UPDATE Accounts SET Balance = Balance - 200 WHERE Id = 1;
+        UPDATE Accounts SET Balance = Balance + 200 WHERE Id = 2;
+        COMMIT TRANSACTION;               -- confirma: los cambios son definitivos
+        -- o bien: ROLLBACK TRANSACTION;  -- deshace todo lo hecho desde BEGIN
+        ```
+
+        - Sin `BEGIN TRANSACTION`, SQL Server confirma **cada instrucción por separado**, apenas termina (es el modo *autocommit*). Dos `UPDATE` seguidos son dos transacciones.
+        - `@@TRANCOUNT` dice cuántas transacciones hay abiertas. `BEGIN TRANSACTION` suma uno, `COMMIT` resta uno y `ROLLBACK` lo deja en cero y deshace **todo**.
+        - `SET XACT_ABORT ON` hace que un error en tiempo de ejecución termine el lote y deshaga la transacción abierta, en lugar de seguir con la siguiente instrucción.
+
+        Los pasos de esta lección son capturados. Predice cómo quedan las cuentas antes de ver la salida.
+    rollback:
+      title: Deshacer con ROLLBACK
+      text: |
+        Este código crea una tabla de cuentas (con una restricción que impide saldos negativos), abre una transacción, descuenta 200 a Ana, muestra el saldo y la deshace. Fíjate en lo que dice `@@TRANCOUNT` dentro y fuera.
+      predict:
+        question: ¿Cuánto saldo tiene Ana en el último `SELECT`, después del `ROLLBACK`?
+        options:
+          - "`300.00`, porque el descuento ya se aplicó."
+          - "`500.00`, porque el `ROLLBACK` deshizo el descuento."
+          - "`700.00`, porque el `ROLLBACK` devuelve el doble."
+          - Un error, porque no se puede leer la tabla después de un `ROLLBACK`.
+        explanation: |
+          Dentro de la transacción el primer `SELECT` ya muestra 300.00: quien la abrió ve sus propios cambios. El `ROLLBACK` los descarta y deja `@@TRANCOUNT` en cero, así que el último `SELECT` vuelve a mostrar 500.00. Hasta el `COMMIT`, nada es definitivo.
+    half:
+      title: Sin transacción, a medias
+      text: |
+        Ahora la transferencia de 700 de Ana a Luis, **sin transacción**. Ana solo tiene 500, y la restricción `CK_Accounts_Balance` no deja que su saldo quede negativo. Recuerda que cada instrucción se confirma sola.
+      predict:
+        question: ¿Cómo quedan las cuentas?
+        options:
+          - Ana 500 y Luis 100, porque si falla una instrucción, la otra tampoco corre.
+          - Ana 500 y Luis 800, porque el descuento falló pero el abono se hizo.
+          - Ana -200 y Luis 800, porque la restricción no aplica en un `UPDATE`.
+          - Ana 500 y Luis 100, porque SQL Server deshace el lote entero al primer error.
+        explanation: |
+          El primer `UPDATE` falla con el error 547 (la restricción `CHECK`), pero un error de este tipo cancela **solo esa instrucción**, no el lote. El segundo `UPDATE` corre y confirma: Luis queda con 800 y el banco acaba con 700 pesos más de los que tenía. Es el caso que una transacción evita.
+    xact-abort:
+      title: Deshacer solo con XACT_ABORT
+      text: |
+        Ahora la misma transferencia dentro de una transacción, con `SET XACT_ABORT ON`. Los dos `UPDATE` y el `COMMIT` están en el mismo lote; el segundo lote revisa el estado al final.
+      predict:
+        question: ¿Cómo quedan las cuentas y cuántas transacciones siguen abiertas?
+        options:
+          - Ana 500 y Luis 100, y ninguna transacción abierta.
+          - Ana 500 y Luis 800, y ninguna transacción abierta.
+          - Ana 500 y Luis 100, pero la transacción sigue abierta.
+          - Ana -200 y Luis 800, porque el `COMMIT` confirma lo que se pudo.
+        explanation: |
+          Con `XACT_ABORT ON`, el error 547 del primer `UPDATE` termina el lote y **deshace la transacción abierta**: el segundo `UPDATE` ni se ejecuta y el `COMMIT` tampoco. `@@TRANCOUNT` es 0 y las cuentas quedaron como estaban. Sin `XACT_ABORT`, un error así dejaría la transacción abierta y el lote seguiría hasta un `COMMIT` que confirmaría lo que sí funcionó.
+    pattern:
+      title: El patrón con TRY...CATCH
+      text: |
+        En código de verdad se junta todo: `TRY...CATCH` para atrapar el error, `ROLLBACK` si queda una transacción abierta y `THROW;` para que quien llamó se entere. Fíjate en la condición `IF @@TRANCOUNT > 0`: el error pudo ocurrir antes de abrir la transacción.
+      predict:
+        question: ¿Qué ve quien ejecuta el primer lote y cómo quedan las cuentas?
+        options:
+          - Nada, porque el `CATCH` manejó el error, y las cuentas quedan en 500 y 800.
+          - El error 547 con la línea del `UPDATE` que falló, y las cuentas quedan como estaban.
+          - El error 547, pero las cuentas quedan en 500 y 800 porque el `COMMIT` ya había corrido.
+          - Un error nuevo de `THROW`, con la línea del `CATCH`.
+        explanation: |
+          El `UPDATE` que descuenta falla con el error 547, el control salta al `CATCH`, el `ROLLBACK` deshace la transacción y `THROW;` repite el error original con su línea original (la 3, la del `UPDATE`). El segundo lote confirma que no queda nada abierto y que Ana y Luis conservan sus saldos. Este patrón es la base de los procedimientos almacenados que modifican datos.
+    quiz:
+      title: Transacciones anidadas
+      text: |
+        Un `BEGIN TRANSACTION` dentro de otra transacción no crea una independiente: solo suma uno a `@@TRANCOUNT`.
+      question: Se abren dos `BEGIN TRANSACTION` seguidos, se inserta una fila, se ejecuta un `COMMIT` y después un `ROLLBACK`. ¿Qué pasa con la fila?
+      options:
+        - Queda guardada, porque el `COMMIT` la confirmó.
+        - Queda guardada, porque el `ROLLBACK` solo deshace la transacción interna.
+        - Da un error, porque no se puede hacer `ROLLBACK` después de un `COMMIT`.
+        - Se pierde, porque el `COMMIT` interno solo baja `@@TRANCOUNT` y el `ROLLBACK` deshace todo.
+      explanation: |
+        Mientras hay dos niveles abiertos, un `COMMIT` solo baja `@@TRANCOUNT` de 2 a 1 y no confirma nada todavía. El `ROLLBACK` siguiente deshace **toda** la transacción, hasta el primer `BEGIN`, y la deja en 0. Por eso la fila se pierde. (Esto se comprobó en un SQL Server real: el recuento de filas terminó en cero.)
+en:
+  slug: transactions-and-xact-abort
+  title: Transactions and XACT_ABORT
+  summary: How to group changes so that all of them happen or none do, with BEGIN TRANSACTION, COMMIT, ROLLBACK, and XACT_ABORT.
+  steps:
+    what:
+      title: All or nothing
+      text: |
+        A **transaction** groups several statements so that **all of them or none** happen. It's what protects a transfer between accounts: subtracting from one and adding to the other must not be left half done.
+
+        ```tsql
+        BEGIN TRANSACTION;                -- opens the transaction
+        UPDATE Accounts SET Balance = Balance - 200 WHERE Id = 1;
+        UPDATE Accounts SET Balance = Balance + 200 WHERE Id = 2;
+        COMMIT TRANSACTION;               -- commits: the changes are final
+        -- or: ROLLBACK TRANSACTION;      -- undoes everything done since BEGIN
+        ```
+
+        - Without `BEGIN TRANSACTION`, SQL Server commits **each statement separately**, as soon as it finishes (the *autocommit* mode). Two `UPDATE` statements in a row are two transactions.
+        - `@@TRANCOUNT` tells you how many transactions are open. `BEGIN TRANSACTION` adds one, `COMMIT` subtracts one, and `ROLLBACK` sets it to zero and undoes **everything**.
+        - `SET XACT_ABORT ON` makes a runtime error end the batch and roll back the open transaction, instead of continuing with the next statement.
+
+        The steps in this lesson are captured. Predict how the accounts end up before you see the output.
+    rollback:
+      title: Undoing with ROLLBACK
+      text: |
+        This code creates an accounts table (with a constraint that prevents negative balances), opens a transaction, subtracts 200 from Ana, shows the balance, and rolls it back. Notice what `@@TRANCOUNT` says inside and outside.
+      predict:
+        question: What is Ana's balance in the last `SELECT`, after the `ROLLBACK`?
+        options:
+          - "`300.00`, because the subtraction was already applied."
+          - "`500.00`, because the `ROLLBACK` undid the subtraction."
+          - "`700.00`, because the `ROLLBACK` gives back double."
+          - An error, because you can't read the table after a `ROLLBACK`.
+        explanation: |
+          Inside the transaction the first `SELECT` already shows 300.00: whoever opened it sees their own changes. The `ROLLBACK` discards them and leaves `@@TRANCOUNT` at zero, so the last `SELECT` shows 500.00 again. Until the `COMMIT`, nothing is final.
+    half:
+      title: Without a transaction, half done
+      text: |
+        Now the transfer of 700 from Ana to Luis, **without a transaction**. Ana has only 500, and the `CK_Accounts_Balance` constraint doesn't let her balance go negative. Remember that each statement commits on its own.
+      predict:
+        question: How do the accounts end up?
+        options:
+          - Ana 500 and Luis 100, because if one statement fails, the other doesn't run either.
+          - Ana 500 and Luis 800, because the subtraction failed but the addition went through.
+          - Ana -200 and Luis 800, because the constraint doesn't apply to an `UPDATE`.
+          - Ana 500 and Luis 100, because SQL Server rolls back the whole batch at the first error.
+        explanation: |
+          The first `UPDATE` fails with error 547 (the `CHECK` constraint), but an error of this kind cancels **only that statement**, not the batch. The second `UPDATE` runs and commits: Luis ends up with 800 and the bank ends up with 700 more than it had. This is the case a transaction prevents.
+    xact-abort:
+      title: Undoing only with XACT_ABORT
+      text: |
+        Now the same transfer inside a transaction, with `SET XACT_ABORT ON`. The two `UPDATE` statements and the `COMMIT` are in the same batch; the second batch checks the state at the end.
+      predict:
+        question: How do the accounts end up, and how many transactions are still open?
+        options:
+          - Ana 500 and Luis 100, and no open transaction.
+          - Ana 500 and Luis 800, and no open transaction.
+          - Ana 500 and Luis 100, but the transaction is still open.
+          - Ana -200 and Luis 800, because the `COMMIT` commits what it could.
+        explanation: |
+          With `XACT_ABORT ON`, error 547 in the first `UPDATE` ends the batch and **rolls back the open transaction**: the second `UPDATE` doesn't even run, and neither does the `COMMIT`. `@@TRANCOUNT` is 0 and the accounts are as they were. Without `XACT_ABORT`, an error like this would leave the transaction open and the batch would go on to a `COMMIT` that would commit what did work.
+    pattern:
+      title: The pattern with TRY...CATCH
+      text: |
+        In real code everything comes together: `TRY...CATCH` to catch the error, `ROLLBACK` if a transaction is left open, and `THROW;` so whoever called finds out. Notice the `IF @@TRANCOUNT > 0` condition: the error may have happened before the transaction was opened.
+      predict:
+        question: What does whoever runs the first batch see, and how do the accounts end up?
+        options:
+          - Nothing, because the `CATCH` handled the error, and the accounts stay at 500 and 800.
+          - Error 547 with the line of the `UPDATE` that failed, and the accounts stay as they were.
+          - Error 547, but the accounts stay at 500 and 800 because the `COMMIT` had already run.
+          - A new error from `THROW`, with the line of the `CATCH`.
+        explanation: |
+          The `UPDATE` that subtracts fails with error 547, control jumps to the `CATCH`, the `ROLLBACK` undoes the transaction, and `THROW;` repeats the original error with its original line (3, the `UPDATE`). The second batch confirms that nothing is left open and that Ana and Luis keep their balances. This pattern is the basis of the stored procedures that modify data.
+    quiz:
+      title: Nested transactions
+      text: |
+        A `BEGIN TRANSACTION` inside another transaction doesn't create an independent one: it only adds one to `@@TRANCOUNT`.
+      question: Two `BEGIN TRANSACTION` statements are run in a row, a row is inserted, a `COMMIT` is run, and then a `ROLLBACK`. What happens to the row?
+      options:
+        - It's saved, because the `COMMIT` committed it.
+        - It's saved, because the `ROLLBACK` only undoes the inner transaction.
+        - It fails, because you can't `ROLLBACK` after a `COMMIT`.
+        - It's lost, because the inner `COMMIT` only lowers `@@TRANCOUNT` and the `ROLLBACK` undoes everything.
+      explanation: |
+        While two levels are open, a `COMMIT` only lowers `@@TRANCOUNT` from 2 to 1 and doesn't commit anything yet. The next `ROLLBACK` undoes the **whole** transaction, back to the first `BEGIN`, and sets it to 0. That's why the row is lost. (This was checked on a real SQL Server: the row count ended at zero.)

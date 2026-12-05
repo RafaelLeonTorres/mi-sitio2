@@ -1,0 +1,273 @@
+shared:
+  minutes: 12
+  steps:
+    - id: output
+      kind: read
+    - id: new-id
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products]
+      starter: |
+        INSERT INTO Products (Sku, Name, CategoryId, Price)
+        VALUES ('TAZ-001', 'Taza', 3, 120.00);
+      solution: |
+        INSERT INTO Products (Sku, Name, CategoryId, Price)
+        OUTPUT inserted.Id, inserted.Sku
+        VALUES ('TAZ-001', 'Taza', 3, 120.00);
+      check: rows
+      names: [Id, Sku]
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku]
+              rows: [[41, A-1]]
+    - id: before-after
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products]
+      starter: |
+        UPDATE Products
+        SET Price = Price * 2
+        OUTPUT inserted.Sku, inserted.Price
+        WHERE CategoryId = 2;
+      solution: |
+        UPDATE Products
+        SET Price = Price * 2
+        OUTPUT inserted.Sku, deleted.Price AS Before, inserted.Price AS After
+        WHERE CategoryId = 2;
+      check: rows
+      names: [Sku, Before, After]
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, CategoryId, Price]
+              rows: [[1, A-1, 2, 10], [2, A-2, 1, 20]]
+    - id: deleted-rows
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders]
+      starter: |
+        DELETE FROM Orders WHERE Status = 'cancelled';
+      solution: |
+        DELETE FROM Orders
+        OUTPUT deleted.Id, deleted.Total
+        WHERE Status = 'cancelled';
+      check: rows
+      names: [Id, Total]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status, Total]
+              rows: [[1, cancelled, 40], [2, shipped, 80], [3, cancelled, 25]]
+    - id: output-into
+      kind: captured
+      script: |
+        CREATE TABLE Pending (Id int PRIMARY KEY, Total decimal(10, 2) NOT NULL);
+        INSERT INTO Pending (Id, Total) VALUES (1, 50.00), (2, 75.00);
+        CREATE TABLE #Removed (Id int, Total decimal(10, 2));
+        DELETE FROM Pending
+        OUTPUT deleted.Id, deleted.Total INTO #Removed
+        WHERE Id = 2;
+        SELECT Id, Total FROM #Removed;
+        SELECT Id, Total FROM Pending;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [2, "75.00"]
+              - columns: [Id, Total]
+                rows:
+                  - [1, "50.00"]
+            messages: []
+    - id: which-one
+      kind: choice
+      answer: 0
+es:
+  slug: output
+  title: OUTPUT
+  summary: Obtener las filas que se insertaron, cambiaron o borraron en la misma instrucción, con su valor anterior y el nuevo.
+  steps:
+    output:
+      title: Lo que cambió
+      text: |
+        La cláusula `OUTPUT` hace que un `INSERT`, `UPDATE`, `DELETE` o `MERGE` devuelva las filas que tocó, como un `SELECT`. Dentro de `OUTPUT` hay dos tablas especiales: `inserted`, con la fila **después** del cambio, y `deleted`, con la fila **antes**.
+
+        ```sql
+        UPDATE Products
+        SET Price = Price + 1
+        OUTPUT deleted.Price AS Before, inserted.Price AS After
+        WHERE Id = 3;
+        ```
+
+        ```text
+         Before | After
+        --------+-------
+          95.00 | 96.00
+        (1 fila)
+        ```
+
+        En un `INSERT` solo existe `inserted`, y en un `DELETE`, solo `deleted`. `OUTPUT` va **antes** del `WHERE` (y antes de `VALUES` o de `SELECT` en un `INSERT`).
+    new-id:
+      title: El Id recién creado
+      text: |
+        `Products.Id` lo genera la tabla. Es la forma más directa de saber cuál le tocó a la fila nueva.
+      instructions: |
+        Inserta la taza y haz que la instrucción devuelva su `Id` y su `Sku`.
+      hints:
+        - Agrega `OUTPUT` entre la lista de columnas y `VALUES`.
+        - Pide `inserted.Id` e `inserted.Sku`.
+        - La instrucción lleva `OUTPUT inserted.Id, inserted.Sku` antes de `VALUES`.
+      explanation: |
+        El `Id` lo genera `IDENTITY` y `OUTPUT inserted` lo entrega en la misma instrucción, sin otra consulta.
+      failure: La instrucción debe devolver el `Id` y el `Sku` de la taza.
+    before-after:
+      title: Antes y después
+      text: |
+        La instrucción duplica el precio de los productos de la categoría 2 y devuelve solo el precio nuevo.
+      instructions: |
+        Devuelve el `Sku` de cada producto cambiado, su precio anterior como `Before` y el nuevo como `After`.
+      hints:
+        - El precio anterior está en `deleted.Price`.
+        - Ponles los alias `Before` y `After`.
+        - Es `OUTPUT inserted.Sku, deleted.Price AS Before, inserted.Price AS After`.
+      explanation: |
+        `deleted` y `inserted` muestran la fila antes y después del cambio. El orden de las filas de `OUTPUT` no está definido: si importa, pídelo con otra consulta.
+      failure: Debe devolver el sku, el precio anterior y el nuevo de cada producto de la categoría 2.
+    deleted-rows:
+      title: Lo que se borró
+      text: |
+        Antes de borrar es útil saber qué se va a perder. Con `OUTPUT` sale en la misma instrucción.
+      differences: |
+        `OUTPUT ... INTO` (guardar las filas en otra tabla) no corre en el navegador de este curso. El paso capturado que sigue lo muestra con la salida real de SQL Server.
+      instructions: |
+        Borra los pedidos cancelados y devuelve el `Id` y el `Total` de cada uno.
+      hints:
+        - Agrega `OUTPUT` antes del `WHERE`.
+        - En un `DELETE` solo existe `deleted`.
+        - Es `OUTPUT deleted.Id, deleted.Total`.
+      explanation: |
+        El pedido 106, cancelado, sale en el resultado y ya no está en la tabla.
+      failure: Debe devolver el Id y el total de los pedidos cancelados.
+    output-into:
+      title: Guardar lo que cambió en otra tabla
+      text: |
+        `OUTPUT ... INTO tabla` guarda las filas en una tabla en lugar de devolverlas. El código borra un pedido de `Pending` y guarda lo borrado en la tabla temporal `#Removed`, y luego consulta las dos.
+      predict:
+        question: ¿El `DELETE` muestra las filas borradas como un resultado?
+        options:
+          - Sí, igual que con `OUTPUT` solo.
+          - No, las filas van a `#Removed` y se leen con un `SELECT`.
+          - Da un error, porque `INTO` no se puede usar con `DELETE`.
+        explanation: |
+          Con `INTO`, las filas van a la tabla y la instrucción no devuelve ninguna. La tabla de destino tiene que existir antes, con columnas compatibles.
+    which-one:
+      title: ¿Antes o después?
+      text: |
+        Un `UPDATE Products SET Price = 99 OUTPUT deleted.Price WHERE Id = 3;` sobre un producto que costaba 95.
+      question: ¿Qué devuelve `deleted.Price`?
+      options:
+        - 95.00, el precio anterior al cambio.
+        - 99.00, el precio nuevo.
+        - Un error, porque `deleted` solo existe en un `DELETE`.
+      explanation: |
+        En un `UPDATE`, `deleted` es la fila antes del cambio e `inserted` es la fila después. Las mismas dos tablas aparecen en los triggers.
+en:
+  slug: output
+  title: OUTPUT
+  summary: Get the rows that were inserted, changed, or deleted in the same statement, with their old value and the new one.
+  steps:
+    output:
+      title: What changed
+      text: |
+        The `OUTPUT` clause makes an `INSERT`, `UPDATE`, `DELETE`, or `MERGE` return the rows it touched, like a `SELECT`. Inside `OUTPUT` there are two special tables: `inserted`, with the row **after** the change, and `deleted`, with the row **before**.
+
+        ```sql
+        UPDATE Products
+        SET Price = Price + 1
+        OUTPUT deleted.Price AS Before, inserted.Price AS After
+        WHERE Id = 3;
+        ```
+
+        ```text
+         Before | After
+        --------+-------
+          95.00 | 96.00
+        (1 row)
+        ```
+
+        In an `INSERT` only `inserted` exists, and in a `DELETE`, only `deleted`. `OUTPUT` goes **before** the `WHERE` (and before `VALUES` or `SELECT` in an `INSERT`).
+    new-id:
+      title: The newly created Id
+      text: |
+        `Products.Id` is generated by the table. This is the most direct way to know which one the new row got.
+      instructions: |
+        Insert the mug and make the statement return its `Id` and its `Sku`.
+      hints:
+        - Add `OUTPUT` between the column list and `VALUES`.
+        - Ask for `inserted.Id` and `inserted.Sku`.
+        - The statement carries `OUTPUT inserted.Id, inserted.Sku` before `VALUES`.
+      explanation: |
+        `IDENTITY` generates the `Id` and `OUTPUT inserted` hands it over in the same statement, without another query.
+      failure: The statement must return the mug's `Id` and `Sku`.
+    before-after:
+      title: Before and after
+      text: |
+        The statement doubles the price of the category 2 products and returns only the new price.
+      instructions: |
+        Return the `Sku` of each changed product, its previous price as `Before`, and the new one as `After`.
+      hints:
+        - The previous price is in `deleted.Price`.
+        - Give them the aliases `Before` and `After`.
+        - It is `OUTPUT inserted.Sku, deleted.Price AS Before, inserted.Price AS After`.
+      explanation: |
+        `deleted` and `inserted` show the row before and after the change. The order of the `OUTPUT` rows isn't defined: if it matters, ask for it with another query.
+      failure: It must return the sku, the previous price, and the new price of each category 2 product.
+    deleted-rows:
+      title: What was deleted
+      text: |
+        Before deleting, it helps to know what will be lost. With `OUTPUT` it comes out in the same statement.
+      differences: |
+        `OUTPUT ... INTO` (saving the rows in another table) doesn't run in this course's browser. The captured step that follows shows it with SQL Server's real output.
+      instructions: |
+        Delete the cancelled orders and return the `Id` and `Total` of each one.
+      hints:
+        - Add `OUTPUT` before the `WHERE`.
+        - In a `DELETE` only `deleted` exists.
+        - It is `OUTPUT deleted.Id, deleted.Total`.
+      explanation: |
+        Order 106, cancelled, comes out in the result and is no longer in the table.
+      failure: It must return the Id and total of the cancelled orders.
+    output-into:
+      title: Saving what changed in another table
+      text: |
+        `OUTPUT ... INTO table` saves the rows in a table instead of returning them. The code deletes an order from `Pending` and saves what was deleted in the temporary table `#Removed`, and then queries both.
+      predict:
+        question: Does the `DELETE` show the deleted rows as a result?
+        options:
+          - Yes, just like with `OUTPUT` alone.
+          - No, the rows go to `#Removed` and are read with a `SELECT`.
+          - It fails, because `INTO` can't be used with `DELETE`.
+        explanation: |
+          With `INTO`, the rows go to the table and the statement returns none. The destination table has to exist beforehand, with compatible columns.
+    which-one:
+      title: Before or after?
+      text: |
+        An `UPDATE Products SET Price = 99 OUTPUT deleted.Price WHERE Id = 3;` on a product that cost 95.
+      question: What does `deleted.Price` return?
+      options:
+        - 95.00, the price before the change.
+        - 99.00, the new price.
+        - An error, because `deleted` only exists in a `DELETE`.
+      explanation: |
+        In an `UPDATE`, `deleted` is the row before the change and `inserted` is the row after. The same two tables show up in triggers.

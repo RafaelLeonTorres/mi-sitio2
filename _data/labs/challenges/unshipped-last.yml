@@ -1,0 +1,97 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: easy
+  tables: [orders]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT id, ordered_at, shipped_at
+    FROM orders
+    ORDER BY shipped_at DESC, ordered_at DESC;
+  solution: |
+    SELECT id, ordered_at, shipped_at
+    FROM orders
+    ORDER BY shipped_at DESC NULLS LAST, ordered_at DESC;
+  cases:
+    - sample: true
+      tables:
+        orders:
+          columns: [id, ordered_at, shipped_at]
+          rows:
+            - [1, "2026-11-02 09:00:00", "2026-11-03 10:00:00"]
+            - [2, "2026-11-05 12:00:00", null]
+            - [3, "2026-11-04 08:30:00", "2026-11-06 16:00:00"]
+            - [4, "2026-11-07 18:00:00", null]
+            - [5, "2026-11-06 11:00:00", "2026-11-07 09:15:00"]
+      expected:
+        columns: [id, ordered_at, shipped_at]
+        rows:
+          - [5, "2026-11-06 11:00:00", "2026-11-07 09:15:00"]
+          - [3, "2026-11-04 08:30:00", "2026-11-06 16:00:00"]
+          - [1, "2026-11-02 09:00:00", "2026-11-03 10:00:00"]
+          - [4, "2026-11-07 18:00:00", null]
+          - [2, "2026-11-05 12:00:00", null]
+    - tables:
+        orders:
+          columns: [id, ordered_at, shipped_at]
+          rows:
+            - [10, "2026-12-01 10:00:00", null]
+            - [11, "2026-11-28 09:00:00", "2026-11-30 12:00:00"]
+            - [12, "2026-11-29 14:00:00", "2026-12-01 08:00:00"]
+            - [13, "2026-11-30 07:00:00", null]
+      expected:
+        columns: [id, ordered_at, shipped_at]
+        rows:
+          - [12, "2026-11-29 14:00:00", "2026-12-01 08:00:00"]
+          - [11, "2026-11-28 09:00:00", "2026-11-30 12:00:00"]
+          - [10, "2026-12-01 10:00:00", null]
+          - [13, "2026-11-30 07:00:00", null]
+
+es:
+  slug: los-pendientes-al-final
+  title: Los pendientes al final
+  summary: Dónde quedan los `NULL` al ordenar en PostgreSQL y cómo decidirlo con `NULLS LAST`.
+  statement: >-
+    La pantalla de envíos muestra los pedidos del que se envió más recientemente al más viejo. Los
+    que todavía no salen (sin `shipped_at`) van al final, del pedido más nuevo al más viejo según
+    `ordered_at`. Devuelve `id`, `ordered_at` y `shipped_at` en ese orden.
+  hints:
+    - >-
+      En PostgreSQL, los `NULL` quedan al principio cuando ordenas de forma descendente.
+    - >-
+      Después de la dirección de cada columna del `ORDER BY` puedes decir dónde van los nulos.
+    - >-
+      `ORDER BY shipped_at DESC NULLS LAST, ordered_at DESC`.
+  explanation: >-
+    PostgreSQL ordena `NULL` como si fuera mayor que cualquier valor: al final con `ASC` y al
+    principio con `DESC`. SQL Server hace lo contrario (lo trata como el menor), así que el mismo
+    `ORDER BY shipped_at DESC` deja los pendientes al final allá y al principio aquí. `NULLS LAST` (o
+    `NULLS FIRST`) dice dónde van sin depender del motor. Sin esa opción, `ORDER BY shipped_at IS
+    NULL, shipped_at DESC` logra lo mismo, porque `false` va antes que `true`. El segundo criterio,
+    `ordered_at DESC`, solo decide entre los que empatan en el primero, que aquí son los pendientes.
+
+en:
+  slug: unshipped-last
+  title: Unshipped orders last
+  summary: Where `NULL`s end up when sorting in PostgreSQL, and how to decide with `NULLS LAST`.
+  statement: >-
+    The shipping screen lists orders from the most recently shipped to the oldest. The ones that
+    haven't shipped yet (no `shipped_at`) go at the end, from the newest order to the oldest by
+    `ordered_at`. Return `id`, `ordered_at`, and `shipped_at` in that order.
+  hints:
+    - >-
+      In PostgreSQL, `NULL`s come first when you sort in descending order.
+    - >-
+      After the direction of each `ORDER BY` column, you can say where the nulls go.
+    - >-
+      `ORDER BY shipped_at DESC NULLS LAST, ordered_at DESC`.
+  explanation: >-
+    PostgreSQL sorts `NULL` as if it were greater than any value: last with `ASC` and first with
+    `DESC`. SQL Server does the opposite (it treats it as the smallest), so the same
+    `ORDER BY shipped_at DESC` leaves the unshipped orders at the end there and at the start here.
+    `NULLS LAST` (or `NULLS FIRST`) says where they go without depending on the engine. Without that
+    option, `ORDER BY shipped_at IS NULL, shipped_at DESC` does the same, because `false` sorts
+    before `true`. The second key, `ordered_at DESC`, only decides among rows tied on the first,
+    which here are the unshipped ones.

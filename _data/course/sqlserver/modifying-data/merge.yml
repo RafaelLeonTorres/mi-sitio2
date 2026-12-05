@@ -1,0 +1,258 @@
+shared:
+  minutes: 14
+  steps:
+    - id: merge
+      kind: read
+    - id: insert-missing
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products, StagingProducts]
+      starter: |
+        -- Add to Products the products of StagingProducts that aren't there yet.
+      solution: |
+        MERGE Products AS p
+        USING StagingProducts AS s ON s.Sku = p.Sku
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);
+      check: table
+      verify: SELECT Sku, Name, Price FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, Price]
+              rows: [[1, A-1, Alfa, 10], [2, A-2, Beta, 20]]
+            StagingProducts:
+              columns: [Sku, Name, Price]
+              rows: [[A-2, Beta nuevo, 25], [A-9, Omega, 99]]
+    - id: sync-all
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products, StagingProducts]
+      starter: |
+        MERGE Products AS p
+        USING StagingProducts AS s ON s.Sku = p.Sku
+        WHEN MATCHED THEN
+            UPDATE SET p.Name = s.Name, p.CategoryId = s.CategoryId, p.Price = s.Price
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);
+      solution: |
+        MERGE Products AS p
+        USING StagingProducts AS s ON s.Sku = p.Sku
+        WHEN MATCHED THEN
+            UPDATE SET p.Name = s.Name, p.CategoryId = s.CategoryId, p.Price = s.Price
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price)
+        WHEN NOT MATCHED BY SOURCE THEN
+            DELETE;
+      check: table
+      verify: SELECT Sku, Name, Price FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, Price]
+              rows: [[1, A-1, Alfa, 10], [2, A-2, Beta, 20], [3, A-3, Gamma, 30]]
+            StagingProducts:
+              columns: [Sku, Name, Price]
+              rows: [[A-2, Beta nuevo, 25], [A-9, Omega, 99]]
+    - id: duplicate-source
+      kind: captured
+      script: |
+        CREATE TABLE Prices (Sku nvarchar(20) PRIMARY KEY, Price decimal(10, 2) NOT NULL);
+        CREATE TABLE PriceLoad (Sku nvarchar(20) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Prices (Sku, Price) VALUES (N'A', 10.00);
+        INSERT INTO PriceLoad (Sku, Price) VALUES (N'A', 11.00), (N'A', 12.00);
+        MERGE Prices AS p
+        USING PriceLoad AS s ON s.Sku = p.Sku
+        WHEN MATCHED THEN
+            UPDATE SET p.Price = s.Price;
+        GO
+        SELECT Sku, Price FROM Prices;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { number: 8672, level: 16, state: 1, line: 5, text: "The MERGE statement attempted to UPDATE or DELETE the same row more than once. This happens when a target row matches more than one source row. A MERGE statement cannot UPDATE/DELETE the same row of the target table multiple times. Refine the ON clause to ensure a target row matches at most one source row, or use the GROUP BY clause to group the source rows." }
+          - results:
+              - columns: [Sku, Price]
+                rows:
+                  - ["A", "10.00"]
+            messages: []
+    - id: which-clause
+      kind: choice
+      answer: 1
+es:
+  slug: merge
+  title: MERGE
+  summary: Sincronizar una tabla con otra en una sola instrucción, con sus tres cláusulas, y por qué da error con coincidencias repetidas.
+  steps:
+    merge:
+      title: Actualizar, insertar y borrar de una vez
+      text: |
+        `MERGE` compara una tabla de **destino** con una de **origen**, por una condición, y decide qué hacer con cada fila según si hay pareja:
+
+        ```sql
+        MERGE Products AS p
+        USING StagingProducts AS s ON s.Sku = p.Sku
+        WHEN MATCHED THEN
+            UPDATE SET p.Price = s.Price
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);
+        SELECT Sku, Price FROM Products WHERE Sku IN ('CAF-001', 'TE-003') ORDER BY Sku;
+        ```
+
+        ```text
+           Sku   | Price
+        ---------+--------
+         CAF-001 | 199.00
+         TE-003  |  85.00
+        (2 filas)
+        ```
+
+        - `WHEN MATCHED`: la fila está en los dos lados (aquí, se actualiza).
+        - `WHEN NOT MATCHED BY TARGET` (o solo `NOT MATCHED`): está en el origen pero no en el destino (aquí, se inserta).
+        - `WHEN NOT MATCHED BY SOURCE`: está en el destino pero no en el origen (típico: `DELETE`).
+
+        La instrucción **termina con punto y coma**: en `MERGE` es obligatorio. Úsalo con cuidado en producción: muchas guías recomiendan separar `UPDATE` e `INSERT`, o al menos escribir `WITH (HOLDLOCK)` en el destino si varias sesiones pueden correr el `MERGE` a la vez.
+    insert-missing:
+      title: Solo lo que falta
+      starter: |
+        -- Agrega a Products los productos de StagingProducts que todavía no están.
+      text: |
+        No hace falta usar las tres cláusulas: puedes escribir solo la que necesitas.
+      instructions: |
+        Con un `MERGE`, agrega a `Products` los productos de `StagingProducts` cuyo `Sku` no está en el catálogo. Los que ya están no se tocan.
+      hints:
+        - Une `Products AS p` con `StagingProducts AS s` por `s.Sku = p.Sku`.
+        - Escribe solo `WHEN NOT MATCHED BY TARGET THEN`.
+        - Después, `INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);`.
+      explanation: |
+        `CAF-001` está en los dos lados y se queda con su precio de siempre. Solo `TE-003` se agrega.
+      failure: Solo debe agregarse el producto que no estaba en el catálogo.
+    sync-all:
+      title: Dejar la tabla igual a la carga
+      text: |
+        Este `MERGE` ya actualiza y agrega. Si la carga del proveedor es **la lista completa**, lo que no viene en ella debe salir del catálogo.
+      instructions: |
+        Agrega la cláusula que borra de `Products` los productos que no están en `StagingProducts`.
+      hints:
+        - Esas filas están en el destino pero no en el origen.
+        - La cláusula es `WHEN NOT MATCHED BY SOURCE`.
+        - Termina con `THEN DELETE;`, y el punto y coma va solo al final de todo el `MERGE`.
+      explanation: |
+        Al terminar, `Products` tiene exactamente los productos de la carga: dos filas con los datos de la carga, `CAF-001` actualizado y `TE-003` nuevo.
+      failure: Products debe quedar con los mismos productos que StagingProducts.
+    duplicate-source:
+      title: Dos filas de origen para una de destino
+      text: |
+        La tabla `PriceLoad` trae dos precios para el `Sku` `A`, que está en `Prices`. El `MERGE` intenta actualizar esa fila.
+      predict:
+        question: ¿Qué pasa?
+        options:
+          - Queda el primer precio, 11.00.
+          - Queda el último precio, 12.00.
+          - Da un error y el precio sigue en 10.00.
+        explanation: |
+          Un `MERGE` no acepta que una fila de destino coincida con varias del origen: falla con el error 8672 y no cambia nada. Es una diferencia con `UPDATE ... FROM`, que usaría una de las dos sin avisar.
+    which-clause:
+      title: ¿Qué cláusula?
+      text: |
+        `StagingProducts` trae el `Sku` `TE-003`, que todavía no existe en `Products`.
+      question: ¿Qué cláusula del `MERGE` atiende esa fila?
+      options:
+        - "`WHEN MATCHED`, porque está en la carga."
+        - "`WHEN NOT MATCHED BY TARGET`, porque está en el origen y no en el destino."
+        - "`WHEN NOT MATCHED BY SOURCE`, porque no está en el catálogo."
+      explanation: |
+        «Target» es la tabla que se cambia (`Products`) y «source» es la que se lee (`StagingProducts`). Una fila del origen sin pareja en el destino es `NOT MATCHED BY TARGET`; una del destino sin pareja en el origen, `NOT MATCHED BY SOURCE`.
+en:
+  slug: merge
+  title: MERGE
+  summary: Synchronize one table with another in a single statement, with its three clauses, and why it fails on repeated matches.
+  steps:
+    merge:
+      title: Update, insert, and delete at once
+      text: |
+        `MERGE` compares a **target** table with a **source** one, by a condition, and decides what to do with each row depending on whether it has a match:
+
+        ```sql
+        MERGE Products AS p
+        USING StagingProducts AS s ON s.Sku = p.Sku
+        WHEN MATCHED THEN
+            UPDATE SET p.Price = s.Price
+        WHEN NOT MATCHED BY TARGET THEN
+            INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);
+        SELECT Sku, Price FROM Products WHERE Sku IN ('CAF-001', 'TE-003') ORDER BY Sku;
+        ```
+
+        ```text
+           Sku   | Price
+        ---------+--------
+         CAF-001 | 199.00
+         TE-003  |  85.00
+        (2 rows)
+        ```
+
+        - `WHEN MATCHED`: the row is on both sides (here, it is updated).
+        - `WHEN NOT MATCHED BY TARGET` (or just `NOT MATCHED`): it is in the source but not in the target (here, it is inserted).
+        - `WHEN NOT MATCHED BY SOURCE`: it is in the target but not in the source (typically: `DELETE`).
+
+        The statement **ends with a semicolon**: in `MERGE` it is mandatory. Use it with care in production: many guides recommend keeping `UPDATE` and `INSERT` apart, or at least writing `WITH (HOLDLOCK)` on the target if several sessions can run the `MERGE` at once.
+    insert-missing:
+      title: Only what is missing
+      starter: |
+        -- Add to Products the products of StagingProducts that aren't there yet.
+      text: |
+        You don't need all three clauses: you can write only the one you need.
+      instructions: |
+        With a `MERGE`, add to `Products` the products of `StagingProducts` whose `Sku` isn't in the catalog. The ones already there aren't touched.
+      hints:
+        - Join `Products AS p` with `StagingProducts AS s` through `s.Sku = p.Sku`.
+        - Write only `WHEN NOT MATCHED BY TARGET THEN`.
+        - Then, `INSERT (Sku, Name, CategoryId, Price) VALUES (s.Sku, s.Name, s.CategoryId, s.Price);`.
+      explanation: |
+        `CAF-001` is on both sides and keeps its usual price. Only `TE-003` is added.
+      failure: Only the product that wasn't in the catalog must be added.
+    sync-all:
+      title: Leave the table equal to the load
+      text: |
+        This `MERGE` already updates and adds. If the supplier's load is **the complete list**, what isn't in it must leave the catalog.
+      instructions: |
+        Add the clause that deletes from `Products` the products that aren't in `StagingProducts`.
+      hints:
+        - Those rows are in the target but not in the source.
+        - The clause is `WHEN NOT MATCHED BY SOURCE`.
+        - It ends with `THEN DELETE;`, and the semicolon goes only at the very end of the whole `MERGE`.
+      explanation: |
+        At the end, `Products` has exactly the products of the load: two rows with the load's data, `CAF-001` updated and `TE-003` new.
+      failure: Products must end up with the same products as StagingProducts.
+    duplicate-source:
+      title: Two source rows for one target row
+      text: |
+        The `PriceLoad` table has two prices for the `Sku` `A`, which is in `Prices`. The `MERGE` tries to update that row.
+      predict:
+        question: What happens?
+        options:
+          - The first price remains, 11.00.
+          - The last price remains, 12.00.
+          - It fails and the price stays at 10.00.
+        explanation: |
+          A `MERGE` doesn't accept a target row matching several source rows: it fails with error 8672 and changes nothing. That is a difference with `UPDATE ... FROM`, which would use one of the two without warning.
+    which-clause:
+      title: Which clause?
+      text: |
+        `StagingProducts` has the `Sku` `TE-003`, which doesn't exist yet in `Products`.
+      question: Which `MERGE` clause handles that row?
+      options:
+        - "`WHEN MATCHED`, because it is in the load."
+        - "`WHEN NOT MATCHED BY TARGET`, because it is in the source and not in the target."
+        - "`WHEN NOT MATCHED BY SOURCE`, because it isn't in the catalog."
+      explanation: |
+        "Target" is the table being changed (`Products`) and "source" is the one being read (`StagingProducts`). A source row without a match in the target is `NOT MATCHED BY TARGET`; a target row without a match in the source, `NOT MATCHED BY SOURCE`.

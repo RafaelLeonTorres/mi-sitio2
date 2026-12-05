@@ -1,0 +1,426 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: search
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          products:
+            - { id: 1, name: Desk, category: furniture }
+            - { id: 2, name: Desk lamp, category: lighting }
+            - { id: 3, name: Chair, category: furniture }
+            - { id: 4, name: Notebook, category: stationery }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #query placeholder="Search products" />
+                <button class="go" (click)="search(query.value)">Search</button>
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+
+              search(query: string) {
+                this.http.get<Product[]>('/api/products').subscribe((products) => this.products.set(products));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #query placeholder="Search products" />
+                <button class="go" (click)="search(query.value)">Search</button>
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+
+              search(query: string) {
+                this.http
+                  .get<Product[]>('/api/products', { params: { q: query } })
+                  .subscribe((products) => this.products.set(products));
+              }
+            }
+      checks:
+        - interact: [{ type: "input", text: "desk" }, { click: ".go" }]
+        - render: { selector: "li", texts: ["Desk", "Desk lamp"] }
+        - requests: { url: /api/products, params: { q: desk } }
+    - id: error
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/products, status: 503, fail: 1, body: [{ id: 1, name: Desk }, { id: 3, name: Chair }] }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="retry" (click)="load()">Retry</button>
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+
+              constructor() {
+                this.load();
+              }
+
+              load() {
+                this.http.get<Product[]>('/api/products').subscribe((products) => this.products.set(products));
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (message()) {
+                  <p class="error">{{ message() }}</p>
+                }
+                <button class="retry" (click)="load()">Retry</button>
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+              message = signal('');
+
+              constructor() {
+                this.load();
+              }
+
+              load() {
+                this.message.set('');
+                this.http.get<Product[]>('/api/products').subscribe({
+                  next: (products) => this.products.set(products),
+                  error: () => this.message.set('The catalog is unavailable. Try again.'),
+                });
+              }
+            }
+      checks:
+        - render: { selector: ".error", text: "The catalog is unavailable. Try again." }
+        - interact: [{ click: ".retry" }]
+        - render: { selector: "li", texts: ["Desk", "Chair"] }
+        - render: { selector: ".error", count: 0 }
+        - requests: { url: /api/products, count: 2 }
+      rules:
+        - { kind: template-uses, name: "@if" }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        routes:
+          - { path: /api/products, status: 503, fail: 1, body: [{ id: 1, name: Desk }, { id: 3, name: Chair }] }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (message()) {
+                  <p class="error">{{ message() }}</p>
+                }
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+              message = signal('');
+
+              constructor() {
+                this.http.get<Product[]>('/api/products').subscribe({
+                  next: (products) => this.products.set(products),
+                  error: () => this.message.set('The catalog is unavailable.'),
+                });
+              }
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject, signal } from '@angular/core';
+            import { retry } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                @if (message()) {
+                  <p class="error">{{ message() }}</p>
+                }
+                <ul>
+                  @for (product of products(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              products = signal<Product[]>([]);
+              message = signal('');
+
+              constructor() {
+                this.http
+                  .get<Product[]>('/api/products')
+                  .pipe(retry({ count: 2, delay: 100 }))
+                  .subscribe({
+                    next: (products) => this.products.set(products),
+                    error: () => this.message.set('The catalog is unavailable.'),
+                  });
+              }
+            }
+      checks:
+        - { render: { selector: "li", texts: ["Desk", "Chair"] }, within: 2000 }
+        - render: { selector: ".error", count: 0 }
+        - requests: { url: /api/products, count: 2 }
+      rules:
+        - { kind: uses-call, name: retry }
+es:
+  slug: mini-proyecto-buscador-de-productos
+  title: "Mini-proyecto: buscador de productos"
+  summary: Junta lo del módulo en un buscador de productos con HttpClient, parámetros, un error 503 y reintentos.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Un buscador de productos que habla con un servidor, en tres etapas:
+
+        1. **Buscar** con un parámetro `q` que arma `HttpClient`.
+        2. **Avisar** con un mensaje claro cuando el servidor responde 503, y dejar un botón para reintentar.
+        3. **Reintentar solo**, con `retry`, para que el visitante ni se entere de un fallo pasajero.
+
+        `HttpClient` codifica los parámetros con `HttpParams`, y devuelve un `Observable`: la petición sale cuando alguien se suscribe y la suscripción recibe el dato o el error.
+
+        ```ts
+        import { HttpParams } from '@angular/common/http';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ query }}</p>`,
+        })
+        export class App {
+          query = new HttpParams().set('q', 'desk & lamp').set('page', 2).toString();
+        }
+        ```
+
+        ```text
+        q=desk%20%26%20lamp&page=2
+        ```
+    search:
+      title: "Etapa 1: buscar con un parámetro"
+      text: |
+        El botón `Search` pide siempre todos los productos: ignora lo que escribiste.
+      instructions: |
+        Manda lo escrito como el parámetro `q` de la petición a `/api/products`, sin armar la dirección a mano.
+      hints:
+        - "El segundo argumento de `get` es un objeto de opciones."
+        - "La opción se llama `params` y recibe un objeto: `{ params: { q: query } }`."
+        - "`this.http.get<Product[]>('/api/products', { params: { q: query } })`"
+      explanation: |
+        `params` arma y codifica la cadena de consulta (`?q=desk`) por ti: un espacio, un `&` o un acento en lo que escribe el visitante no rompen la dirección.
+      failure: Al escribir `desk` y presionar `Search` deben salir `Desk` y `Desk lamp`, con la petición `?q=desk`.
+    error:
+      title: "Etapa 2: cuando el servidor falla"
+      text: |
+        La primera petición recibe un 503 y la pantalla se queda en blanco, sin decir nada.
+      instructions: |
+        Si la petición falla, muestra `The catalog is unavailable. Try again.` en un `<p class="error">` y bórralo al volver a intentar. El botón `Retry` ya llama a `load()`.
+      hints:
+        - "`subscribe` también acepta un objeto con `next` y `error`."
+        - "Guarda el mensaje en una señal (`message`) y muéstralo con `@if`."
+        - "Al principio de `load()`, `this.message.set('')` quita el aviso anterior."
+      explanation: |
+        El `error` del `subscribe` recibe el fallo; si no lo escribes, el mensaje se pierde. Limpiar el aviso al reintentar evita que el error viejo se quede junto a los datos nuevos.
+      failure: Debe aparecer el mensaje del error y, después de `Retry`, los productos y sin el mensaje.
+    quiz:
+      title: Qué hace subscribe
+      text: |
+        Antes de reintentar solo, conviene tener claro cuándo sale la petición.
+      question: "¿Cuándo sale la petición que describe `http.get(...)`?"
+      options:
+        - Al momento de escribir `http.get(...)`, aunque nadie se suscriba
+        - Al suscribirse, y cada suscripción manda su propia petición
+        - Solo la primera vez que alguien se suscribe, y luego se reutiliza
+        - Al terminar de cargar la página, cuando Angular revisa la plantilla
+      explanation: |
+        Un `Observable` de `HttpClient` es frío: no hace nada hasta que alguien se suscribe, y cada suscripción repite la petición. Por eso `retry` puede volver a pedir: se vuelve a suscribir.
+    your-turn:
+      title: "Tu turno: reintentar solo"
+      text: |
+        El servidor falla una vez y luego responde, pero el componente muestra el error de inmediato.
+      instructions: |
+        Agrega `retry` con dos intentos y una espera de 100 ms antes de suscribirte, para que el visitante vea los productos sin ningún aviso.
+      hints:
+        - "`retry` se importa de `rxjs`."
+        - "Va dentro de `pipe(...)`, entre `get` y `subscribe`."
+        - "`.pipe(retry({ count: 2, delay: 100 }))`"
+      explanation: |
+        ¡Listo! `retry` se vuelve a suscribir al `Observable` cuando falla; la segunda petición ya recibe los productos y el `error` nunca se dispara.
+      failure: Deben aparecer `Desk` y `Chair`, sin mensaje de error, tras dos peticiones.
+en:
+  slug: mini-project-product-search
+  title: "Mini-project: product search"
+  summary: Put the module together in a product search with HttpClient, parameters, a 503 error, and retries.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A product search that talks to a server, in three stages:
+
+        1. **Search** with a `q` parameter that `HttpClient` builds.
+        2. **Say so** with a clear message when the server answers 503, and leave a button to try again.
+        3. **Retry on its own**, with `retry`, so the visitor never notices a brief failure.
+
+        `HttpClient` encodes parameters with `HttpParams`, and returns an `Observable`: the request goes out when someone subscribes, and the subscription receives the data or the error.
+
+        ```ts
+        import { HttpParams } from '@angular/common/http';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ query }}</p>`,
+        })
+        export class App {
+          query = new HttpParams().set('q', 'desk & lamp').set('page', 2).toString();
+        }
+        ```
+
+        ```text
+        q=desk%20%26%20lamp&page=2
+        ```
+    search:
+      title: "Stage 1: search with a parameter"
+      text: |
+        The `Search` button always asks for every product: it ignores what you typed.
+      instructions: |
+        Send what was typed as the `q` parameter of the request to `/api/products`, without building the address by hand.
+      hints:
+        - "The second argument of `get` is an options object."
+        - "The option is called `params` and takes an object: `{ params: { q: query } }`."
+        - "`this.http.get<Product[]>('/api/products', { params: { q: query } })`"
+      explanation: |
+        `params` builds and encodes the query string (`?q=desk`) for you: a space, an `&`, or an accent in what the visitor types won't break the address.
+      failure: Typing `desk` and pressing `Search` should show `Desk` and `Desk lamp`, with the request `?q=desk`.
+    error:
+      title: "Stage 2: when the server fails"
+      text: |
+        The first request gets a 503 and the screen stays blank, saying nothing.
+      instructions: |
+        If the request fails, show `The catalog is unavailable. Try again.` in a `<p class="error">` and clear it when trying again. The `Retry` button already calls `load()`.
+      hints:
+        - "`subscribe` also accepts an object with `next` and `error`."
+        - "Keep the message in a signal (`message`) and show it with `@if`."
+        - "At the start of `load()`, `this.message.set('')` clears the previous notice."
+      explanation: |
+        The `error` of `subscribe` receives the failure; if you don't write it, the message is lost. Clearing the notice on retry keeps the old error from sitting next to the new data.
+      failure: The error message should appear and, after `Retry`, the products without the message.
+    quiz:
+      title: What subscribe does
+      text: |
+        Before retrying on its own, it helps to be clear about when the request goes out.
+      question: "When does the request that `http.get(...)` describes go out?"
+      options:
+        - As soon as you write `http.get(...)`, even if nobody subscribes
+        - When subscribed, and each subscription sends its own request
+        - Only the first time someone subscribes, and then it's reused
+        - When the page finishes loading, as Angular checks the template
+      explanation: |
+        An `HttpClient` `Observable` is cold: it does nothing until someone subscribes, and each subscription repeats the request. That's why `retry` can ask again: it subscribes again.
+    your-turn:
+      title: "Your turn: retry on its own"
+      text: |
+        The server fails once and then answers, but the component shows the error right away.
+      instructions: |
+        Add `retry` with two attempts and a 100 ms delay before subscribing, so the visitor sees the products with no notice at all.
+      hints:
+        - "`retry` is imported from `rxjs`."
+        - "It goes inside `pipe(...)`, between `get` and `subscribe`."
+        - "`.pipe(retry({ count: 2, delay: 100 }))`"
+      explanation: |
+        Done! `retry` subscribes to the `Observable` again when it fails; the second request already gets the products and the `error` never fires.
+      failure: "`Desk` and `Chair` should appear, with no error message, after two requests."

@@ -1,0 +1,315 @@
+shared:
+  minutes: 14
+  steps:
+    - id: two-kinds
+      kind: read
+    - id: heap-or-clustered
+      kind: captured
+      script: |
+        CREATE TABLE OrdersHeap (
+            Id int NOT NULL,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        INSERT INTO OrdersHeap SELECT * FROM Orders;
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Total FROM OrdersHeap WHERE Id = 25000;
+        GO
+        SELECT Total FROM Orders WHERE Id = 25000;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+        CREATE INDEX IX_OrdersHeap_CustomerId ON OrdersHeap (CustomerId);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, Total FROM OrdersHeap WHERE CustomerId = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Total FROM OrdersHeap WHERE Id = 25000;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Table Scan(OBJECT:([CourseDb].[dbo].[OrdersHeap]), WHERE:([CourseDb].[dbo].[OrdersHeap].[Id]=CONVERT_IMPLICIT(int,[@1],0)))"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Total FROM Orders WHERE Id = 25000;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), SEEK:([CourseDb].[dbo].[Orders].[Id]=CONVERT_IMPLICIT(int,[@1],0)) ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM OrdersHeap WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join, OUTER REFERENCES:([Bmk1000]))"]
+                  - ["       |--Index Seek(OBJECT:([CourseDb].[dbo].[OrdersHeap].[IX_OrdersHeap_CustomerId]), SEEK:([CourseDb].[dbo].[OrdersHeap].[CustomerId]=(42)) ORDERED FORWARD)"]
+                  - ["       |--RID Lookup(OBJECT:([CourseDb].[dbo].[OrdersHeap]), SEEK:([Bmk1000]=[Bmk1000]) LOOKUP ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: key-lookup
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, CustomerId FROM Orders WHERE CustomerId = 42;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, CustomerId FROM Orders WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId]), SEEK:([CourseDb].[dbo].[Orders].[CustomerId]=CONVERT_IMPLICIT(int,[@1],0)) ORDERED FORWARD)"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join, OUTER REFERENCES:([CourseDb].[dbo].[Orders].[Id]))"]
+                  - ["       |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId]), SEEK:([CourseDb].[dbo].[Orders].[CustomerId]=(42)) ORDERED FORWARD)"]
+                  - ["       |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), SEEK:([CourseDb].[dbo].[Orders].[Id]=[CourseDb].[dbo].[Orders].[Id]) LOOKUP ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: customer-recent
+      kind: exercise
+      level: concept
+      mode: plan
+      tables: [Orders]
+      starter: |
+        CREATE INDEX IX_Orders_Status ON Orders (Status);
+      solution: |
+        CREATE INDEX IX_Orders_CustomerId_OrderDate ON Orders (CustomerId, OrderDate);
+      check: index
+      query: |
+        SELECT Id, Total
+        FROM Orders
+        WHERE CustomerId = 1234 AND OrderDate >= '2025-01-01';
+      plan:
+        - { kind: index, table: Orders }
+      cases:
+        - sample: true
+          generate: [orders]
+          explain: true
+    - id: quiz
+      kind: choice
+      answer: 0
+es:
+  slug: agrupado-y-no-agrupado
+  title: Agrupado y no agrupado
+  summary: La tabla ordenada por su llave, los índices que apuntan a ella y el costo de volver a buscar.
+  steps:
+    two-kinds:
+      title: La tabla y sus índices
+      text: |
+        SQL Server guarda una tabla de una de dos formas:
+
+        - **Montón** (*heap*): las filas están sin orden. Es lo que pasa si la tabla no tiene un índice agrupado.
+        - **Índice agrupado** (*clustered*): la tabla **es** un árbol ordenado por la llave del índice, y sus hojas son las filas completas. Una tabla solo puede tener uno, porque las filas solo pueden estar en un orden. La llave primaria crea uno por omisión.
+
+        Los **índices no agrupados** (*nonclustered*) son estructuras aparte: guardan las columnas de su llave y, junto a cada una, un **localizador** que dice dónde está la fila completa. Ese localizador es la llave del índice agrupado si la tabla lo tiene, o la dirección de la fila (*RID*: archivo, página y posición) si es un montón. Una tabla admite muchos no agrupados.
+
+        ```tsql
+        CREATE CLUSTERED INDEX IX_Orders_OrderDate ON Orders (OrderDate);
+        CREATE NONCLUSTERED INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        ```
+
+        Lo habitual es dejar que la llave primaria sea el índice agrupado, con una llave corta, que no cambia y que crece (como un `int` con `IDENTITY`): cada índice no agrupado la repite en todas sus filas. Se puede elegir otro con `PRIMARY KEY NONCLUSTERED`.
+
+        Los dos pasos siguientes son capturados y comparan los planes de las dos formas. Un ejercicio de concepto con PostgreSQL practica el orden de las columnas de un índice.
+    heap-or-clustered:
+      title: Montón o agrupado
+      text: |
+        El script crea la misma tabla dos veces con los mismos 50,000 pedidos: `OrdersHeap`, sin llave (un montón), y `Orders`, con llave primaria (agrupada). Pide el plan estimado de buscar el pedido 25000 en cada una. Después le crea a `OrdersHeap` un índice no agrupado sobre `CustomerId` y pide el plan de buscar a un cliente.
+      predict:
+        question: Buscar el pedido 25000 por su `Id`, ¿qué operador usa cada tabla?
+        options:
+          - "Las dos hacen una búsqueda (`Seek`), porque las dos tienen 50,000 filas."
+          - "Las dos recorren toda la tabla."
+          - "El montón recorre la tabla (`Table Scan`); la tabla agrupada hace una búsqueda (`Clustered Index Seek`)."
+          - "El montón hace una búsqueda; la tabla agrupada la recorre."
+        explanation: |
+          En un montón no hay orden en el que buscar: `Table Scan` lee todas las filas y aplica la condición (`WHERE`) a cada una. En la tabla agrupada, la llave es el orden de la tabla: `Clustered Index Seek` baja por el árbol hasta el pedido 25000. Cuando después se crea el índice sobre `CustomerId` del montón, el plan busca en el índice (`Index Seek`) y, por cada fila, va a la tabla con un `RID Lookup`: el localizador del índice es la dirección de la fila. Con una tabla agrupada ese mismo paso sería un `Key Lookup`, que busca por la llave del índice agrupado.
+    key-lookup:
+      title: Cuando el índice no trae todo
+      text: |
+        Un índice no agrupado trae las columnas de su llave y el localizador de la fila, que en una tabla agrupada es la llave del índice agrupado. Con `Orders` agrupada por `Id` y un índice sobre `CustomerId`, el script pide dos consultas del cliente 42: una que pide solo `Id` y `CustomerId`, y otra que pide `Id` y `Total`.
+      predict:
+        question: ¿Cuál de las dos consultas necesita ir a la tabla, además de usar el índice?
+        options:
+          - "Solo la que pide `Total`: el índice no la trae."
+          - "Las dos: un índice nunca basta."
+          - "Solo la que pide `Id` y `CustomerId`."
+          - "Ninguna: SQL Server siempre las contesta con el índice."
+        explanation: |
+          La primera se contesta solo con el índice: tiene `CustomerId` (su llave) e `Id` (el localizador, que es la llave primaria agrupada). La segunda pide `Total`, que el índice no tiene, así que por cada fila encontrada SQL Server hace una búsqueda en la tabla agrupada con esa llave: el `Clustered Index Seek` marcado `LOOKUP` debajo de un `Nested Loops`. Ese *Key Lookup* es una búsqueda por cada fila, y con muchas filas cuesta más que recorrer la tabla; por eso el optimizador solo lo usa cuando espera pocas. La lección siguiente enseña cómo evitarlo.
+    customer-recent:
+      title: Un índice para dos columnas
+      text: |
+        Los pedidos de un cliente a partir de una fecha: la consulta filtra por una igualdad (`CustomerId`) y un rango (`OrderDate`). Aquí `Orders` tiene 50,000 pedidos. El código inicial crea un índice sobre `Status`, que la consulta no usa.
+      instructions: |
+        Crea un índice de dos columnas que le sirva a la consulta. El orden de las columnas importa.
+      hints:
+        - Un índice puede tener varias columnas en su llave, separadas por comas.
+        - La igualdad va primero y el rango después.
+        - "La instrucción es `CREATE INDEX IX_Orders_CustomerId_OrderDate ON Orders (CustomerId, OrderDate);`."
+      explanation: |
+        El índice ordena primero por `CustomerId` y, dentro de cada cliente, por `OrderDate`. Con la igualdad en la primera columna el motor llega a los pedidos del cliente, y con el rango en la segunda lee solo los más recientes, en orden. Al revés, `(OrderDate, CustomerId)`, los pedidos de un cliente quedarían repartidos entre todas las fechas.
+      failure: El plan de la consulta debe usar un índice sobre `Orders`.
+    quiz:
+      title: Cuántos agrupados
+      text: |
+        Una tabla `Orders` ya tiene su llave primaria como índice agrupado.
+      question: ¿Cuántos índices agrupados puede tener una tabla?
+      options:
+        - "Uno solo, porque las filas solo pueden estar guardadas en un orden."
+        - "Uno por cada columna."
+        - "Todos los que quieras."
+        - "Ninguno: solo los montones guardan las filas."
+      explanation: |
+        El índice agrupado es la tabla misma, ordenada por su llave, y una tabla no se puede guardar ordenada de dos formas a la vez. Los índices no agrupados son los que puedes tener varios.
+en:
+  slug: clustered-and-nonclustered
+  title: Clustered and nonclustered
+  summary: The table sorted by its key, the indexes that point to it, and the cost of looking again.
+  steps:
+    two-kinds:
+      title: The table and its indexes
+      text: |
+        SQL Server stores a table in one of two ways:
+
+        - **Heap:** the rows have no order. That's what you get if the table has no clustered index.
+        - **Clustered index:** the table **is** a tree sorted by the index key, and its leaves are the complete rows. A table can have only one, because rows can be in only one order. A primary key creates one by default.
+
+        **Nonclustered indexes** are separate structures: they store the columns of their key and, next to each one, a **locator** that says where the complete row is. That locator is the clustered index key if the table has one, or the row's address (*RID*: file, page, and slot) if it's a heap. A table allows many nonclustered ones.
+
+        ```tsql
+        CREATE CLUSTERED INDEX IX_Orders_OrderDate ON Orders (OrderDate);
+        CREATE NONCLUSTERED INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        ```
+
+        The usual choice is to let the primary key be the clustered index, with a short key that doesn't change and keeps growing (like an `int` with `IDENTITY`): every nonclustered index repeats it in all its rows. You can pick another with `PRIMARY KEY NONCLUSTERED`.
+
+        The next two steps are captured and compare the plans of both forms. A concept exercise with PostgreSQL practices the order of an index's columns.
+    heap-or-clustered:
+      title: Heap or clustered
+      text: |
+        The script creates the same table twice with the same 50,000 orders: `OrdersHeap`, with no key (a heap), and `Orders`, with a primary key (clustered). It asks for the estimated plan of looking up order 25000 in each. Then it creates a nonclustered index on `CustomerId` on `OrdersHeap` and asks for the plan of looking up a customer.
+      predict:
+        question: Looking up order 25000 by its `Id`, which operator does each table use?
+        options:
+          - "Both do a seek (`Seek`), because both have 50,000 rows."
+          - "Both scan the whole table."
+          - "The heap scans the table (`Table Scan`); the clustered table does a seek (`Clustered Index Seek`)."
+          - "The heap does a seek; the clustered table scans it."
+        explanation: |
+          In a heap there's no order to search in: `Table Scan` reads every row and applies the condition (`WHERE`) to each. In the clustered table, the key is the table's order: `Clustered Index Seek` walks down the tree to order 25000. When the index on `CustomerId` is then created on the heap, the plan seeks in the index (`Index Seek`) and, for each row, goes to the table with a `RID Lookup`: the index's locator is the row's address. With a clustered table that same step would be a `Key Lookup`, which searches by the clustered index key.
+    key-lookup:
+      title: When the index doesn't carry everything
+      text: |
+        A nonclustered index carries the columns of its key and the row's locator, which in a clustered table is the clustered index key. With `Orders` clustered by `Id` and an index on `CustomerId`, the script asks for two queries for customer 42: one that asks only for `Id` and `CustomerId`, and another that asks for `Id` and `Total`.
+      predict:
+        question: Which of the two queries needs to go to the table, besides using the index?
+        options:
+          - "Only the one that asks for `Total`: the index doesn't carry it."
+          - "Both: an index is never enough."
+          - "Only the one that asks for `Id` and `CustomerId`."
+          - "Neither: SQL Server always answers them with the index."
+        explanation: |
+          The first is answered with the index alone: it has `CustomerId` (its key) and `Id` (the locator, which is the clustered primary key). The second asks for `Total`, which the index doesn't have, so for each row found SQL Server does a seek in the clustered table with that key: the `Clustered Index Seek` marked `LOOKUP` under a `Nested Loops`. That *Key Lookup* is one seek per row, and with many rows it costs more than scanning the table; that's why the optimizer only uses it when it expects few. The next lesson shows how to avoid it.
+    customer-recent:
+      title: An index for two columns
+      text: |
+        A customer's orders from a date on: the query filters by an equality (`CustomerId`) and a range (`OrderDate`). Here `Orders` has 50,000 orders. The starter code creates an index on `Status`, which the query doesn't use.
+      instructions: |
+        Create a two-column index that helps the query. The order of the columns matters.
+      hints:
+        - An index can have several columns in its key, separated by commas.
+        - The equality goes first and the range second.
+        - "The statement is `CREATE INDEX IX_Orders_CustomerId_OrderDate ON Orders (CustomerId, OrderDate);`."
+      explanation: |
+        The index sorts by `CustomerId` first and, within each customer, by `OrderDate`. With the equality on the first column the engine reaches the customer's orders, and with the range on the second it reads only the most recent ones, in order. The other way around, `(OrderDate, CustomerId)`, a customer's orders would be spread across all the dates.
+      failure: The query's plan must use an index on `Orders`.
+    quiz:
+      title: How many clustered
+      text: |
+        An `Orders` table already has its primary key as the clustered index.
+      question: How many clustered indexes can a table have?
+      options:
+        - "Only one, because rows can be stored in only one order."
+        - "One per column."
+        - "As many as you want."
+        - "None: only heaps store the rows."
+      explanation: |
+        The clustered index is the table itself, sorted by its key, and a table can't be stored sorted in two ways at once. Nonclustered indexes are the ones you can have several of.

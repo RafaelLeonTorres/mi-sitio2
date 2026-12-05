@@ -1,0 +1,266 @@
+shared:
+  minutes: 14
+  steps:
+    - id: constraints
+      kind: read
+    - id: cascade
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE TABLE Teams (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        CREATE TABLE Players (
+            Id int PRIMARY KEY,
+            TeamId int NOT NULL,
+            Name nvarchar(40) NOT NULL,
+            CONSTRAINT FK_Players_Teams FOREIGN KEY (TeamId) REFERENCES Teams (Id)
+        );
+        INSERT INTO Teams (Id, Name) VALUES (1, N'Lions'), (2, N'Tigers');
+        INSERT INTO Players (Id, TeamId, Name) VALUES (1, 1, N'Ana'), (2, 1, N'Beto'), (3, 2, N'Carla');
+        DELETE FROM Teams WHERE Id = 1;
+      solution: |
+        CREATE TABLE Teams (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        CREATE TABLE Players (
+            Id int PRIMARY KEY,
+            TeamId int NOT NULL,
+            Name nvarchar(40) NOT NULL,
+            CONSTRAINT FK_Players_Teams FOREIGN KEY (TeamId) REFERENCES Teams (Id) ON DELETE CASCADE
+        );
+        INSERT INTO Teams (Id, Name) VALUES (1, N'Lions'), (2, N'Tigers');
+        INSERT INTO Players (Id, TeamId, Name) VALUES (1, 1, N'Ana'), (2, 1, N'Beto'), (3, 2, N'Carla');
+        DELETE FROM Teams WHERE Id = 1;
+      check: table
+      verify: SELECT Id, Name FROM Players ORDER BY Id
+      cases:
+        - sample: true
+        - tables: {}
+    - id: duplicate-key
+      kind: captured
+      script: |
+        CREATE TABLE Rooms (
+            Id int NOT NULL CONSTRAINT PK_Rooms PRIMARY KEY,
+            Code nvarchar(10) NOT NULL CONSTRAINT UQ_Rooms_Code UNIQUE
+        );
+        INSERT INTO Rooms (Id, Code) VALUES (1, N'A-101');
+        INSERT INTO Rooms (Id, Code) VALUES (2, N'A-101');
+        INSERT INTO Rooms (Id, Code) VALUES (1, N'B-202');
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { number: 2627, level: 14, state: 1, line: 6, text: "Violation of UNIQUE KEY constraint 'UQ_Rooms_Code'. Cannot insert duplicate key in object 'dbo.Rooms'. The duplicate key value is (A-101)." }
+              - { text: "The statement has been terminated." }
+              - { number: 2627, level: 14, state: 1, line: 7, text: "Violation of PRIMARY KEY constraint 'PK_Rooms'. Cannot insert duplicate key in object 'dbo.Rooms'. The duplicate key value is (1)." }
+              - { text: "The statement has been terminated." }
+    - id: unique-null
+      kind: choice
+      answer: 1
+    - id: set-null
+      kind: exercise
+      level: executable
+      mode: change
+      tables: []
+      starter: |
+        CREATE TABLE Owners (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        CREATE TABLE Pets (
+            Id int PRIMARY KEY,
+            OwnerId int NULL,
+            Name nvarchar(40) NOT NULL,
+            CONSTRAINT FK_Pets_Owners FOREIGN KEY (OwnerId) REFERENCES Owners (Id)
+        );
+        INSERT INTO Owners (Id, Name) VALUES (1, N'Marta'), (2, N'Raul');
+        INSERT INTO Pets (Id, OwnerId, Name) VALUES (1, 1, N'Luna'), (2, 1, N'Nube'), (3, 2, N'Rocky');
+        DELETE FROM Owners WHERE Id = 1;
+      solution: |
+        CREATE TABLE Owners (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL);
+        CREATE TABLE Pets (
+            Id int PRIMARY KEY,
+            OwnerId int NULL,
+            Name nvarchar(40) NOT NULL,
+            CONSTRAINT FK_Pets_Owners FOREIGN KEY (OwnerId) REFERENCES Owners (Id) ON DELETE SET NULL
+        );
+        INSERT INTO Owners (Id, Name) VALUES (1, N'Marta'), (2, N'Raul');
+        INSERT INTO Pets (Id, OwnerId, Name) VALUES (1, 1, N'Luna'), (2, 1, N'Nube'), (3, 2, N'Rocky');
+        DELETE FROM Owners WHERE Id = 1;
+      check: table
+      verify: SELECT Id, Name, OwnerId FROM Pets ORDER BY Id
+      cases:
+        - sample: true
+        - tables: {}
+es:
+  slug: llaves-y-restricciones
+  title: Llaves y restricciones
+  summary: PRIMARY KEY, UNIQUE, CHECK, FOREIGN KEY y DEFAULT, cómo nombrarlas y qué pasa con las filas relacionadas al borrar.
+  steps:
+    constraints:
+      title: Reglas que vigila la base
+      text: |
+        Una **restricción** (`CONSTRAINT`) es una regla que SQL Server comprueba en cada `INSERT`, `UPDATE` y `DELETE`. Si el cambio la rompe, lo rechaza.
+
+        ```sql
+        CREATE TABLE Rooms (
+            Id int NOT NULL CONSTRAINT PK_Rooms PRIMARY KEY,
+            Code nvarchar(10) NOT NULL CONSTRAINT UQ_Rooms_Code UNIQUE,
+            Capacity int NOT NULL CONSTRAINT CK_Rooms_Capacity CHECK (Capacity > 0)
+        );
+        INSERT INTO Rooms (Id, Code, Capacity) VALUES (1, N'A-101', 30), (2, N'B-202', 12);
+        SELECT Id, Code, Capacity FROM Rooms ORDER BY Id;
+        ```
+
+        ```text
+         Id | Code  | Capacity
+        ----+-------+----------
+          1 | A-101 |       30
+          2 | B-202 |       12
+        (2 filas)
+        ```
+
+        - `PRIMARY KEY`: identifica cada fila; no se repite ni admite `NULL`. Una por tabla, de una o varias columnas.
+        - `UNIQUE`: no deja valores repetidos, pero puede haber varias en una tabla.
+        - `CHECK (condición)`: la fila debe cumplir la condición.
+        - `FOREIGN KEY ... REFERENCES`: el valor tiene que existir en la otra tabla.
+        - `DEFAULT`: el valor cuando no se da uno.
+
+        Ponles nombre con `CONSTRAINT nombre`: si no lo haces, SQL Server inventa uno con números (como `PK__Rooms__3214EC07...`) y el mensaje de error y los cambios futuros son más difíciles de leer.
+
+        Al borrar una fila a la que otras apuntan, la llave foránea decide: por omisión (`NO ACTION`) rechaza el borrado; `ON DELETE CASCADE` borra también las filas que la usan; `ON DELETE SET NULL` les pone `NULL`.
+    cascade:
+      title: Borrar en cascada
+      text: |
+        Cada jugador pertenece a un equipo. El código borra el equipo 1, pero la llave foránea no dice qué hacer con sus jugadores: el borrado se rechaza y los tres jugadores siguen ahí.
+      instructions: |
+        Cambia la llave foránea para que, al borrar un equipo, se borren también sus jugadores.
+      hints:
+        - La regla se agrega al final de la definición de la llave foránea.
+        - Es una cláusula `ON DELETE`.
+        - Termina con `REFERENCES Teams (Id) ON DELETE CASCADE`.
+      explanation: |
+        Con `ON DELETE CASCADE`, al borrar el equipo 1 se borran sus dos jugadores, y solo queda Carla. Úsalo cuando las filas hijas no tienen sentido sin la madre.
+      failure: Solo debe quedar el jugador del equipo 2.
+    duplicate-key:
+      title: Llaves repetidas
+      text: |
+        `Rooms` tiene una llave primaria sobre `Id` y una restricción `UNIQUE` sobre `Code`. El código guarda la sala 1 y luego hace dos intentos más.
+      predict:
+        question: ¿Cuáles de los dos últimos `INSERT` fallan?
+        options:
+          - Ninguno, porque son filas distintas.
+          - Solo el segundo, el del código repetido.
+          - Los dos, uno por repetir el `Code` y el otro por repetir el `Id`.
+        explanation: |
+          Los dos dan el error 2627. El segundo repite `A-101` en la restricción `UQ_Rooms_Code`, y el tercero repite el `Id` 1 en la llave primaria `PK_Rooms`. El nombre de la restricción sale en el mensaje, y por eso conviene ponérselo.
+    unique-null:
+      title: UNIQUE y los NULL
+      text: |
+        La tabla de clientes tiene `Email nvarchar(200) NULL UNIQUE`. Hay varios clientes sin correo.
+      question: ¿Cuántos clientes pueden tener el `Email` en `NULL`?
+      options:
+        - Ninguno, porque `UNIQUE` no admite `NULL`.
+        - Uno solo, porque para `UNIQUE` dos `NULL` cuentan como iguales.
+        - Todos los que quieras, porque un `NULL` nunca es igual a otro.
+      explanation: |
+        En SQL Server, una restricción `UNIQUE` admite **un** `NULL`: un segundo da el error 2627. Para permitir varios, se usa un índice único filtrado (`WHERE Email IS NOT NULL`), que verás en el módulo de índices. PostgreSQL, en cambio, permite varios.
+    set-null:
+      title: Soltar las filas relacionadas
+      text: |
+        Cada mascota puede tener dueño (`OwnerId` admite `NULL`). Al borrar a Marta, la llave foránea rechaza el borrado porque Luna y Nube apuntan a ella.
+      instructions: |
+        Cambia la llave foránea para que, al borrar un dueño, sus mascotas se queden sin dueño (`OwnerId` en `NULL`) en lugar de borrarse.
+      hints:
+        - Es una cláusula `ON DELETE`, como en el ejercicio anterior.
+        - La acción que pone `NULL` se llama `SET NULL`.
+        - Termina con `REFERENCES Owners (Id) ON DELETE SET NULL`.
+      explanation: |
+        Las mascotas se conservan y su `OwnerId` queda en `NULL`. Solo funciona si la columna admite `NULL`.
+      failure: Las mascotas de Marta deben quedar sin dueño, y no borrarse.
+en:
+  slug: keys-and-constraints
+  title: Keys and constraints
+  summary: PRIMARY KEY, UNIQUE, CHECK, FOREIGN KEY, and DEFAULT, how to name them, and what happens to related rows when deleting.
+  steps:
+    constraints:
+      title: Rules the database enforces
+      text: |
+        A **constraint** (`CONSTRAINT`) is a rule SQL Server checks on every `INSERT`, `UPDATE`, and `DELETE`. If the change breaks it, the change is rejected.
+
+        ```sql
+        CREATE TABLE Rooms (
+            Id int NOT NULL CONSTRAINT PK_Rooms PRIMARY KEY,
+            Code nvarchar(10) NOT NULL CONSTRAINT UQ_Rooms_Code UNIQUE,
+            Capacity int NOT NULL CONSTRAINT CK_Rooms_Capacity CHECK (Capacity > 0)
+        );
+        INSERT INTO Rooms (Id, Code, Capacity) VALUES (1, N'A-101', 30), (2, N'B-202', 12);
+        SELECT Id, Code, Capacity FROM Rooms ORDER BY Id;
+        ```
+
+        ```text
+         Id | Code  | Capacity
+        ----+-------+----------
+          1 | A-101 |       30
+          2 | B-202 |       12
+        (2 rows)
+        ```
+
+        - `PRIMARY KEY`: identifies each row; it doesn't repeat or admit `NULL`. One per table, of one or several columns.
+        - `UNIQUE`: doesn't allow repeated values, but a table can have several.
+        - `CHECK (condition)`: the row must meet the condition.
+        - `FOREIGN KEY ... REFERENCES`: the value has to exist in the other table.
+        - `DEFAULT`: the value when none is given.
+
+        Name them with `CONSTRAINT name`: if you don't, SQL Server makes up one with numbers (like `PK__Rooms__3214EC07...`) and the error message and future changes are harder to read.
+
+        When deleting a row that others point to, the foreign key decides: by default (`NO ACTION`) it rejects the delete; `ON DELETE CASCADE` also deletes the rows that use it; `ON DELETE SET NULL` sets them to `NULL`.
+    cascade:
+      title: Deleting in cascade
+      text: |
+        Each player belongs to a team. The code deletes team 1, but the foreign key doesn't say what to do with its players: the delete is rejected and the three players are still there.
+      instructions: |
+        Change the foreign key so that deleting a team also deletes its players.
+      hints:
+        - The rule is added at the end of the foreign key definition.
+        - It is an `ON DELETE` clause.
+        - It ends with `REFERENCES Teams (Id) ON DELETE CASCADE`.
+      explanation: |
+        With `ON DELETE CASCADE`, deleting team 1 deletes its two players, and only Carla is left. Use it when the child rows make no sense without the parent.
+      failure: Only the player of team 2 must remain.
+    duplicate-key:
+      title: Repeated keys
+      text: |
+        `Rooms` has a primary key on `Id` and a `UNIQUE` constraint on `Code`. The code saves room 1 and then makes two more attempts.
+      predict:
+        question: Which of the last two `INSERT` statements fail?
+        options:
+          - None, because they are different rows.
+          - Only the second one, the one with the repeated code.
+          - Both, one for repeating the `Code` and the other for repeating the `Id`.
+        explanation: |
+          Both give error 2627. The second repeats `A-101` in the `UQ_Rooms_Code` constraint, and the third repeats `Id` 1 in the `PK_Rooms` primary key. The constraint's name shows up in the message, which is why it's worth naming it.
+    unique-null:
+      title: UNIQUE and NULL
+      text: |
+        The customers table has `Email nvarchar(200) NULL UNIQUE`. Several customers have no email.
+      question: How many customers can have `Email` set to `NULL`?
+      options:
+        - None, because `UNIQUE` doesn't admit `NULL`.
+        - Just one, because for `UNIQUE` two `NULL` values count as equal.
+        - As many as you want, because a `NULL` is never equal to another.
+      explanation: |
+        In SQL Server, a `UNIQUE` constraint admits **one** `NULL`: a second one gives error 2627. To allow several, a filtered unique index is used (`WHERE Email IS NOT NULL`), which you'll see in the indexes module. PostgreSQL, on the other hand, allows several.
+    set-null:
+      title: Letting related rows go
+      text: |
+        Each pet can have an owner (`OwnerId` admits `NULL`). When Marta is deleted, the foreign key rejects the delete because Luna and Nube point to her.
+      instructions: |
+        Change the foreign key so that deleting an owner leaves their pets without an owner (`OwnerId` set to `NULL`) instead of deleting them.
+      hints:
+        - It is an `ON DELETE` clause, as in the previous exercise.
+        - The action that sets `NULL` is called `SET NULL`.
+        - It ends with `REFERENCES Owners (Id) ON DELETE SET NULL`.
+      explanation: |
+        The pets are kept and their `OwnerId` is left as `NULL`. It only works if the column admits `NULL`.
+      failure: Marta's pets must be left without an owner, not deleted.

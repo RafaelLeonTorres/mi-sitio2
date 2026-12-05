@@ -1,17 +1,19 @@
 ---
 title: "POO en C# moderno: encapsulación real, composición y pattern matching"
-description: "Los cuatro pilares de la programación orientada a objetos aplicados a código de producción: clases que protegen sus reglas, composición en lugar de herencias profundas, records y pattern matching en C# 12."
+seo_title: "POO en C# moderno: encapsulación y composición"
+description: "Los cuatro pilares de la POO en código de producción: clases que protegen sus reglas, composición en vez de herencia, records y pattern matching."
 lang: es
 locale: es_MX
 ref: poo-csharp-moderno
 date: 2024-07-23 18:10:00 -0600
 permalink: /blog/poo-csharp-moderno/
+last_modified_at: 2026-12-03 10:00:00 -0600
 tags: [C#, POO, Diseño]
 redirect_from:
   - /post3.html
 ---
 
-Encapsulación, abstracción, herencia y polimorfismo son el punto de partida. En código de producción importa otra cosa: que las clases protejan sus reglas y que un cambio de negocio toque pocos archivos. Este post revisa cada pilar con ejemplos de C# 12 y .NET 8.
+Encapsulación, abstracción, herencia y polimorfismo son el punto de partida. En código de producción importa otra cosa: que las clases protejan sus reglas y que un cambio de negocio toque pocos archivos. Este post revisa cada pilar con ejemplos de C# 15 y .NET 11.
 
 ## Encapsulación: proteger reglas, no esconder campos
 
@@ -66,6 +68,50 @@ public sealed record LineaReceta(string Clave, int Piezas);
 
 La regla "no se repite un medicamento" vive en un solo lugar. Si mañana cambia, cambias un método, no cada pantalla que agrega medicamentos.
 
+Cuando la regla es de una sola propiedad, no hace falta un método. Desde C# 14, la palabra clave `field` se refiere al campo que el compilador genera para la propiedad, así que puedes validar en el `set` sin declararlo a mano:
+
+```csharp
+public sealed class Medicamento
+{
+    public required string Clave { get; init; }
+
+    public int Existencia
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+        }
+    }
+}
+```
+
+`required` obliga a dar la clave al crear el objeto (`new Medicamento { Clave = "010.000.0104" }`) e `init` impide cambiarla después. La existencia sí cambia, pero nunca a un número negativo.
+
+## Objetos de valor: un tipo para cada concepto
+
+`AgregarMedicamento(string clave, int piezas)` acepta cualquier texto como clave: una cadena vacía, un folio pegado por error o la misma clave con un espacio de más, que la regla de duplicados ya no reconoce. Cuando un concepto del dominio tiene reglas, merece su propio tipo:
+
+```csharp
+public sealed record ClaveMedicamento
+{
+    public ClaveMedicamento(string valor)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(valor);
+        Valor = valor.Trim().ToUpperInvariant();
+    }
+
+    public string Valor { get; }
+
+    public override string ToString() => Valor;
+}
+
+public sealed record LineaReceta(ClaveMedicamento Clave, int Piezas);
+```
+
+Con `AgregarMedicamento(ClaveMedicamento clave, int piezas)` ya no hay forma de pasar un texto sin validar, y como el record compara por valor, `" 010.000.0104"` y `"010.000.0104"` son la misma clave para la regla de duplicados. Tampoco se pueden confundir el orden de dos argumentos que antes eran `string`. Es la idea de [Homoclave]({{ '/blog/como-funciona-homoclave/' | relative_url }}), mi librería de CURP y RFC: una `Curp` solo existe si es válida, así que el resto del programa no tiene que volver a revisarla.
+
 ## Abstracción: depender de lo que algo hace
 
 Abstraer es exponer lo esencial y ocultar el cómo. Un caso clásico es la fecha actual: si el código llama a `DateTime.Now`, no puedes probar qué pasa el día que vence una receta. Desde .NET 8 existe `TimeProvider`, una abstracción del reloj lista para inyectar:
@@ -112,6 +158,23 @@ public sealed class CalculadoraPrecio(IEnumerable<IReglaPrecio> reglas)
 
 Una regla nueva es una clase nueva; no hay que heredar de nada ni tocar las existentes. Usa herencia cuando de verdad compartes reglas e identidad (y marca como `sealed` lo que no está diseñado para heredarse).
 
+C# 14 suma otra forma de agregar comportamiento sin heredar: los miembros de extensión, que ahora incluyen propiedades además de métodos:
+
+```csharp
+public static class RecetaPresentacion
+{
+    extension(Receta receta)
+    {
+        public int DiasRestantes(DateOnly hoy) => receta.Vigencia.DayNumber - hoy.DayNumber;
+
+        public string Resumen =>
+            $"{receta.Folio}: {receta.Lineas.Count} medicamento(s), vence el {receta.Vigencia:dd/MM/yyyy}";
+    }
+}
+```
+
+`receta.Resumen` se lee como una propiedad más, pero no es parte de la clase ni puede tocar su estado privado. Úsalos para conveniencias de lectura o de presentación; una regla de negocio debe vivir dentro de la clase que la protege, no en una extensión que alguien puede olvidar llamar.
+
 ## Polimorfismo y pattern matching
 
 Polimorfismo es tratar objetos distintos a través de una misma interfaz y que cada uno responda con su propia implementación. En C# moderno tienes dos herramientas, y conviene elegir según qué va a cambiar más:
@@ -120,7 +183,7 @@ Polimorfismo es tratar objetos distintos a través de una misma interfaz y que c
 - **Pattern matching sobre una jerarquía cerrada:** cuando los tipos son estables y lo que crece son las operaciones.
 
 ```csharp
-public abstract record Pago(decimal Monto);
+public closed record Pago(decimal Monto);
 public sealed record PagoEfectivo(decimal Monto) : Pago(Monto);
 public sealed record PagoTarjeta(decimal Monto, string Ultimos4) : Pago(Monto);
 public sealed record PagoTransferencia(decimal Monto, string Referencia) : Pago(Monto);
@@ -131,11 +194,12 @@ public static string Describir(Pago pago) => pago switch
     PagoEfectivo                      => "Efectivo",
     PagoTarjeta t                     => $"Tarjeta terminación {t.Ultimos4}",
     PagoTransferencia t               => $"Transferencia {t.Referencia}",
-    _ => throw new ArgumentOutOfRangeException(nameof(pago))
 };
 ```
 
-El `switch` concentra la decisión en un solo lugar en vez de repartir `if (pago is ...)` por todo el código.
+El `switch` concentra la decisión en un solo lugar en vez de repartir `if (pago is ...)` por todo el código. La palabra `closed` (C# 15) es lo que lo vuelve seguro: los hijos directos de `Pago` solo pueden declararse en el mismo ensamblado, así que el compilador conoce todos los casos. Con un `abstract record` hacía falta un brazo `_ => throw`, y un tipo de pago nuevo fallaba hasta producción; con `closed`, si mañana agregas `PagoVales`, cada `switch` que no lo contemple marca el aviso CS8509 al compilar y dice qué caso falta.
+
+Para juntar tipos que no comparten una clase base (uno puede venir de otro paquete), C# 15 tiene uniones; las explico en [las novedades de .NET 11]({{ '/blog/novedades-dotnet-11/' | relative_url }}).
 
 ## Records: igualdad por valor e inmutabilidad
 
@@ -161,6 +225,7 @@ Dos advertencias:
 | `class` | Tiene identidad y ciclo de vida | `Receta`, `Pedido` |
 | `record` | Es un valor o un mensaje: dos instancias con los mismos datos son iguales | DTOs, eventos, `LineaReceta` |
 | `record struct` | Es un valor pequeño y muy usado | Coordenadas, rangos de fechas |
+| `closed record` | Es una familia fija de casos que el compilador debe conocer | `Pago`, estados de un pedido |
 
 ## Errores comunes
 
@@ -168,4 +233,6 @@ Dos advertencias:
 - Herencia solo para reutilizar código; para eso está la composición.
 - Campos `protected` que exponen el estado interno a todas las clases hijas.
 - Preguntar el tipo con `is` en muchos lugares en vez de usar polimorfismo o un `switch` centralizado.
+- Un `switch` con `_ => throw` sobre una jerarquía que podría ser `closed`: el caso olvidado aparece en producción y no al compilar.
+- Cadenas y números sueltos donde hay un concepto con reglas (una clave, un folio, un monto): nada impide pasarlos sin validar o en el orden equivocado.
 - Clases estáticas tipo `Utils` que concentran reglas de negocio lejos de los datos que protegen.

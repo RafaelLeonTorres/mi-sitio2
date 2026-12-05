@@ -1,0 +1,69 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: optimization
+  difficulty: easy
+  tables: [customers]
+  check: index
+  query: |
+    SELECT id, name, city
+    FROM customers
+    WHERE lower(email) = 'cliente4217@example.com';
+  plan:
+    - { kind: index, table: customers }
+  starter: |
+    CREATE INDEX customers_email_idx ON customers (email);
+  solution: |
+    CREATE INDEX customers_lower_email_idx ON customers (lower(email));
+  cases:
+    - sample: true
+      generate: [many_customers]
+      explain: true
+
+es:
+  slug: indice-de-una-expresion
+  title: El índice de una expresión
+  summary: Indexar `lower(email)` para que una búsqueda sin mayúsculas use el índice.
+  statement: >-
+    La búsqueda de clientes compara el correo sin distinguir mayúsculas, con `lower(email)`, y lee
+    los 20,000 clientes para encontrar uno. El código inicial crea un índice en `email` que la
+    consulta no usa. Escribe el `CREATE INDEX` que sí le sirva. La consulta no se cambia: debe dar lo
+    mismo y su plan debe usar tu índice.
+  hints:
+    - >-
+      El índice en `email` no sirve para `lower(email)`: la consulta busca un valor calculado.
+    - >-
+      En PostgreSQL, un índice puede guardar el resultado de una expresión, no solo columnas.
+    - >-
+      `CREATE INDEX customers_lower_email_idx ON customers (lower(email));`
+  explanation: >-
+    Un índice en `email` guarda los correos como están, y la consulta no busca `email`: busca
+    `lower(email)`, un valor que ese índice no tiene. PostgreSQL permite indexar el resultado de una
+    expresión: `CREATE INDEX ... ON customers (lower(email))` guarda cada correo ya en minúsculas, y el
+    planeador lo usa cuando la consulta escribe exactamente la misma expresión. La función tiene que
+    ser inmutable (siempre da lo mismo con los mismos argumentos), como `lower`. Si además los correos
+    no se deben repetir sin importar mayúsculas, el mismo índice puede ser `UNIQUE`.
+
+en:
+  slug: expression-index
+  title: An index on an expression
+  summary: Index `lower(email)` so a case-insensitive search uses the index.
+  statement: >-
+    The customer search compares the email without case sensitivity, with `lower(email)`, and reads
+    all 20,000 customers to find one. The starting code creates an index on `email` that the query
+    doesn't use. Write the `CREATE INDEX` that does help it. The query doesn't change: it must return
+    the same thing and its plan must use your index.
+  hints:
+    - >-
+      The index on `email` is no help for `lower(email)`: the query searches for a computed value.
+    - >-
+      In PostgreSQL, an index can store the result of an expression, not just columns.
+    - >-
+      `CREATE INDEX customers_lower_email_idx ON customers (lower(email));`
+  explanation: >-
+    An index on `email` stores the emails as they are, and the query doesn't search for `email`: it
+    searches for `lower(email)`, a value that index doesn't have. PostgreSQL lets you index the result
+    of an expression: `CREATE INDEX ... ON customers (lower(email))` stores each email already in
+    lowercase, and the planner uses it when the query writes exactly the same expression. The
+    function has to be immutable (always the same result for the same arguments), like `lower`. If
+    emails also mustn't repeat regardless of case, the same index can be `UNIQUE`.

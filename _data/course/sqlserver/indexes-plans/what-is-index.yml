@@ -1,0 +1,324 @@
+shared:
+  minutes: 14
+  steps:
+    - id: index
+      kind: read
+    - id: by-day
+      kind: exercise
+      level: concept
+      mode: plan
+      tables: [Orders]
+      starter: |
+        CREATE INDEX IX_Orders_Status ON Orders (Status);
+      solution: |
+        CREATE INDEX IX_Orders_OrderDate ON Orders (OrderDate);
+      check: index
+      query: |
+        SELECT Id, Total
+        FROM Orders
+        WHERE OrderDate >= '2023-03-01' AND OrderDate < '2023-03-02';
+      plan:
+        - { kind: index, table: Orders }
+      cases:
+        - sample: true
+          generate: [orders]
+          explain: true
+    - id: scan-or-seek
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Clustered Index Scan(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), WHERE:([CourseDb].[dbo].[Orders].[CustomerId]=CONVERT_IMPLICIT(int,[@1],0)))"]
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Total FROM Orders WHERE CustomerId = 42;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Nested Loops(Inner Join, OUTER REFERENCES:([CourseDb].[dbo].[Orders].[Id]))"]
+                  - ["       |--Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[IX_Orders_CustomerId]), SEEK:([CourseDb].[dbo].[Orders].[CustomerId]=(42)) ORDERED FORWARD)"]
+                  - ["       |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Orders].[PK_Orders]), SEEK:([CourseDb].[dbo].[Orders].[Id]=[CourseDb].[dbo].[Orders].[Id]) LOOKUP ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: pages-read
+      kind: captured
+      script: |
+        CREATE TABLE Orders (
+            Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
+            CustomerId int NOT NULL,
+            OrderDate datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Total decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Orders (Id, CustomerId, OrderDate, Status, Total)
+        SELECT value, 1 + (value * 7919) % 5000, DATEADD(SECOND, value * 4313, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value > 49800 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + ((value * 7907) % 90000) / 100.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 50000);
+        GO
+        SET STATISTICS IO ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+        SET STATISTICS IO OFF;
+        GO
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        GO
+        SET STATISTICS IO ON;
+        GO
+        SELECT Id, Total FROM Orders WHERE CustomerId = 42;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [4839, "129.73"]
+                  - [9839, "379.73"]
+                  - [14839, "629.73"]
+                  - [19839, "879.73"]
+                  - [24839, "229.73"]
+                  - [29839, "479.73"]
+                  - [34839, "729.73"]
+                  - [39839, "79.73"]
+                  - [44839, "329.73"]
+                  - [49839, "579.73"]
+            messages:
+              - { text: "Table 'Orders'. Scan count 1, logical reads 325, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0." }
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Total]
+                rows:
+                  - [4839, "129.73"]
+                  - [9839, "379.73"]
+                  - [14839, "629.73"]
+                  - [19839, "879.73"]
+                  - [24839, "229.73"]
+                  - [29839, "479.73"]
+                  - [34839, "729.73"]
+                  - [39839, "79.73"]
+                  - [44839, "329.73"]
+                  - [49839, "579.73"]
+            messages:
+              - { text: "Table 'Orders'. Scan count 1, logical reads 22, physical reads 0, page server reads 0, read-ahead reads 0, page server read-ahead reads 0, lob logical reads 0, lob physical reads 0, lob page server reads 0, lob read-ahead reads 0, lob page server read-ahead reads 0." }
+    - id: cost
+      kind: choice
+      answer: 1
+es:
+  slug: que-es-un-indice
+  title: Qué es un índice
+  summary: Cómo un índice evita recorrer toda la tabla, cómo se ve en un plan y lo que cuesta.
+  steps:
+    index:
+      title: Un atajo hacia las filas
+      text: |
+        Sin ayuda, para encontrar las filas de un cliente SQL Server tiene que leer **la tabla completa** y quedarse con las que cumplen la condición: un **recorrido** (*scan*). Un **índice** es una estructura aparte, ordenada por una o más columnas, que lleva directo a las filas buscadas: una **búsqueda** (*seek*). Es como el índice de un libro: buscas el tema y vas a la página, en lugar de leer todas.
+
+        Por dentro, un índice es un árbol (un *B-tree*) hecho de páginas de 8 KB. Como está ordenado, sirve para tres cosas:
+
+        - **Igualdades:** `WHERE CustomerId = 42`.
+        - **Rangos:** `WHERE OrderDate >= '2023-03-01' AND OrderDate < '2023-03-02'`.
+        - **Ordenar sin ordenar:** si las filas ya salen en orden, `ORDER BY` no necesita un paso aparte.
+
+        La llave primaria de `Orders` ya trae su índice. Crear otro es una sola instrucción:
+
+        ```tsql
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        ```
+
+        Esta lección es de nivel mixto. El ejercicio es de **concepto**: corre con PostgreSQL en tu navegador, que comparte la idea de índice y de plan con SQL Server, y revisa el plan de la consulta. Los dos pasos siguientes son **capturados**: muestran lo que dijo un SQL Server de verdad, con su versión.
+    by-day:
+      title: Los pedidos de un día
+      text: |
+        Aquí `Orders` tiene 50,000 pedidos. La consulta revisada pide los de un solo día, unos veinte. El código inicial crea un índice, pero no sobre la columna que la consulta filtra. Al ejecutar y enviar verás el plan de la consulta.
+      instructions: |
+        Crea un índice que le sirva a esa consulta.
+      hints:
+        - La consulta filtra por una columna de fecha.
+        - El índice va sobre `OrderDate`, no sobre `Status`.
+        - "La instrucción es `CREATE INDEX IX_Orders_OrderDate ON Orders (OrderDate);`."
+      explanation: |
+        El índice guarda las fechas en orden, así que un rango de un día es un tramo seguido: el motor entra por el principio del tramo y lee solo esas filas, en lugar de los 50,000 pedidos. Un índice sobre `Status` no ayuda: la consulta no filtra por esa columna.
+      failure: El plan de la consulta debe usar un índice sobre `Orders`.
+    scan-or-seek:
+      title: Del recorrido a la búsqueda
+      text: |
+        Ahora, con un SQL Server real. El script crea `Orders` con 50,000 pedidos (`GENERATE_SERIES` es de SQL Server 2022) y le pide a SQL Server el **plan estimado** de la misma consulta antes y después de crear el índice. `SET SHOWPLAN_TEXT ON` hace que SQL Server **no ejecute** las consultas: solo devuelve su plan, en texto, y por eso tiene que ir solo en su lote (las líneas `GO`). Léelo de abajo hacia arriba y de adentro hacia afuera: cada renglón con `|--` es un operador, y los de más a la derecha le dan sus filas al de arriba.
+
+        Un detalle de lo que verás: el nombre de la base de datos sale como `CourseDb`. Es un nombre fijo, para que la salida no cambie en cada corrida.
+      predict:
+        question: ¿Qué cambia en el plan después de crear el índice?
+        options:
+          - "El recorrido de la tabla completa (`Clustered Index Scan`) se reemplaza por una búsqueda en el índice nuevo (`Index Seek`), más una búsqueda en la tabla por cada fila encontrada."
+          - "Nada: SQL Server sigue recorriendo la tabla, porque `Orders` ya tiene una llave primaria."
+          - "El plan desaparece, porque con un índice ya no hace falta un plan."
+          - "La consulta pasa a leer el índice completo, de principio a fin."
+        explanation: |
+          El plan de antes es un `Clustered Index Scan`: la tabla misma (la llave primaria) leída completa, con la condición aplicada a cada fila. El de después usa `Index Seek` sobre `IX_Orders_CustomerId`, que va directo a las filas del cliente 42, y un `Clustered Index Seek` marcado como `LOOKUP` que va a buscar a la tabla las columnas que el índice no trae (`Total`). Esa segunda búsqueda por fila se llama *Key Lookup* y es el tema de dos lecciones más adelante. Las dos consultas piden lo mismo y dan el mismo resultado: cambia solo la forma de llegar.
+    pages-read:
+      title: Cuántas páginas lee
+      text: |
+        El plan dice cómo; `SET STATISTICS IO ON` dice **cuánto**. Después de cada consulta, SQL Server escribe un mensaje con las páginas (de 8 KB) que leyó: las *lecturas lógicas* (*logical reads*), que cuentan todas las páginas que el motor tocó, vengan de memoria o de disco. Es la medida que más se usa para comparar dos formas de escribir una consulta, porque no depende de qué tan rápida sea la máquina ni de si el servidor estaba ocupado.
+
+        Esta vez las consultas sí se ejecutan. Compara los mensajes de la primera y de la segunda.
+      predict:
+        question: La consulta sin índice lee 325 páginas, toda la tabla. ¿Cuántas lee con el índice?
+        options:
+          - "Más o menos lo mismo, unas 325."
+          - "Muchas menos, unas 22."
+          - "Exactamente una."
+          - "Ninguna, porque el índice ya está en memoria."
+        explanation: |
+          Lee 22 páginas: unas pocas del índice para llegar al cliente 42 y las de la tabla donde viven sus 10 pedidos (una búsqueda por cada uno). Una lectura lógica cuenta una página aunque ya esté en memoria, así que "ya está en memoria" no la vuelve cero. De 325 a 22 es leer cerca de 15 veces menos, en una tabla de solo 50,000 filas: con millones de filas la diferencia es mayor. Los demás datos del mensaje (lecturas físicas, *read-ahead*) dependen de qué había en memoria, y por eso en este curso solo se comparan las lecturas lógicas.
+    cost:
+      title: No es gratis
+      text: |
+        Alguien propone crear un índice en cada columna de `Orders`.
+      question: ¿Cuál es el costo principal?
+      options:
+        - "Las consultas `SELECT` dejan de funcionar."
+        - "Cada `INSERT`, `UPDATE` y `DELETE` tiene que mantener también los índices, y los índices ocupan espacio."
+        - "SQL Server solo permite un índice por tabla."
+        - "Ninguno: los índices son gratuitos."
+      explanation: |
+        Cada índice es una copia ordenada de parte de la tabla, y toda escritura la actualiza. Por eso se crean para las consultas que lo necesitan, y se comprueba en el plan que de verdad se usen. Las otras opciones son falsas: los `SELECT` siguen funcionando (y se aceleran), una tabla admite muchos índices y sí tienen costo.
+en:
+  slug: what-is-an-index
+  title: What an index is
+  summary: How an index avoids reading the whole table, what it looks like in a plan, and what it costs.
+  steps:
+    index:
+      title: A shortcut to the rows
+      text: |
+        Without help, to find a customer's rows SQL Server has to read **the whole table** and keep the ones that match the condition: a **scan**. An **index** is a separate structure, sorted by one or more columns, that leads straight to the rows you want: a **seek**. It's like a book's index: you look up the topic and go to the page instead of reading every page.
+
+        Inside, an index is a tree (a *B-tree*) made of 8 KB pages. Because it's sorted, it helps with three things:
+
+        - **Equality:** `WHERE CustomerId = 42`.
+        - **Ranges:** `WHERE OrderDate >= '2023-03-01' AND OrderDate < '2023-03-02'`.
+        - **Sorting without sorting:** if the rows already come out in order, `ORDER BY` needs no step of its own.
+
+        The primary key of `Orders` already comes with its index. Creating another is a single statement:
+
+        ```tsql
+        CREATE INDEX IX_Orders_CustomerId ON Orders (CustomerId);
+        ```
+
+        This lesson is mixed level. The exercise is a **concept** one: it runs on PostgreSQL in your browser, which shares the idea of index and plan with SQL Server, and checks the query's plan. The next two steps are **captured**: they show what a real SQL Server said, with its version.
+    by-day:
+      title: One day's orders
+      text: |
+        Here `Orders` has 50,000 orders. The checked query asks for those of a single day, about twenty. The starter code creates an index, but not on the column the query filters by. When you run and submit you'll see the query's plan.
+      instructions: |
+        Create an index that helps that query.
+      hints:
+        - The query filters by a date column.
+        - The index goes on `OrderDate`, not on `Status`.
+        - "The statement is `CREATE INDEX IX_Orders_OrderDate ON Orders (OrderDate);`."
+      explanation: |
+        The index keeps the dates in order, so a one-day range is a contiguous stretch: the engine enters at the start of the stretch and reads only those rows, instead of all 50,000 orders. An index on `Status` doesn't help: the query doesn't filter by that column.
+      failure: The query's plan must use an index on `Orders`.
+    scan-or-seek:
+      title: From a scan to a seek
+      text: |
+        Now, with a real SQL Server. The script creates `Orders` with 50,000 orders (`GENERATE_SERIES` is from SQL Server 2022) and asks SQL Server for the **estimated plan** of the same query before and after creating the index. `SET SHOWPLAN_TEXT ON` makes SQL Server **not run** the queries: it only returns their plan, as text, which is why it has to be alone in its batch (the `GO` lines). Read it from the bottom up and from the inside out: each line with `|--` is an operator, and the ones further right hand their rows to the one above.
+
+        One detail in what you'll see: the database name comes out as `CourseDb`. It's a fixed name, so the output doesn't change on every run.
+      predict:
+        question: What changes in the plan after the index is created?
+        options:
+          - "The scan of the whole table (`Clustered Index Scan`) is replaced by a seek in the new index (`Index Seek`), plus a seek in the table for each row found."
+          - "Nothing: SQL Server keeps scanning the table, because `Orders` already has a primary key."
+          - "The plan disappears, because with an index you no longer need a plan."
+          - "The query now reads the whole index, from start to end."
+        explanation: |
+          The plan from before is a `Clustered Index Scan`: the table itself (the primary key) read in full, with the condition applied to each row. The one after uses an `Index Seek` on `IX_Orders_CustomerId`, which goes straight to customer 42's rows, and a `Clustered Index Seek` marked `LOOKUP` that goes to the table for the columns the index doesn't carry (`Total`). That second seek per row is called a *Key Lookup*, and it's the topic two lessons from now. Both queries ask for the same thing and give the same result: only the way of getting there changes.
+    pages-read:
+      title: How many pages it reads
+      text: |
+        The plan says how; `SET STATISTICS IO ON` says **how much**. After each query, SQL Server writes a message with the pages (8 KB each) it read: the *logical reads*, which count every page the engine touched, whether it came from memory or from disk. It's the measure most used to compare two ways of writing a query, because it doesn't depend on how fast the machine is or whether the server was busy.
+
+        This time the queries do run. Compare the messages from the first and the second.
+      predict:
+        question: The query without the index reads 325 pages, the whole table. How many does it read with the index?
+        options:
+          - "About the same, around 325."
+          - "Far fewer, around 22."
+          - "Exactly one."
+          - "None, because the index is already in memory."
+        explanation: |
+          It reads 22 pages: a few from the index to reach customer 42, and the ones in the table where their 10 orders live (one seek for each). A logical read counts a page even if it's already in memory, so "it's already in memory" doesn't make it zero. Going from 325 to 22 is reading about 15 times less, on a table of only 50,000 rows: with millions of rows the gap is bigger. The other data in the message (physical reads, *read-ahead*) depend on what was in memory, which is why this course compares only logical reads.
+    cost:
+      title: It isn't free
+      text: |
+        Someone suggests creating an index on every column of `Orders`.
+      question: What's the main cost?
+      options:
+        - "`SELECT` queries stop working."
+        - "Every `INSERT`, `UPDATE`, and `DELETE` also has to maintain the indexes, and indexes take space."
+        - "SQL Server allows only one index per table."
+        - "None: indexes are free."
+      explanation: |
+        Each index is a sorted copy of part of the table, and every write updates it. That's why you create them for the queries that need them, and check in the plan that they're really used. The other options are false: `SELECT` keeps working (and gets faster), a table allows many indexes, and they do have a cost.

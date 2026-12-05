@@ -1,0 +1,306 @@
+shared:
+  minutes: 14
+  steps:
+    - id: temp
+      kind: read
+    - id: pending
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Save in #Pending the Id and Total of the orders with status pending,
+        -- and then show what #Pending has, ordered by Id.
+      solution: |
+        SELECT Id, Total INTO #Pending FROM Orders WHERE Status = 'pending';
+        SELECT Id, Total FROM #Pending ORDER BY Id;
+      check: rows
+      ordered: true
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status, Total]
+              rows: [[1, pending, 10], [2, shipped, 20], [3, pending, 30]]
+    - id: spent
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Customers, Orders]
+      starter: |
+        SELECT CustomerId, SUM(Total) AS Spent INTO #Spent FROM Orders GROUP BY CustomerId;
+      solution: |
+        SELECT CustomerId, SUM(Total) AS Spent INTO #Spent FROM Orders GROUP BY CustomerId;
+        SELECT c.Name, s.Spent
+        FROM Customers AS c
+        INNER JOIN #Spent AS s ON s.CustomerId = c.Id
+        ORDER BY c.Name;
+      check: rows
+      ordered: true
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, Name]
+              rows: [[1, Beto], [2, Ana], [3, Carla]]
+            Orders:
+              columns: [Id, CustomerId, Total]
+              rows: [[10, 1, 100], [11, 1, 50], [12, 2, 70]]
+    - id: totals
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders, OrderLines]
+      starter: |
+        SELECT OrderId, SUM(Quantity * UnitPrice) AS Total
+        INTO #Totals
+        FROM OrderLines
+        GROUP BY OrderId;
+      solution: |
+        SELECT OrderId, SUM(Quantity * UnitPrice) AS Total
+        INTO #Totals
+        FROM OrderLines
+        GROUP BY OrderId;
+        UPDATE o
+        SET o.Total = t.Total
+        FROM Orders AS o
+        INNER JOIN #Totals AS t ON t.OrderId = o.Id;
+      check: table
+      verify: SELECT Id, Total FROM Orders ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Total]
+              rows: [[1, 999], [2, 5]]
+            OrderLines:
+              columns: [OrderId, LineNumber, Quantity, UnitPrice]
+              rows: [[1, 1, 2, 10], [1, 2, 1, 5], [2, 1, 3, 4]]
+    - id: scope
+      kind: captured
+      script: |
+        CREATE TABLE #Seen (Id int);
+        DECLARE @Seen TABLE (Id int);
+        INSERT INTO #Seen (Id) VALUES (1);
+        INSERT INTO @Seen (Id) VALUES (1);
+        GO
+        SELECT Id FROM #Seen;
+        GO
+        SELECT Id FROM @Seen;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id]
+                rows:
+                  - [1]
+            messages: []
+          - results: []
+            messages:
+              - { number: 1087, level: 15, state: 2, line: 1, text: "Must declare the table variable \"@Seen\"." }
+    - id: which
+      kind: choice
+      answer: 1
+es:
+  slug: tablas-temporales-y-variables-de-tabla
+  title: Tablas temporales y variables de tabla
+  summary: Guardar resultados intermedios en una tabla temporal (#) o en una variable de tabla (@), y cuánto vive cada una.
+  steps:
+    temp:
+      title: Una tabla para un rato
+      text: |
+        Una **tabla temporal** se llama con `#` al principio. Se crea en `tempdb`, solo la ve la sesión que la creó, y desaparece al cerrarse la sesión (o con `DROP TABLE`). Con `SELECT ... INTO #nombre` se crea y se llena en un paso, con las columnas del `SELECT`:
+
+        ```sql
+        SELECT Id, Total
+        INTO #BigOrders
+        FROM Orders
+        WHERE Total > 100;
+        SELECT Id, Total FROM #BigOrders ORDER BY Id;
+        ```
+
+        ```text
+         Id  | Total
+        -----+--------
+         101 | 518.00
+         102 | 189.00
+         104 | 449.00
+         105 | 658.00
+        (4 filas)
+        ```
+
+        - `#t`: **local**, de la sesión. Con `##t` es **global** y la ven todas las sesiones hasta que se cierra la última que la usa.
+        - `@t`, una **variable de tabla** (`DECLARE @t TABLE (...)`): vive solo mientras corre el lote en que se declara. Se ve en el último paso de esta lección.
+
+        Sirven para guardar un resultado intermedio y usarlo varias veces, o para partir una consulta larga en pasos.
+    pending:
+      title: Guardar y consultar
+      starter: |
+        -- Guarda en #Pending el Id y el Total de los pedidos con estado pending,
+        -- y luego muestra lo que tiene #Pending, ordenado por Id.
+      text: |
+        Con `SELECT ... INTO` la tabla temporal se crea con las columnas y los tipos del `SELECT`.
+      differences: |
+        En el navegador, `#Pending` se guarda como una tabla común dentro de la base de cada ejecución (que se descarta al terminar), no en `tempdb`. Las variables de tabla (`@t`) no corren aquí: el paso capturado final las muestra con la salida de SQL Server.
+      instructions: |
+        Guarda en `#Pending` el `Id` y el `Total` de los pedidos con `Status` igual a `pending`, y luego muestra lo que tiene `#Pending`, ordenado por `Id`.
+      hints:
+        - Empieza con `SELECT Id, Total INTO #Pending FROM Orders`.
+        - Filtra con `WHERE Status = 'pending'`.
+        - Termina la primera instrucción con `;` y escribe `SELECT Id, Total FROM #Pending ORDER BY Id;`.
+      explanation: |
+        La tabla temporal tiene los pedidos pendientes. El segundo `SELECT` la consulta como a cualquier tabla.
+      failure: Debe mostrar los pedidos pendientes que guardaste en #Pending.
+    spent:
+      title: Un resumen para unir después
+      text: |
+        La primera instrucción ya resume lo que ha gastado cada cliente en `#Spent`, una fila por cliente.
+      instructions: |
+        Consulta `#Spent` unida con `Customers` para mostrar el nombre del cliente (`Name`) y lo que gastó (`Spent`), ordenados por nombre.
+      hints:
+        - Une `Customers AS c` con `#Spent AS s` por `s.CustomerId = c.Id`.
+        - Pide `c.Name, s.Spent`.
+        - Termina con `ORDER BY c.Name;`.
+      explanation: |
+        Una tabla temporal se une como cualquier otra. Los clientes sin pedidos no salen porque no tienen fila en `#Spent`.
+      failure: Cada cliente con pedidos y lo que gastó, ordenados por nombre.
+    totals:
+      title: Recalcular con una tabla de apoyo
+      text: |
+        `#Totals` guarda el total real de cada pedido, a partir de sus renglones. Falta usarla para corregir `Orders.Total`.
+      instructions: |
+        Escribe un `UPDATE` con `JOIN` que ponga en `Orders.Total` el `Total` de `#Totals` de su pedido.
+      hints:
+        - Usa `UPDATE o SET o.Total = t.Total`.
+        - Después, `FROM Orders AS o INNER JOIN #Totals AS t ...`.
+        - La condición es `ON t.OrderId = o.Id`.
+      explanation: |
+        Primero se calcula una vez el total de cada pedido y luego se aplica en un solo `UPDATE`. Los pedidos sin renglones no tienen fila en `#Totals` y no se tocan.
+      failure: Cada pedido con renglones debe quedar con la suma de sus renglones.
+    scope:
+      title: Cuánto vive cada una
+      text: |
+        El código crea una tabla temporal `#Seen` y una variable de tabla `@Seen`, guarda una fila en cada una, y luego las consulta en **lotes distintos**, separados por `GO`.
+      predict:
+        question: ¿Qué pasa en los dos últimos lotes?
+        options:
+          - Los dos devuelven la fila.
+          - El de `#Seen` devuelve la fila, y el de `@Seen` da un error.
+          - Los dos dan un error.
+        explanation: |
+          `#Seen` vive en la sesión y sobrevive al `GO`. `@Seen` solo existe dentro del lote donde se declaró: en el siguiente, SQL Server da el error 1087 («Must declare the table variable»).
+    which:
+      title: ¿Temporal o variable?
+      text: |
+        Un proceso guarda un millón de filas intermedias y las consulta varias veces, con filtros distintos.
+      question: ¿Qué conviene usar?
+      options:
+        - Una variable de tabla, porque es más ligera.
+        - Una tabla temporal, porque tiene estadísticas y admite índices.
+        - Una variable de tabla, porque se conserva entre lotes.
+      explanation: |
+        Con muchas filas, una tabla temporal permite que el optimizador conozca la distribución de los datos y que le pongas los índices que quieras. Una variable de tabla es buena para pocas filas y para conjuntos que no se vuelven a consultar.
+en:
+  slug: temporary-tables-and-table-variables
+  title: Temporary tables and table variables
+  summary: Save intermediate results in a temporary table (#) or a table variable (@), and how long each one lives.
+  steps:
+    temp:
+      title: A table for a while
+      text: |
+        A **temporary table** is named with a `#` at the beginning. It is created in `tempdb`, only the session that created it sees it, and it disappears when the session closes (or with `DROP TABLE`). `SELECT ... INTO #name` creates and fills it in one step, with the columns of the `SELECT`:
+
+        ```sql
+        SELECT Id, Total
+        INTO #BigOrders
+        FROM Orders
+        WHERE Total > 100;
+        SELECT Id, Total FROM #BigOrders ORDER BY Id;
+        ```
+
+        ```text
+         Id  | Total
+        -----+--------
+         101 | 518.00
+         102 | 189.00
+         104 | 449.00
+         105 | 658.00
+        (4 rows)
+        ```
+
+        - `#t`: **local**, to the session. With `##t` it is **global** and every session sees it until the last one using it closes.
+        - `@t`, a **table variable** (`DECLARE @t TABLE (...)`): it lives only while the batch where it is declared runs. You'll see it in the last step of this lesson.
+
+        They're useful to save an intermediate result and use it several times, or to split a long query into steps.
+    pending:
+      title: Save and query
+      starter: |
+        -- Save in #Pending the Id and Total of the orders with status pending,
+        -- and then show what #Pending has, ordered by Id.
+      text: |
+        With `SELECT ... INTO` the temporary table is created with the columns and types of the `SELECT`.
+      differences: |
+        In the browser, `#Pending` is stored as a regular table inside each run's database (which is discarded when it ends), not in `tempdb`. Table variables (`@t`) don't run here: the final captured step shows them with SQL Server's output.
+      instructions: |
+        Save in `#Pending` the `Id` and `Total` of the orders with `Status` equal to `pending`, and then show what `#Pending` has, ordered by `Id`.
+      hints:
+        - Start with `SELECT Id, Total INTO #Pending FROM Orders`.
+        - Filter with `WHERE Status = 'pending'`.
+        - End the first statement with `;` and write `SELECT Id, Total FROM #Pending ORDER BY Id;`.
+      explanation: |
+        The temporary table has the pending orders. The second `SELECT` queries it like any table.
+      failure: It must show the pending orders you saved in #Pending.
+    spent:
+      title: A summary to join later
+      text: |
+        The first statement already summarizes what each customer has spent in `#Spent`, one row per customer.
+      instructions: |
+        Query `#Spent` joined with `Customers` to show the customer's name (`Name`) and what they spent (`Spent`), ordered by name.
+      hints:
+        - Join `Customers AS c` with `#Spent AS s` through `s.CustomerId = c.Id`.
+        - Ask for `c.Name, s.Spent`.
+        - End with `ORDER BY c.Name;`.
+      explanation: |
+        A temporary table is joined like any other. Customers without orders don't appear because they have no row in `#Spent`.
+      failure: Each customer with orders and what they spent, ordered by name.
+    totals:
+      title: Recalculating with a helper table
+      text: |
+        `#Totals` stores the real total of each order, from its lines. It remains to use it to correct `Orders.Total`.
+      instructions: |
+        Write an `UPDATE` with `JOIN` that sets `Orders.Total` to the `Total` of `#Totals` for its order.
+      hints:
+        - Use `UPDATE o SET o.Total = t.Total`.
+        - Then, `FROM Orders AS o INNER JOIN #Totals AS t ...`.
+        - The condition is `ON t.OrderId = o.Id`.
+      explanation: |
+        The total of each order is calculated once and then applied in a single `UPDATE`. Orders without lines have no row in `#Totals` and aren't touched.
+      failure: Each order with lines must end up with the sum of its lines.
+    scope:
+      title: How long each one lives
+      text: |
+        The code creates a temporary table `#Seen` and a table variable `@Seen`, saves a row in each, and then queries them in **different batches**, separated by `GO`.
+      predict:
+        question: What happens in the last two batches?
+        options:
+          - Both return the row.
+          - The `#Seen` one returns the row, and the `@Seen` one gives an error.
+          - Both give an error.
+        explanation: |
+          `#Seen` lives in the session and survives the `GO`. `@Seen` only exists inside the batch where it was declared: in the next one, SQL Server gives error 1087 ("Must declare the table variable").
+    which:
+      title: Temporary or variable?
+      text: |
+        A process saves a million intermediate rows and queries them several times, with different filters.
+      question: Which one should you use?
+      options:
+        - A table variable, because it is lighter.
+        - A temporary table, because it has statistics and admits indexes.
+        - A table variable, because it is kept between batches.
+      explanation: |
+        With many rows, a temporary table lets the optimizer know the distribution of the data and lets you add the indexes you want. A table variable is good for few rows and for sets that aren't queried again.

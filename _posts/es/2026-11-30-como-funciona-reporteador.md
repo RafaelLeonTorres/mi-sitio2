@@ -1,16 +1,26 @@
 ---
 title: "Cómo funciona Reporteador: reportes en PDF y Excel con .NET 11, Angular 22 y PostgreSQL"
-description: "Recorrido por un proyecto de portafolio: un solo motor para la vista previa, el PDF y el Excel, SQL que no se puede inyectar, porcentajes que no se promedian, fórmulas SUBTOTAL y gráficas nativas con Open XML, y lo que pesa etiquetar un PDF."
+seo_title: "Cómo funciona Reporteador: PDF y Excel en .NET"
+description: "Reportes en PDF y Excel desde un mismo motor: SQL que no se puede inyectar, porcentajes que no se promedian, fórmulas SUBTOTAL y gráficas nativas."
 lang: es
 locale: es_MX
 ref: como-funciona-reporteador
 date: 2026-11-30 08:00:00 -0600
 permalink: /blog/como-funciona-reporteador/
+image: /assets/img/blog/reporteador/og-es.png
 tags: [.NET, Angular, PostgreSQL, Docker, Excel, PDF]
 repo: https://github.com/RafaelLeonTorres/reporteador
 ---
 
 [Reporteador](https://github.com/RafaelLeonTorres/reporteador) deja diseñar un reporte sobre las ventas de una distribuidora (qué columnas, qué filtros, cómo agrupar, qué gráfica), verlo en pantalla y descargarlo en **PDF** o en **Excel**. Los datos son inventados, pero el problema es el de cualquier sistema de oficina: que el archivo diga exactamente lo mismo que la pantalla, que los subtotales cuadren y que el Excel sirva para seguir trabajando. Es un proyecto de portafolio, así que en este post, más que listar funciones, cuento cómo está armado y por qué tomé cada decisión.
+
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Video de demostración de Reporteador" poster="{{ '/assets/video/reporteador.webp' | relative_url }}">
+    <source src="{{ '/assets/video/reporteador.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/reporteador.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>Recorrido sin audio: el ejemplo de ventas por región y categoría, con su gráfica y sus subtotales; la gráfica cambia a dona y a categorías sin recargar, y el PDF se descarga con lo mismo que se ve en pantalla.</figcaption>
+</figure>
 
 ## Qué hace
 
@@ -190,7 +200,7 @@ Solo hace falta Docker. Desde la carpeta del repositorio, `docker compose up -d 
 
 ## Lo que sigue
 
-Quedaron fuera a propósito: subir un CSV o Excel propio como origen, reportes guardados en el servidor con usuarios y envío programado, y tablas cruzadas. Y una pendiente de verdad: la prueba con un lector de pantalla, que tiene que hacer una persona.
+Quedaron fuera a propósito: subir un CSV o Excel propio como origen, reportes guardados en el servidor con usuarios y envío programado, y tablas cruzadas.
 
 El código está en [github.com/RafaelLeonTorres/reporteador](https://github.com/RafaelLeonTorres/reporteador).
 

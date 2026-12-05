@@ -1,0 +1,243 @@
+shared:
+  minutes: 14
+  steps:
+    - id: columns
+      kind: read
+    - id: analytic-query
+      kind: captured
+      script: |
+        CREATE TABLE Sales (
+            Id int NOT NULL CONSTRAINT PK_Sales PRIMARY KEY,
+            CustomerId int NOT NULL,
+            SoldAt datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Amount decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Sales (Id, CustomerId, SoldAt, Status, Amount)
+        SELECT value, 1 + value % 5000, DATEADD(MINUTE, value, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value % 50 = 0 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + (value % 9000) / 10.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 1200000);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Status, COUNT(*) AS SalesCount, SUM(Amount) AS TotalAmount
+        FROM Sales GROUP BY Status ORDER BY Status OPTION (MAXDOP 1);
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+        CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_Sales ON Sales (Status, Amount) WITH (MAXDOP = 1);
+        GO
+        SET SHOWPLAN_TEXT ON;
+        GO
+        SELECT Status, COUNT(*) AS SalesCount, SUM(Amount) AS TotalAmount
+        FROM Sales GROUP BY Status ORDER BY Status OPTION (MAXDOP 1);
+        GO
+        SELECT Id, Amount FROM Sales WHERE Id = 600000;
+        GO
+        SET SHOWPLAN_TEXT OFF;
+        GO
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Status, COUNT(*) AS SalesCount, SUM(Amount) AS TotalAmount\nFROM Sales GROUP BY Status ORDER BY Status OPTION (MAXDOP 1);"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Sort(ORDER BY:([CourseDb].[dbo].[Sales].[Status] ASC))"]
+                  - ["       |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1007],0)))"]
+                  - ["            |--Hash Match(Aggregate, HASH:([CourseDb].[dbo].[Sales].[Status]), RESIDUAL:([CourseDb].[dbo].[Sales].[Status] = [CourseDb].[dbo].[Sales].[Status]) DEFINE:([Expr1007]=COUNT(*), [Expr1003]=SUM([CourseDb].[dbo].[Sales].[Amount])))"]
+                  - ["                 |--Clustered Index Scan(OBJECT:([CourseDb].[dbo].[Sales].[PK_Sales]))"]
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Status, COUNT(*) AS SalesCount, SUM(Amount) AS TotalAmount\nFROM Sales GROUP BY Status ORDER BY Status OPTION (MAXDOP 1);"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Sort(ORDER BY:([CourseDb].[dbo].[Sales].[Status] ASC))"]
+                  - ["       |--Compute Scalar(DEFINE:([Expr1002]=CONVERT_IMPLICIT(int,[Expr1010],0)))"]
+                  - ["            |--Hash Match(Aggregate, HASH:([CourseDb].[dbo].[Sales].[Status]), RESIDUAL:([CourseDb].[dbo].[Sales].[Status] = [CourseDb].[dbo].[Sales].[Status]) DEFINE:([Expr1010]=COUNT(*), [Expr1003]=SUM([CourseDb].[dbo].[Sales].[Amount])))"]
+                  - ["                 |--Index Scan(OBJECT:([CourseDb].[dbo].[Sales].[NCCI_Sales]))"]
+            messages: []
+          - results:
+              - columns: [StmtText]
+                rows:
+                  - ["SELECT Id, Amount FROM Sales WHERE Id = 600000;"]
+              - columns: [StmtText]
+                rows:
+                  - ["  |--Clustered Index Seek(OBJECT:([CourseDb].[dbo].[Sales].[PK_Sales]), SEEK:([CourseDb].[dbo].[Sales].[Id]=[@1]) ORDERED FORWARD)"]
+            messages: []
+          - results: []
+            messages: []
+    - id: rowgroups
+      kind: captured
+      script: |
+        CREATE TABLE Sales (
+            Id int NOT NULL CONSTRAINT PK_Sales PRIMARY KEY,
+            CustomerId int NOT NULL,
+            SoldAt datetime2 NOT NULL,
+            Status nvarchar(20) NOT NULL,
+            Amount decimal(10, 2) NOT NULL
+        );
+        INSERT INTO Sales (Id, CustomerId, SoldAt, Status, Amount)
+        SELECT value, 1 + value % 5000, DATEADD(MINUTE, value, '2020-01-01'),
+               CASE WHEN value % 997 = 0 THEN 'cancelled' WHEN value % 50 = 0 THEN 'pending' ELSE 'shipped' END,
+               CAST(10 + (value % 9000) / 10.0 AS decimal(10, 2))
+        FROM GENERATE_SERIES(1, 1200000);
+        CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_Sales ON Sales (Status, Amount) WITH (MAXDOP = 1);
+        GO
+        SELECT state_description AS State, total_rows AS TotalRows, deleted_rows AS DeletedRows
+        FROM sys.column_store_row_groups
+        WHERE object_id = OBJECT_ID('Sales')
+        ORDER BY row_group_id;
+        GO
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [State, TotalRows, DeletedRows]
+                rows:
+                  - ["COMPRESSED", 1048576, 0]
+                  - ["COMPRESSED", 151424, 0]
+            messages:
+              - { text: "Warning: The join order has been enforced because a local join hint is used." }
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: columnstore
+  title: Columnstore
+  summary: El índice que guarda por columnas y comprime, para sumar y contar millones de filas.
+  steps:
+    columns:
+      title: Guardar por columnas
+      text: |
+        Un índice normal (de **almacén por filas**, *rowstore*) guarda las filas completas, una junto a otra. Para sumar una sola columna en 1.2 millones de filas, SQL Server igual lee las páginas con todas las columnas. Un índice **columnstore** guarda **cada columna por separado**, y la comprime: una columna tiene valores parecidos entre sí (`'shipped'` repetido miles de veces), y comprime mucho mejor que una fila entera. Una consulta que suma `Amount` lee solo esa columna.
+
+        Los datos se guardan en **grupos de filas** (*rowgroups*) de hasta **1,048,576** filas. Dentro de cada uno, cada columna es un **segmento** comprimido. Las escrituras pequeñas no se comprimen de una a una: entran a un almacén delta (*deltastore*), un árbol B normal, hasta que se juntan las suficientes. Además, el motor puede ejecutar el plan en **modo por lotes** (*batch mode*): procesa cientos de filas por operación en lugar de una.
+
+        - **Columnstore agrupado** (*clustered columnstore index*): es la tabla entera, sin índice de filas. Es lo habitual en tablas de hechos de un almacén de datos. Se crea con `CREATE CLUSTERED COLUMNSTORE INDEX`.
+        - **Columnstore no agrupado** (*nonclustered*): un índice secundario sobre una tabla normal, que acelera las consultas analíticas sin quitarle sus búsquedas puntuales. Es el de esta lección:
+
+        ```tsql
+        CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_Sales ON Sales (Status, Amount);
+        ```
+
+        Un columnstore es para **recorrer muchas filas y agregar** (sumas, conteos, promedios por grupo), no para buscar una fila: para eso siguen sirviendo los índices de las lecciones anteriores. PostgreSQL no tiene un equivalente, así que esta lección no trae ejercicio de concepto: sus dos pasos son capturados, con una tabla de 1.2 millones de filas.
+    analytic-query:
+      title: La misma suma, con otro índice
+      text: |
+        El script crea `Sales` con 1,200,000 ventas y pide el plan de contar y sumar por estado. Después crea un índice columnstore no agrupado con las dos columnas que usa la consulta y vuelve a pedir el plan, junto con el de buscar la venta 600000 por su `Id`. (`OPTION (MAXDOP 1)` hace que el plan sea de un solo hilo, para que el texto no dependa de cuántos procesadores tenga el servidor.) En el texto del plan, el índice columnstore aparece como un `Index Scan` del objeto `NCCI_Sales`; SSMS lo dibuja como *Columnstore Index Scan*.
+      predict:
+        question: Después de crear el índice, ¿qué usa SQL Server para cada consulta?
+        options:
+          - "La suma lee la tabla, como antes, y la búsqueda por `Id` usa el columnstore."
+          - "Las dos usan el columnstore."
+          - "La suma lee el columnstore y la búsqueda por `Id` sigue usando la llave primaria."
+          - "Ninguna: SQL Server no usa un columnstore si la tabla ya tiene llave primaria."
+        explanation: |
+          El plan de antes recorre toda la tabla agrupada (`Clustered Index Scan`). El de después lee `NCCI_Sales`, que solo guarda `Status` y `Amount` en columnas comprimidas, y agrupa con un `Hash Match (Aggregate)`. En cambio, buscar la venta 600000 sigue siendo un `Clustered Index Seek` sobre `PK_Sales`: un columnstore no sirve para traer una sola fila, y el optimizador lo sabe. El plan en texto no dice cuánto más rápido es; eso lo medirías ejecutando las dos consultas con tiempos y lecturas en tu servidor.
+    rowgroups:
+      title: Los grupos de filas
+      text: |
+        El script vuelve a crear la tabla con 1,200,000 filas y el índice columnstore, y le pregunta al catálogo (`sys.column_store_row_groups`) cómo guardó las filas: cuántos grupos hay, en qué estado y cuántas filas tiene cada uno. Además del resultado verás un aviso de SQL Server (8625, "The join order has been enforced..."): lo emite el propio catálogo del sistema por dentro y no tiene que ver con tu consulta.
+      predict:
+        question: ¿Cuántos grupos de filas crees que tendrá el índice, si cada uno admite hasta 1,048,576 filas?
+        options:
+          - "Uno solo, con las 1,200,000 filas."
+          - "Dos: uno lleno y otro con las filas que sobran."
+          - "Mil doscientos, uno por cada mil filas."
+          - "Uno por cada valor distinto de `Status`."
+        explanation: |
+          Dos: el primero lleva el máximo, 1,048,576 filas, y el segundo las 151,424 que sobran; los dos están en estado `COMPRESSED` y no tienen filas borradas. Si el segundo tuviera menos de 102,400 filas, el motor lo dejaría en el almacén delta (estado `OPEN`) hasta que se llenara. Un grupo de filas comprimido es la unidad que el motor puede saltarse completa si sabe, por el mínimo y el máximo de sus columnas, que no tiene lo que se busca. Por eso, entre otras cosas, un columnstore es rápido para recorrer.
+    quiz:
+      title: Cuándo conviene un columnstore
+      text: |
+        Tienes dos tablas: `Sales`, con 200 millones de ventas que se consultan para reportes (sumas por mes y por región), y `Accounts`, con 20,000 cuentas que la aplicación lee y actualiza de una en una.
+      question: ¿Dónde conviene más un índice columnstore?
+      options:
+        - "En `Accounts`, porque comprime mejor."
+        - "En `Sales`, porque sus consultas recorren millones de filas para agregar."
+        - "En las dos, siempre."
+        - "En ninguna: un columnstore no se puede crear sobre una tabla con llave primaria."
+      explanation: |
+        Un columnstore luce en recorridos grandes con agregados, como los reportes de `Sales`. En una tabla chica que se lee y se actualiza fila por fila no aporta nada, y las escrituras pequeñas son lo que menos le gusta (van al almacén delta). Sí se puede combinar con una llave primaria: el de esta lección es no agrupado y la tabla conserva la suya.
+en:
+  slug: columnstore
+  title: Columnstore
+  summary: The index that stores by column and compresses, to add up and count millions of rows.
+  steps:
+    columns:
+      title: Storing by columns
+      text: |
+        A regular index (a **rowstore** one) stores complete rows, one next to the other. To add up a single column across 1.2 million rows, SQL Server still reads the pages with all the columns. A **columnstore** index stores **each column separately** and compresses it: a column has values that resemble each other (`'shipped'` repeated thousands of times), and compresses far better than a whole row. A query that adds up `Amount` reads only that column.
+
+        The data is stored in **rowgroups** of up to **1,048,576** rows. Within each one, each column is a compressed **segment**. Small writes aren't compressed one by one: they go into a delta store (*deltastore*), a regular B-tree, until enough of them pile up. The engine can also run the plan in **batch mode**: it processes hundreds of rows per operation instead of one.
+
+        - **Clustered columnstore index:** it's the whole table, with no rowstore index. It's the usual choice for the fact tables of a data warehouse. It's created with `CREATE CLUSTERED COLUMNSTORE INDEX`.
+        - **Nonclustered columnstore index:** a secondary index on a regular table, which speeds up analytic queries without taking away its point lookups. It's the one in this lesson:
+
+        ```tsql
+        CREATE NONCLUSTERED COLUMNSTORE INDEX NCCI_Sales ON Sales (Status, Amount);
+        ```
+
+        A columnstore is for **scanning many rows and aggregating** (sums, counts, averages by group), not for looking up a row: the indexes from the earlier lessons are still what serves that. PostgreSQL has no equivalent, so this lesson has no concept exercise: its two steps are captured, with a table of 1.2 million rows.
+    analytic-query:
+      title: The same sum, with another index
+      text: |
+        The script creates `Sales` with 1,200,000 sales and asks for the plan of counting and adding up by status. Then it creates a nonclustered columnstore index with the two columns the query uses and asks for the plan again, along with the one for looking up sale 600000 by its `Id`. (`OPTION (MAXDOP 1)` makes the plan single-threaded, so the text doesn't depend on how many processors the server has.) In the plan's text, the columnstore index shows up as an `Index Scan` of the `NCCI_Sales` object; SSMS draws it as *Columnstore Index Scan*.
+      predict:
+        question: After the index is created, what does SQL Server use for each query?
+        options:
+          - "The sum reads the table, as before, and the lookup by `Id` uses the columnstore."
+          - "Both use the columnstore."
+          - "The sum reads the columnstore and the lookup by `Id` still uses the primary key."
+          - "Neither: SQL Server doesn't use a columnstore if the table already has a primary key."
+        explanation: |
+          The plan from before scans the whole clustered table (`Clustered Index Scan`). The one after reads `NCCI_Sales`, which only stores `Status` and `Amount` in compressed columns, and groups with a `Hash Match (Aggregate)`. Looking up sale 600000, on the other hand, is still a `Clustered Index Seek` on `PK_Sales`: a columnstore isn't good for fetching a single row, and the optimizer knows it. The text plan doesn't say how much faster it is; you'd measure that by running both queries with timings and reads on your server.
+    rowgroups:
+      title: The rowgroups
+      text: |
+        The script creates the table again with 1,200,000 rows and the columnstore index, and asks the catalog (`sys.column_store_row_groups`) how it stored the rows: how many groups there are, in what state, and how many rows each has. Besides the result you'll see a SQL Server warning (8625, "The join order has been enforced..."): the system catalog itself emits it internally and it has nothing to do with your query.
+      predict:
+        question: How many rowgroups do you think the index will have, if each one holds up to 1,048,576 rows?
+        options:
+          - "Just one, with all 1,200,000 rows."
+          - "Two: one full and another with the leftover rows."
+          - "One thousand two hundred, one per thousand rows."
+          - "One per distinct value of `Status`."
+        explanation: |
+          Two: the first holds the maximum, 1,048,576 rows, and the second the 151,424 left over; both are in the `COMPRESSED` state with no deleted rows. If the second had fewer than 102,400 rows, the engine would leave it in the delta store (state `OPEN`) until it filled up. A compressed rowgroup is the unit the engine can skip entirely if it knows, from the minimum and maximum of its columns, that it doesn't have what's being searched for. That's one of the reasons a columnstore is fast to scan.
+    quiz:
+      title: When a columnstore fits
+      text: |
+        You have two tables: `Sales`, with 200 million sales queried for reports (sums by month and by region), and `Accounts`, with 20,000 accounts that the application reads and updates one at a time.
+      question: Where does a columnstore index fit best?
+      options:
+        - "On `Accounts`, because it compresses better."
+        - "On `Sales`, because its queries scan millions of rows to aggregate."
+        - "On both, always."
+        - "On neither: a columnstore can't be created on a table with a primary key."
+      explanation: |
+        A columnstore shines in large scans with aggregates, like the `Sales` reports. On a small table that's read and updated row by row it adds nothing, and small writes are what it likes least (they go to the delta store). It can be combined with a primary key: the one in this lesson is nonclustered and the table keeps its own.

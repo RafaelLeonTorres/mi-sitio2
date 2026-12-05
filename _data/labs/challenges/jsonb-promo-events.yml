@@ -1,0 +1,98 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: easy
+  tables: [events]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT id, kind, payload -> 'sku' AS sku
+    FROM events
+    WHERE payload::text LIKE '%dic26%'
+    ORDER BY id;
+  solution: |
+    SELECT id, kind, payload ->> 'sku' AS sku
+    FROM events
+    WHERE payload @> '{"campaign": "dic26"}'
+      AND payload ? 'sku'
+    ORDER BY id;
+  cases:
+    - sample: true
+      tables:
+        events:
+          columns: [id, kind, payload]
+          rows:
+            - [1, "view", '{"sku": "A-1", "campaign": "dic26"}']
+            - [2, "cart", '{"sku": "A-2", "campaign": "nov26"}']
+            - [3, "view", '{"campaign": "dic26"}']
+            - [4, "cart", '{"sku": "A-3", "coupon": "dic26-off"}']
+            - [5, "buy", '{"sku": "A-1", "campaign": "dic26", "qty": 2}']
+      expected:
+        columns: [id, kind, sku]
+        rows:
+          - [1, "view", "A-1"]
+          - [5, "buy", "A-1"]
+    - tables:
+        events:
+          columns: [id, kind, payload]
+          rows:
+            - [10, "view", '{"sku": "B-1", "campaign": "dic26", "channel": "app"}']
+            - [11, "buy", '{"sku": "B-3", "campaign": "DIC26"}']
+            - [12, "cart", '{"campaign": "dic26", "sku": "B-4"}']
+            - [13, "view", '{"sku": "B-5", "note": "campaign dic26"}']
+      expected:
+        columns: [id, kind, sku]
+        rows:
+          - [10, "view", "B-1"]
+          - [12, "cart", "B-4"]
+
+es:
+  slug: eventos-con-etiqueta-en-jsonb
+  title: Los eventos de una campaña en jsonb
+  summary: Buscar dentro de un `jsonb` con `@>` y `?`, y sacar un valor como texto con `->>`.
+  statement: >-
+    La campaña de diciembre marca sus eventos con la llave `campaign` en `"dic26"` dentro de
+    `payload`. Devuelve `id`, `kind` y `sku` (el valor de la llave `sku` del `payload`, como texto) de
+    los eventos de esa campaña que traen `sku`, ordenados por `id`. Un `dic26` en otra llave no
+    cuenta.
+  hints:
+    - >-
+      `LIKE` sobre el texto del `jsonb` encuentra `dic26` en cualquier llave, y `->` devuelve el
+      valor con comillas.
+    - >-
+      `payload @> '{"campaign": "dic26"}'` revisa una llave y su valor; `payload ? 'sku'`, que la
+      llave exista.
+    - >-
+      `->>` devuelve el valor como texto: `payload ->> 'sku' AS sku`.
+  explanation: >-
+    `@>` pregunta si el `jsonb` de la izquierda contiene al de la derecha:
+    `payload @> '{"campaign": "dic26"}'` es verdadero si `payload` trae esa llave con ese valor,
+    tenga lo que tenga además. `?` pregunta si existe una llave. `->` devuelve el valor como `jsonb`
+    (`"A-1"`, con comillas) y `->>` como `text` (`A-1`). Buscar en el texto con `LIKE` encuentra
+    `dic26` en cualquier parte, como en el cupón `dic26-off`. Además, un índice GIN en `payload`
+    sirve para `@>` y `?`, y no sirve para `LIKE`.
+
+en:
+  slug: jsonb-promo-events
+  title: Campaign events in jsonb
+  summary: Search inside a `jsonb` value with `@>` and `?`, and get a value as text with `->>`.
+  statement: >-
+    The December campaign tags its events with the `campaign` key set to `"dic26"` inside `payload`.
+    Return `id`, `kind`, and `sku` (the value of the `payload`'s `sku` key, as text) for that
+    campaign's events that have a `sku`, ordered by `id`. A `dic26` in another key doesn't count.
+  hints:
+    - >-
+      `LIKE` on the `jsonb` text finds `dic26` in any key, and `->` returns the value with quotes.
+    - >-
+      `payload @> '{"campaign": "dic26"}'` checks a key and its value; `payload ? 'sku'` checks that
+      the key exists.
+    - >-
+      `->>` returns the value as text: `payload ->> 'sku' AS sku`.
+  explanation: >-
+    `@>` asks whether the `jsonb` on the left contains the one on the right:
+    `payload @> '{"campaign": "dic26"}'` is true if `payload` has that key with that value, whatever
+    else it has. `?` asks whether a key exists. `->` returns the value as `jsonb` (`"A-1"`, with
+    quotes) and `->>` as `text` (`A-1`). Searching the text with `LIKE` finds `dic26` anywhere, as
+    in the `dic26-off` coupon. Also, a GIN index on `payload` helps `@>` and `?`, and doesn't help
+    `LIKE`.

@@ -1,0 +1,290 @@
+shared:
+  minutes: 12
+  steps:
+    - id: without-collapsing
+      kind: read
+    - id: category-max
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Products]
+      starter: |
+        SELECT Name, Price FROM Products;
+      solution: |
+        SELECT Name, Price, MAX(Price) OVER (PARTITION BY CategoryId) AS CategoryMax FROM Products;
+      check: rows
+      names: [Name, Price, CategoryMax]
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, CategoryId, Price]
+              rows: [[1, A-1, Uno, 1, 10], [2, A-2, Dos, 1, 30], [3, A-3, Tres, 2, 5]]
+    - id: customer-orders
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId FROM Orders;
+      solution: |
+        SELECT Id, CustomerId, COUNT(*) OVER (PARTITION BY CustomerId) AS CustomerOrders FROM Orders;
+      check: rows
+      names: [Id, CustomerId, CustomerOrders]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId]
+              rows: [[1, 1], [2, 1], [3, 2]]
+    - id: group-vs-over
+      kind: choice
+      answer: 0
+    - id: salary-gap
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        SELECT Name, Salary FROM Employees;
+      solution: |
+        SELECT Name, MAX(Salary) OVER (PARTITION BY DepartmentId) - Salary AS Gap FROM Employees;
+      check: rows
+      names: [Name, Gap]
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, DepartmentId, Salary]
+              rows: [[1, Ana, 1, 100], [2, Beto, 1, 70], [3, Cris, null, 50]]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show each order's Id and Total, and next to them the total of all the orders (AllOrders).
+      solution: |
+        SELECT Id, Total, SUM(Total) OVER () AS AllOrders FROM Orders;
+      check: rows
+      names: [Id, Total, AllOrders]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Total]
+              rows: [[1, 10], [2, 20]]
+es:
+  slug: over-y-partition-by
+  title: OVER y PARTITION BY
+  summary: Calcular un agregado sobre un grupo de filas sin colapsarlas, con OVER y PARTITION BY.
+  steps:
+    without-collapsing:
+      title: Un agregado que no colapsa las filas
+      text: |
+        Con `GROUP BY`, cada grupo se vuelve **una** fila y pierdes el detalle. Una **función de ventana** calcula sobre un grupo de filas, pero **deja todas las filas**: el resultado aparece al lado de cada una. Lo que la distingue es la cláusula `OVER`:
+
+        ```sql
+        SELECT Id, CustomerId, Total,
+               SUM(Total) OVER (PARTITION BY CustomerId) AS CustomerTotal
+        FROM Orders
+        ORDER BY Id;
+        ```
+
+        ```text
+         Id  | CustomerId | Total  | CustomerTotal
+        -----+------------+--------+---------------
+         101 |          1 | 518.00 |        613.00
+         102 |          2 | 189.00 |        248.00
+         103 |          1 |  95.00 |        613.00
+         104 |          3 | 449.00 |        449.00
+         105 |          4 | 658.00 |        658.00
+         106 |          2 |  59.00 |        248.00
+        (6 filas)
+        ```
+
+        `PARTITION BY CustomerId` parte las filas en grupos (la **partición**), y la suma se calcula dentro de cada uno: el cliente 1 suma 518 + 95 = 613 y esa cifra aparece en sus dos pedidos. Con `OVER ()` vacío, la ventana es **todo** el resultado.
+
+        Cualquier agregado (`SUM`, `COUNT`, `MIN`, `MAX`, `AVG`) puede usarse con `OVER`. Una función de ventana solo cabe en el `SELECT` y en el `ORDER BY`, no en el `WHERE`.
+    category-max:
+      title: El máximo de la categoría
+      text: |
+        La consulta de abajo muestra el precio de cada producto. Agrega, junto a cada uno, el precio más alto de su categoría.
+      differences: |
+        SQL Server no permite una función de ventana en el `WHERE`, el `GROUP BY` ni el `HAVING` (error 4108). Si quieres filtrar por su resultado, escríbela en una CTE o una tabla derivada y filtra afuera, como verás en la última lección.
+      instructions: |
+        Muestra el nombre (`Name`), el precio (`Price`) y el precio más alto de su categoría (`CategoryMax`) de cada producto.
+      hints:
+        - Usa `MAX(Price)` con una cláusula `OVER`.
+        - Parte las filas con `PARTITION BY CategoryId`.
+        - La consulta completa es `SELECT Name, Price, MAX(Price) OVER (PARTITION BY CategoryId) AS CategoryMax FROM Products;`.
+      explanation: |
+        Cada categoría es una partición y `MAX` se calcula dentro de ella, así que los dos tés comparten el mismo máximo (95.00). Ningún producto desapareció, a diferencia de lo que habría hecho `GROUP BY CategoryId`.
+      failure: Cada producto con el precio más alto de su categoría en la columna `CategoryMax`.
+    customer-orders:
+      title: Cuántos pedidos tiene el cliente
+      text: |
+        `COUNT(*)` también puede usarse como ventana, y cuenta las filas de la partición.
+      instructions: |
+        Muestra el `Id` y el `CustomerId` de cada pedido, y cuántos pedidos tiene en total su cliente (`CustomerOrders`).
+      hints:
+        - Usa `COUNT(*)` con `OVER`.
+        - La partición es por `CustomerId`.
+        - La consulta completa es `SELECT Id, CustomerId, COUNT(*) OVER (PARTITION BY CustomerId) AS CustomerOrders FROM Orders;`.
+      explanation: |
+        Los pedidos de Ana (cliente 1) y de Luis (cliente 2) muestran 2, y los demás, 1. Los seis pedidos siguen en el resultado.
+      failure: Cada pedido con el número de pedidos de su cliente.
+    group-vs-over:
+      title: GROUP BY frente a OVER
+      text: |
+        Compara estas dos formas de sumar el total de cada cliente:
+
+        ```tsql
+        -- A
+        SELECT CustomerId, SUM(Total) AS CustomerTotal FROM Orders GROUP BY CustomerId;
+        -- B
+        SELECT Id, CustomerId, SUM(Total) OVER (PARTITION BY CustomerId) AS CustomerTotal FROM Orders;
+        ```
+      question: ¿Qué diferencia hay entre los dos resultados?
+      options:
+        - A devuelve una fila por cliente; B devuelve una fila por pedido, con el total del cliente repetido.
+        - A devuelve una fila por pedido; B devuelve una fila por cliente.
+        - Las dos devuelven lo mismo, pero B es más rápido.
+        - B da un error porque mezcla `Id` con una suma.
+      explanation: |
+        `GROUP BY` colapsa: una fila por grupo, y solo puedes mostrar las columnas del grupo y los agregados. Con `OVER`, cada fila conserva todas sus columnas y recibe el cálculo de su partición.
+    salary-gap:
+      title: Cuánto falta para el sueldo más alto
+      text: |
+        Puedes usar el resultado de una función de ventana dentro de una expresión.
+      instructions: |
+        Muestra el nombre de cada empleado (`Name`) y la diferencia entre el sueldo más alto de su departamento y el suyo (`Gap`).
+      hints:
+        - El sueldo más alto del departamento es `MAX(Salary) OVER (PARTITION BY DepartmentId)`.
+        - "Réstale el sueldo del empleado: `... - Salary`."
+        - La consulta completa es `SELECT Name, MAX(Salary) OVER (PARTITION BY DepartmentId) - Salary AS Gap FROM Employees;`.
+      explanation: |
+        Quien gana lo máximo de su departamento tiene una diferencia de 0. Quien no tiene departamento (`NULL`) forma su propia partición, y por eso también sale con 0.
+      failure: Cada empleado con la diferencia respecto al sueldo más alto de su departamento.
+    your-turn:
+      title: "Tu turno: el total de todos"
+      starter: |
+        -- Muestra el Id y el Total de cada pedido, y al lado el total de todos los pedidos (AllOrders).
+      text: |
+        Si no hay `PARTITION BY`, la ventana es todo el resultado.
+      instructions: |
+        Muestra el `Id` y el `Total` de cada pedido, y junto a ellos la suma de los totales de todos los pedidos (`AllOrders`).
+      hints:
+        - Usa `SUM(Total)` con `OVER`.
+        - "Sin partición, la cláusula queda vacía: `OVER ()`."
+        - La consulta completa es `SELECT Id, Total, SUM(Total) OVER () AS AllOrders FROM Orders;`.
+      explanation: |
+        Todos los pedidos muestran el mismo total, 1968.00 con los datos de ejemplo. Es útil para calcular porcentajes: `Total / SUM(Total) OVER ()` es la parte que cada pedido aporta al total.
+      failure: Cada pedido con la suma de todos los totales al lado.
+en:
+  slug: over-and-partition-by
+  title: OVER and PARTITION BY
+  summary: Calculate an aggregate over a group of rows without collapsing them, with OVER and PARTITION BY.
+  steps:
+    without-collapsing:
+      title: An aggregate that doesn't collapse the rows
+      text: |
+        With `GROUP BY`, each group becomes **one** row and you lose the detail. A **window function** calculates over a group of rows but **keeps all the rows**: the result appears next to each one. What sets it apart is the `OVER` clause:
+
+        ```sql
+        SELECT Id, CustomerId, Total,
+               SUM(Total) OVER (PARTITION BY CustomerId) AS CustomerTotal
+        FROM Orders
+        ORDER BY Id;
+        ```
+
+        ```text
+         Id  | CustomerId | Total  | CustomerTotal
+        -----+------------+--------+---------------
+         101 |          1 | 518.00 |        613.00
+         102 |          2 | 189.00 |        248.00
+         103 |          1 |  95.00 |        613.00
+         104 |          3 | 449.00 |        449.00
+         105 |          4 | 658.00 |        658.00
+         106 |          2 |  59.00 |        248.00
+        (6 rows)
+        ```
+
+        `PARTITION BY CustomerId` splits the rows into groups (the **partition**), and the sum is calculated within each one: customer 1 adds 518 + 95 = 613 and that figure appears on both of their orders. With an empty `OVER ()`, the window is the **whole** result.
+
+        Any aggregate (`SUM`, `COUNT`, `MIN`, `MAX`, `AVG`) can be used with `OVER`. A window function only fits in the `SELECT` and in the `ORDER BY`, not in the `WHERE`.
+    category-max:
+      title: The category's maximum
+      text: |
+        The query below shows each product's price. Add, next to each one, the highest price of its category.
+      differences: |
+        SQL Server doesn't allow a window function in `WHERE`, `GROUP BY`, or `HAVING` (error 4108). If you want to filter by its result, write it in a CTE or a derived table and filter outside, as you'll see in the last lesson.
+      instructions: |
+        Show each product's name (`Name`), price (`Price`), and the highest price of its category (`CategoryMax`).
+      hints:
+        - Use `MAX(Price)` with an `OVER` clause.
+        - Split the rows with `PARTITION BY CategoryId`.
+        - The whole query is `SELECT Name, Price, MAX(Price) OVER (PARTITION BY CategoryId) AS CategoryMax FROM Products;`.
+      explanation: |
+        Each category is a partition and `MAX` is calculated within it, so the two teas share the same maximum (95.00). No product disappeared, unlike what `GROUP BY CategoryId` would have done.
+      failure: Each product with the highest price of its category in the `CategoryMax` column.
+    customer-orders:
+      title: How many orders the customer has
+      text: |
+        `COUNT(*)` can also be used as a window, and it counts the rows of the partition.
+      instructions: |
+        Show the `Id` and the `CustomerId` of each order, and how many orders their customer has in total (`CustomerOrders`).
+      hints:
+        - Use `COUNT(*)` with `OVER`.
+        - The partition is by `CustomerId`.
+        - The whole query is `SELECT Id, CustomerId, COUNT(*) OVER (PARTITION BY CustomerId) AS CustomerOrders FROM Orders;`.
+      explanation: |
+        The orders of Ana (customer 1) and Luis (customer 2) show 2, and the rest, 1. All six orders are still in the result.
+      failure: Each order with the number of orders of its customer.
+    group-vs-over:
+      title: GROUP BY versus OVER
+      text: |
+        Compare these two ways of adding up each customer's total:
+
+        ```tsql
+        -- A
+        SELECT CustomerId, SUM(Total) AS CustomerTotal FROM Orders GROUP BY CustomerId;
+        -- B
+        SELECT Id, CustomerId, SUM(Total) OVER (PARTITION BY CustomerId) AS CustomerTotal FROM Orders;
+        ```
+      question: What difference is there between the two results?
+      options:
+        - A returns one row per customer; B returns one row per order, with the customer's total repeated.
+        - A returns one row per order; B returns one row per customer.
+        - They return the same, but B is faster.
+        - B raises an error because it mixes `Id` with a sum.
+      explanation: |
+        `GROUP BY` collapses: one row per group, and you can only show the group's columns and aggregates. With `OVER`, each row keeps all its columns and receives the calculation of its partition.
+    salary-gap:
+      title: How far from the top salary
+      text: |
+        You can use the result of a window function inside an expression.
+      instructions: |
+        Show each employee's name (`Name`) and the difference between the highest salary of their department and their own (`Gap`).
+      hints:
+        - The department's highest salary is `MAX(Salary) OVER (PARTITION BY DepartmentId)`.
+        - "Subtract the employee's salary from it: `... - Salary`."
+        - The whole query is `SELECT Name, MAX(Salary) OVER (PARTITION BY DepartmentId) - Salary AS Gap FROM Employees;`.
+      explanation: |
+        Whoever earns the maximum in their department has a difference of 0. Whoever has no department (`NULL`) forms their own partition, so they also come out with 0.
+      failure: Each employee with the difference from the highest salary in their department.
+    your-turn:
+      title: "Your turn: everyone's total"
+      starter: |
+        -- Show each order's Id and Total, and next to them the total of all the orders (AllOrders).
+      text: |
+        If there's no `PARTITION BY`, the window is the whole result.
+      instructions: |
+        Show each order's `Id` and `Total`, and next to them the sum of the totals of all orders (`AllOrders`).
+      hints:
+        - Use `SUM(Total)` with `OVER`.
+        - "Without a partition, the clause stays empty: `OVER ()`."
+        - The whole query is `SELECT Id, Total, SUM(Total) OVER () AS AllOrders FROM Orders;`.
+      explanation: |
+        Every order shows the same total, 1968.00 with the sample data. It's useful for percentages: `Total / SUM(Total) OVER ()` is the share each order contributes to the total.
+      failure: Each order with the sum of all the totals next to it.

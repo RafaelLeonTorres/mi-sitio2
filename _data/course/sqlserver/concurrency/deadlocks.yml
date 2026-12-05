@@ -1,0 +1,315 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: deadlock
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 100 WHERE Id = 1;
+        GO
+        -- Session B
+        SET DEADLOCK_PRIORITY LOW;
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 50 WHERE Id = 2;
+        GO
+        -- Session A
+        UPDATE dbo.Accounts SET Balance = Balance + 100 WHERE Id = 2;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = Balance + 50 WHERE Id = 1;
+        GO
+        -- Session A
+        COMMIT;
+        SELECT Id, Balance FROM dbo.Accounts ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "A"
+            waited: true
+            results: []
+            messages: []
+          - session: "B"
+            waited: true
+            results: []
+            messages:
+              - { number: 1205, level: 13, state: 51, line: 2, text: "Transaction (Process ID 52) was deadlocked on lock resources with another process and has been chosen as the deadlock victim. Rerun the transaction." }
+          - session: "A"
+            results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "1400.00"]
+                  - [2, "400.00"]
+                  - [3, "800.00"]
+            messages: []
+    - id: same-order
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 100 WHERE Id = 1;
+        GO
+        -- Session B
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = Balance - 50 WHERE Id = 1;
+        GO
+        -- Session A
+        UPDATE dbo.Accounts SET Balance = Balance + 100 WHERE Id = 2;
+        COMMIT;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = Balance + 50 WHERE Id = 2;
+        COMMIT;
+        SELECT Id, Balance FROM dbo.Accounts ORDER BY Id;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            waited: true
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "1350.00"]
+                  - [2, "450.00"]
+                  - [3, "800.00"]
+            messages: []
+    - id: lock-timeout
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        UPDATE dbo.Accounts SET Balance = 0.00 WHERE Id = 1;
+        GO
+        -- Session B
+        SET LOCK_TIMEOUT 500;
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session B
+        SELECT N'still connected' AS Status;
+        GO
+        -- Session A
+        ROLLBACK;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+          - session: "B"
+            waited: true
+            results:
+              - columns: [Balance]
+                rows: []
+            messages:
+              - { number: 1222, level: 16, state: 51, line: 3, text: "Lock request time out period exceeded." }
+          - session: "B"
+            results:
+              - columns: [Status]
+                rows:
+                  - ["still connected"]
+            messages: []
+          - session: "A"
+            results: []
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: interbloqueos
+  title: Interbloqueos
+  summary: Cuando dos sesiones se esperan entre sí, cómo SQL Server elige una víctima y cómo evitarlo.
+  steps:
+    what:
+      title: Dos sesiones que se esperan entre sí
+      text: |
+        Un **interbloqueo** (*deadlock*) ocurre cuando la Sesión A espera algo que tiene la Sesión B, y la B espera algo que tiene la A. Ninguna puede avanzar, y esperar no lo resuelve nunca. La receta es siempre la misma:
+
+        1. La Sesión A bloquea la fila 1.
+        2. La Sesión B bloquea la fila 2.
+        3. A pide la fila 2: espera a B.
+        4. B pide la fila 1: espera a A. Ahora hay un ciclo.
+
+        SQL Server revisa los ciclos con un proceso en segundo plano (el monitor de interbloqueos, que despierta cada pocos segundos). Cuando encuentra uno, elige una **víctima**: deshace su transacción y le devuelve el **error 1205**. La otra sesión sigue como si nada. La víctima es, por omisión, la transacción que sería más barata de deshacer; con `SET DEADLOCK_PRIORITY LOW` (o `HIGH`, o un número) tú influyes en la elección.
+
+        El error 1205 es **reintentable**: la aplicación que lo recibe debe volver a ejecutar toda la transacción. Y se evita más de lo que se arregla:
+
+        - Que todas las transacciones toquen las tablas y las filas **en el mismo orden**.
+        - Transacciones **cortas**, sin esperar al usuario en medio.
+        - Buenos índices, para que una instrucción bloquee pocas filas.
+        - Un aislamiento menor, o versiones de fila (última lección), para que los lectores no entren en ciclos.
+
+        Los pasos usan la **Sesión A** y la **Sesión B**. Para que la salida sea siempre la misma, el escenario le baja la prioridad a la B: así la víctima no depende de la suerte.
+    deadlock:
+      title: Un interbloqueo de verdad
+      text: |
+        Ana (fila 1) y Luis (fila 2) se hacen transferencias al mismo tiempo, cada sesión tocando las filas en orden contrario. Sigue el orden de los lotes: A toma la fila 1, B toma la fila 2, A pide la fila 2 (espera) y B pide la fila 1 (cierra el ciclo). La Sesión B declaró `SET DEADLOCK_PRIORITY LOW`.
+      predict:
+        question: ¿Qué sale de este escenario?
+        options:
+          - Las dos sesiones esperan para siempre.
+          - La Sesión B es la víctima, con el error 1205; la Sesión A termina su transferencia.
+          - La Sesión A es la víctima, con el error 1205; la Sesión B termina su transferencia.
+          - Las dos sesiones reciben el error 1205.
+        explanation: |
+          SQL Server detecta el ciclo y elige como víctima a la **Sesión B**, la de prioridad baja: recibe el error 1205 y se deshace su transacción. La Sesión A, que esperaba, continúa y su `UPDATE` termina: el `COMMIT` deja a Ana con 1400.00 y a Luis con 400.00, y la transferencia de B no quedó aplicada. Ese error se reintenta: B debería volver a correr su transferencia completa. (El número de proceso que trae el mensaje se normalizó: en tu servidor cambia en cada corrida.)
+    same-order:
+      title: El mismo orden evita el ciclo
+      text: |
+        Las mismas dos transferencias, pero ahora las dos sesiones tocan **primero la fila 1 y luego la 2**. Si A ya tiene la fila 1, B se queda esperando ahí, sin tener nada que A necesite: no se forma ningún ciclo.
+      predict:
+        question: ¿Hay interbloqueo?
+        options:
+          - "Sí, igual que antes: las dos se bloquean entre sí."
+          - Sí, pero ahora la víctima es la Sesión A.
+          - "No: la Sesión B espera a que A termine y luego sigue; las dos transferencias se aplican."
+        explanation: |
+          No hay interbloqueo. B espera en su primera instrucción mientras A termina su transferencia y confirma; luego B continúa y confirma la suya. Los saldos finales suman lo que debían: Ana 1350.00 (1500 − 100 − 50) y Luis 450.00 (300 + 100 + 50). Esperar es normal y se resuelve solo; un interbloqueo es esperar en círculo. Ordenar los accesos es la defensa más barata.
+    lock-timeout:
+      title: Cansarse de esperar con LOCK_TIMEOUT
+      text: |
+        Por omisión, una sesión que espera un bloqueo espera **para siempre** (`LOCK_TIMEOUT -1`). Con `SET LOCK_TIMEOUT 500` la sesión espera como máximo 500 milisegundos. Aquí la Sesión A deja una fila bloqueada y la B intenta leerla con ese límite.
+
+        La segunda instrucción de la B sirve para ver si su conexión sigue viva después del error.
+      predict:
+        question: ¿Qué ve la Sesión B?
+        options:
+          - Espera a que la Sesión A termine y después lee 1500.00, sin error.
+          - Después de medio segundo recibe el error 1222, y puede seguir ejecutando instrucciones.
+          - Recibe el error 1205, como víctima de un interbloqueo.
+        explanation: |
+          Recibe el **error 1222** ("Lock request time out period exceeded") y su lectura no devuelve filas. No es un interbloqueo (no hay ciclo) ni cierra la conexión: la B puede seguir, como muestra su siguiente instrucción. Es una forma de que una aplicación no se quede colgada: atrapa el 1222, avisa al usuario o reintenta. Un detalle: el error no deshace la transacción de la sesión, si la tuviera abierta.
+    quiz:
+      title: Qué hacer con un 1205
+      text: |
+        Tu aplicación recibe el error 1205 de vez en cuando.
+      question: ¿Cuál es la respuesta correcta de la aplicación?
+      options:
+        - "Ignorarlo: el servidor ya terminó la transacción por ella, y los cambios quedaron aplicados."
+        - Volver a ejecutar toda la transacción, quizá con un par de reintentos y una pausa corta.
+        - Cambiar a `SERIALIZABLE`, que no tiene interbloqueos.
+        - Subir el `LOCK_TIMEOUT`, para que espere más.
+      explanation: |
+        Volver a ejecutar la transacción completa: la víctima se deshizo, así que nada quedó aplicado, y como el otro lado ya terminó, el reintento casi siempre pasa. Ignorarlo pierde el trabajo; `SERIALIZABLE` suele causar *más* interbloqueos, no menos; y `LOCK_TIMEOUT` no interviene en un ciclo: SQL Server lo rompe por su cuenta. Para que ocurra menos, ordena los accesos y acorta las transacciones.
+en:
+  slug: deadlocks
+  title: Deadlocks
+  summary: When two sessions wait for each other, how SQL Server picks a victim, and how to avoid it.
+  steps:
+    what:
+      title: Two sessions waiting for each other
+      text: |
+        A **deadlock** happens when Session A waits for something Session B holds, and B waits for something A holds. Neither can move on, and waiting never fixes it. The recipe is always the same:
+
+        1. Session A locks row 1.
+        2. Session B locks row 2.
+        3. A asks for row 2: it waits for B.
+        4. B asks for row 1: it waits for A. Now there's a cycle.
+
+        SQL Server looks for cycles with a background process (the deadlock monitor, which wakes up every few seconds). When it finds one, it picks a **victim**: it rolls back its transaction and returns **error 1205** to it. The other session goes on as if nothing happened. By default the victim is the transaction that would be cheapest to roll back; with `SET DEADLOCK_PRIORITY LOW` (or `HIGH`, or a number) you influence the choice.
+
+        Error 1205 is **retryable**: the application that receives it should run the whole transaction again. And you avoid it more than you fix it:
+
+        - Make every transaction touch tables and rows **in the same order**.
+        - Keep transactions **short**, without waiting for the user in the middle.
+        - Good indexes, so a statement locks few rows.
+        - A lower isolation level, or row versions (last lesson), so readers don't get into cycles.
+
+        The steps use **Session A** and **Session B**. To make the output always the same, the scenario lowers B's priority: that way the victim doesn't depend on luck.
+    deadlock:
+      title: A real deadlock
+      text: |
+        Ana (row 1) and Luis (row 2) make transfers to each other at the same time, each session touching the rows in opposite order. Follow the order of the batches: A takes row 1, B takes row 2, A asks for row 2 (waits), and B asks for row 1 (closes the cycle). Session B declared `SET DEADLOCK_PRIORITY LOW`.
+      predict:
+        question: What comes out of this scenario?
+        options:
+          - Both sessions wait forever.
+          - Session B is the victim, with error 1205; Session A finishes its transfer.
+          - Session A is the victim, with error 1205; Session B finishes its transfer.
+          - Both sessions get error 1205.
+        explanation: |
+          SQL Server detects the cycle and picks **Session B**, the low-priority one, as the victim: it gets error 1205 and its transaction is rolled back. Session A, which was waiting, continues and its `UPDATE` finishes: the `COMMIT` leaves Ana with 1400.00 and Luis with 400.00, and B's transfer wasn't applied. That error is retried: B should run its whole transfer again. (The process number in the message was normalized: on your server it changes on every run.)
+    same-order:
+      title: The same order avoids the cycle
+      text: |
+        The same two transfers, but now both sessions touch **row 1 first and then row 2**. If A already has row 1, B waits right there, holding nothing A needs: no cycle forms.
+      predict:
+        question: Is there a deadlock?
+        options:
+          - "Yes, just like before: they block each other."
+          - Yes, but now the victim is Session A.
+          - "No: Session B waits for A to finish and then goes on; both transfers are applied."
+        explanation: |
+          There's no deadlock. B waits on its first statement while A finishes its transfer and commits; then B continues and commits its own. The final balances add up as they should: Ana 1350.00 (1500 − 100 − 50) and Luis 450.00 (300 + 100 + 50). Waiting is normal and fixes itself; a deadlock is waiting in a circle. Ordering the accesses is the cheapest defense.
+    lock-timeout:
+      title: Giving up waiting with LOCK_TIMEOUT
+      text: |
+        By default, a session waiting for a lock waits **forever** (`LOCK_TIMEOUT -1`). With `SET LOCK_TIMEOUT 500` the session waits at most 500 milliseconds. Here Session A leaves a row locked and B tries to read it with that limit.
+
+        B's second statement is there to see whether its connection is still alive after the error.
+      predict:
+        question: What does Session B see?
+        options:
+          - It waits for Session A to finish and then reads 1500.00, with no error.
+          - After half a second it gets error 1222, and it can keep running statements.
+          - It gets error 1205, as the victim of a deadlock.
+        explanation: |
+          It gets **error 1222** ("Lock request time out period exceeded") and its read returns no rows. It isn't a deadlock (there's no cycle) and it doesn't close the connection: B can go on, as its next statement shows. It's a way to keep an application from hanging: catch the 1222, tell the user, or retry. One detail: the error doesn't roll back the session's transaction, if it had one open.
+    quiz:
+      title: What to do with a 1205
+      text: |
+        Your application gets error 1205 from time to time.
+      question: What's the right response from the application?
+      options:
+        - "Ignore it: the server already finished the transaction for it, and the changes were applied."
+        - Run the whole transaction again, perhaps with a couple of retries and a short pause.
+        - Switch to `SERIALIZABLE`, which has no deadlocks.
+        - Raise the `LOCK_TIMEOUT`, so it waits longer.
+      explanation: |
+        Run the whole transaction again: the victim was rolled back, so nothing was applied, and since the other side already finished, the retry almost always goes through. Ignoring it loses the work; `SERIALIZABLE` tends to cause *more* deadlocks, not fewer; and `LOCK_TIMEOUT` plays no part in a cycle: SQL Server breaks it on its own. To make it happen less, order the accesses and shorten the transactions.

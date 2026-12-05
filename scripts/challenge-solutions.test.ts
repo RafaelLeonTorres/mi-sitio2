@@ -12,9 +12,13 @@ import { runCase, type CaseOutcome } from '../labs/challenges/sql/runner';
 // propia base y algunos generan 50,000 pedidos.
 
 const open = pgliteOpener(((options) => PGlite.create(options)) as CreatePGlite);
-const dataset = (
-  parse(readFileSync('_data/labs/challenge-datasets.yml', 'utf8')) as { shared: Dataset }
-).shared;
+const datasetIn = (file: string) =>
+  (parse(readFileSync(file, 'utf8')) as { shared: Dataset }).shared;
+const tsql = datasetIn('_data/labs/challenge-datasets.yml');
+// Los retos con `dialect: postgresql` usan la base del curso de PostgreSQL y corren sin traducir.
+const postgresql = datasetIn('_data/course/postgresql/dataset.yml');
+const datasetOf = (challenge: SqlChallenge) =>
+  challenge.dialect === 'postgresql' ? postgresql : tsql;
 const challengeOf = (id: string) =>
   (parse(readFileSync(`_data/labs/challenges/${id}.yml`, 'utf8')) as { shared: SqlChallenge })
     .shared;
@@ -43,6 +47,7 @@ describe('soluciones de los retos de SQL', () => {
 
   for (const id of ids) {
     const challenge = challengeOf(id);
+    const dataset = datasetOf(challenge);
 
     it(`${id}: la solución pasa todos los casos`, async () => {
       for (let index = 0; index < challenge.cases.length; index++) {

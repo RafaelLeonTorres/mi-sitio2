@@ -1,0 +1,471 @@
+# Preguntas de pruebas de integración (comprobadas con la documentación de ASP.NET Core, EF Core,
+# xUnit, Testcontainers, Playwright y Angular). La primera opción es la correcta: el simulador
+# revuelve las opciones al mostrarlas. `code` y `lang` no se traducen.
+
+- id: it-web-application-factory
+  es:
+    q: "En ASP.NET Core, ¿qué hace `WebApplicationFactory<Program>` en una prueba de integración?"
+    options:
+      - "Levanta la aplicación en memoria con un `TestServer` y te da un `HttpClient` para llamarla"
+      - "Genera un mock de cada controlador para probarlos por separado"
+      - "Publica la aplicación en IIS y espera a que responda"
+      - "Crea una base de datos vacía y corre las migraciones, sin levantar la API"
+    why: "La app arranca con su `Program` real: middleware, rutas, inyección de dependencias y configuración. `factory.CreateClient()` manda las peticiones al servidor de pruebas sin abrir puertos de red."
+  en:
+    q: "In ASP.NET Core, what does `WebApplicationFactory<Program>` do in an integration test?"
+    options:
+      - "It starts the application in memory with a `TestServer` and gives you an `HttpClient` to call it"
+      - "It generates a mock of each controller to test them separately"
+      - "It publishes the application to IIS and waits for it to respond"
+      - "It creates an empty database and runs the migrations, without starting the API"
+    why: "The app starts with its real `Program`: middleware, routes, dependency injection and configuration. `factory.CreateClient()` sends requests to the test server without opening network ports."
+
+- id: it-default-environment
+  es:
+    q: "Si no lo cambias, ¿en qué entorno corre la aplicación dentro de `WebApplicationFactory`?"
+    options:
+      - "En `Development`"
+      - "En `Production`"
+      - "En `Testing`"
+      - "En `Staging`"
+    why: 'Si el entorno no se fija, vale `Development`, así que se carga `appsettings.Development.json`. Se cambia con `builder.UseEnvironment("Testing")` en `ConfigureWebHost`.'
+  en:
+    q: "If you do not change it, which environment does the application run in inside `WebApplicationFactory`?"
+    options:
+      - "`Development`"
+      - "`Production`"
+      - "`Testing`"
+      - "`Staging`"
+    why: 'If the environment is not set, it defaults to `Development`, so `appsettings.Development.json` is loaded. You change it with `builder.UseEnvironment("Testing")` in `ConfigureWebHost`.'
+
+- id: it-configure-test-services
+  es:
+    q: "En una prueba con `WebApplicationFactory`, ¿cómo reemplazas el servicio real de correo por uno falso?"
+    options:
+      - "Con `ConfigureTestServices`, que corre tras los registros de la aplicación"
+      - "Editando `Program.cs` con un `if` que detecte que corre una prueba"
+      - "Borrando el registro del servicio real en `appsettings.json`"
+      - "Con un mock de `IServiceProvider` que devuelva el servicio falso en lugar del real"
+    why: "`builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender, FakeEmailSender>())` registra el falso al final, y como gana el último registro, la app recibe ese en lugar del real."
+  en:
+    q: "In a test with `WebApplicationFactory`, how do you replace the real email service with a fake one?"
+    options:
+      - "With `ConfigureTestServices`, which runs after the app's registrations"
+      - "By editing `Program.cs` with an `if` that detects a test run"
+      - "By deleting the real service's registration in `appsettings.json`"
+      - "With a mock `IServiceProvider` that returns the fake service instead of the real one"
+    why: "`builder.ConfigureTestServices(services => services.AddSingleton<IEmailSender, FakeEmailSender>())` registers the fake last, and since the last registration wins, the app gets it instead of the real one."
+
+- id: it-ef-in-memory
+  es:
+    q: "¿Qué problema tiene usar el proveedor en memoria de EF Core (`UseInMemoryDatabase`) para probar?"
+    options:
+      - "No es relacional: no aplica llaves foráneas ni tiene transacciones reales"
+      - "Ninguno: se comporta igual que SQL Server o PostgreSQL, solo que más rápido"
+      - "Que solo funciona con pruebas de NUnit, no con xUnit"
+      - "Que guarda los datos en un archivo temporal que hay que borrar a mano tras cada ejecución"
+    why: "Una consulta que funciona en memoria puede fallar en producción, y al revés. La documentación de EF Core recomienda probar contra el motor real o, si usas un doble, el patrón repositorio; incluso SQLite en memoria es mejor opción que este proveedor."
+  en:
+    q: "What is the problem with using EF Core's in-memory provider (`UseInMemoryDatabase`) for testing?"
+    options:
+      - "It is not relational: no enforced foreign keys and no real transactions"
+      - "None: it behaves just like SQL Server or PostgreSQL, only faster"
+      - "It only works with NUnit tests, not with xUnit"
+      - "It stores data in a temporary file that you have to delete by hand after each run"
+    why: "A query that works in memory can fail in production, and vice versa. The EF Core documentation recommends testing against the real engine or, if you use a double, the repository pattern; even in-memory SQLite is a better choice than this provider."
+
+- id: it-testcontainers
+  es:
+    q: "¿Qué hace Testcontainers en una suite de pruebas?"
+    options:
+      - "Arranca desde la prueba contenedores desechables, como un PostgreSQL real"
+      - "Simula una base de datos en memoria con la misma sintaxis que PostgreSQL"
+      - "Ejecuta cada prueba en una máquina virtual distinta en la nube"
+      - "Guarda instantáneas de la base de producción para usarlas luego en las pruebas"
+    why: "Así pruebas contra el mismo motor y la misma versión que en producción, en tu máquina y en CI, sin instalar nada más que Docker. Cada módulo (por ejemplo, `PostgreSqlBuilder`) trae una estrategia para esperar a que el servicio esté listo. Al terminar, elimina los contenedores."
+  en:
+    q: "What does Testcontainers do in a test suite?"
+    options:
+      - "It starts throwaway containers from the test, like a real PostgreSQL"
+      - "It simulates an in-memory database with the same syntax as PostgreSQL"
+      - "It runs each test on a different virtual machine in the cloud"
+      - "It keeps snapshots of the production database to use later in tests"
+    why: "That way you test against the same engine and version as in production, on your machine and in CI, with nothing installed but Docker. Each module (for example, `PostgreSqlBuilder`) includes a strategy to wait until the service is ready. When it finishes, it removes the containers."
+
+- id: it-class-fixture
+  es:
+    q: "En xUnit, ¿qué logra `IClassFixture<PostgresFixture>` en una clase de pruebas?"
+    options:
+      - "Que las pruebas de esa clase compartan una sola instancia del fixture"
+      - "Que cada prueba cree su propio fixture y lo destruya al terminar"
+      - "Que la clase se ejecute antes que las demás clases de la suite"
+      - "Que el fixture se comparta entre todas las clases de todos los proyectos de prueba"
+    why: "Arrancar un contenedor tarda segundos: hacerlo una vez por clase, y no por prueba, ahorra mucho tiempo. Para compartirlo entre varias clases se usa una colección con `ICollectionFixture<T>`."
+  en:
+    q: "In xUnit, what does `IClassFixture<PostgresFixture>` achieve in a test class?"
+    options:
+      - "The tests in that class share a single instance of the fixture"
+      - "Each test creates its own fixture and destroys it at the end"
+      - "The class runs before the other classes in the suite"
+      - "The fixture is shared across every class in every test project of the solution"
+    why: "Starting a container takes seconds: doing it once per class instead of once per test saves a lot of time. To share it across several classes you use a collection with `ICollectionFixture<T>`."
+
+- id: it-async-lifetime
+  es:
+    q: "En xUnit, ¿dónde conviene arrancar un contenedor de Testcontainers, que se inicia con `StartAsync()`?"
+    options:
+      - "En `InitializeAsync` de `IAsyncLifetime`, y detenerlo en su `DisposeAsync`"
+      - "En el constructor del fixture, con `StartAsync().Result` para esperar a que arranque"
+      - "En un método `static` que cada prueba llama al principio"
+      - "En el `Main` del proyecto de pruebas"
+    why: "Los constructores no pueden ser asíncronos, y bloquear con `.Result` arriesga interbloqueos. xUnit llama a `InitializeAsync` antes de usar el fixture y a `DisposeAsync` al terminar."
+  en:
+    q: "In xUnit, where should you start a Testcontainers container, which starts with `StartAsync()`?"
+    options:
+      - "In `InitializeAsync` from `IAsyncLifetime`, and stop it in its `DisposeAsync`"
+      - "In the fixture's constructor, with `StartAsync().Result` to wait until it starts"
+      - "In a `static` method that every test calls at the start"
+      - "In the test project's `Main`"
+    why: "Constructors cannot be asynchronous, and blocking with `.Result` risks deadlocks. xUnit calls `InitializeAsync` before using the fixture and `DisposeAsync` at the end."
+
+- id: it-respawn
+  es:
+    q: "Varias pruebas comparten una base real. ¿Qué hace una herramienta como Respawn entre una prueba y otra?"
+    options:
+      - "Borra los datos respetando las llaves foráneas y deja el esquema intacto"
+      - "Vuelve a crear la base y a correr todas las migraciones"
+      - "Restaura un respaldo completo de la base de producción"
+      - "Desactiva las restricciones de la base para que las pruebas no choquen entre sí"
+    why: "Es mucho más rápido que recrear la base y deja cada prueba con un estado conocido. Se pueden excluir tablas, como la del historial de migraciones."
+  en:
+    q: "Several tests share a real database. What does a tool like Respawn do between one test and the next?"
+    options:
+      - "It deletes the data in foreign key order and leaves the schema intact"
+      - "It creates the database again and runs every migration"
+      - "It restores a full backup of the production database"
+      - "It disables the database constraints so the tests do not collide with each other"
+    why: "It is much faster than recreating the database and leaves each test with a known state. You can exclude tables, such as the migrations history."
+
+- id: it-rollback-isolation
+  es:
+    q: "Envuelves cada prueba en una transacción que deshaces con `ROLLBACK` al terminar. ¿Cuándo deja de funcionar este aislamiento?"
+    options:
+      - "Cuando el código probado hace su propio `COMMIT` o abre otra conexión"
+      - "Nunca: el `ROLLBACK` deshace cualquier cambio, venga de la conexión que venga"
+      - "Cuando la prueba solo hace consultas `SELECT`"
+      - "Cuando la base de datos es PostgreSQL en lugar de SQL Server"
+    why: "Lo que se confirma en otra conexión o en otra transacción queda fuera del `ROLLBACK`. Por eso, en las pruebas que pasan por la API completa, suele preferirse limpiar los datos entre pruebas."
+  en:
+    q: "You wrap each test in a transaction that you undo with `ROLLBACK` at the end. When does this isolation stop working?"
+    options:
+      - "When the code under test runs its own `COMMIT` or opens another connection"
+      - "Never: the `ROLLBACK` undoes every change, whichever connection it comes from"
+      - "When the test only runs `SELECT` queries"
+      - "When the database is PostgreSQL instead of SQL Server"
+    why: "Whatever is committed on another connection or in another transaction is outside the `ROLLBACK`. That is why tests that go through the whole API usually prefer cleaning the data between tests."
+
+- id: it-xunit-parallel
+  es:
+    q: "En xUnit, ¿cómo corren las pruebas de forma predeterminada?"
+    options:
+      - "Las clases, en paralelo; las pruebas de cada clase, una tras otra"
+      - "Todas una tras otra, en orden alfabético"
+      - "Todas en paralelo, incluidas las pruebas que están dentro de una misma clase"
+      - "En paralelo solo si se marcan con `[Parallel]`"
+    why: 'Cada clase es su propia colección, y las colecciones corren en paralelo. Si dos clases comparten una base de datos y pueden chocar, se ponen en la misma colección con `[Collection("Base")]` para que no corran a la vez, o se aísla el estado de cada una.'
+  en:
+    q: "In xUnit, how do tests run by default?"
+    options:
+      - "Classes in parallel; the tests in each class, one after another"
+      - "All of them one after another, in alphabetical order"
+      - "All of them in parallel, including the tests inside the same class"
+      - "In parallel only if they are marked with `[Parallel]`"
+    why: 'Each class is its own collection, and collections run in parallel. If two classes share a database and can collide, you put them in the same collection with `[Collection("Database")]` so they do not run at the same time, or you isolate the state of each one.'
+
+- id: it-post-assertions
+  es:
+    q: "¿Qué comprueba bien una prueba de integración de `POST /api/orders`?"
+    options:
+      - "El `201 Created`, el encabezado `Location` y que el pedido quedó guardado"
+      - "Solo que la respuesta no sea un error 500"
+      - "Que el controlador haya llamado una sola vez al método `Save` del repositorio"
+      - "Que la respuesta tarde menos de un segundo"
+    why: "Una prueba de integración vale por revisar el resultado observable: lo que devuelve la API y lo que quedó en la base. Verificar llamadas internas es propio de las pruebas unitarias con mocks."
+  en:
+    q: "What does a good integration test of `POST /api/orders` check?"
+    options:
+      - "The `201 Created`, the `Location` header and that the order was saved"
+      - "Only that the response is not a 500 error"
+      - "That the controller called the repository's `Save` method exactly once"
+      - "That the response takes less than a second"
+    why: "An integration test is worth it for checking the observable result: what the API returns and what ended up in the database. Verifying internal calls belongs to unit tests with mocks."
+
+- id: it-fresh-context
+  es:
+    q: "Después de llamar a la API en una prueba, ¿cómo conviene comprobar lo que quedó en la base?"
+    options:
+      - "Con un `DbContext` nuevo, creado para la verificación"
+      - "Con el mismo `DbContext` que preparó los datos, porque ya tiene las entidades cargadas"
+      - "Leyendo el `ChangeTracker` del contexto de la aplicación"
+      - "No hace falta: si la API respondió `201`, los datos están guardados"
+    why: "Un contexto que ya rastrea esas entidades te devuelve las instancias que tiene en memoria, con sus valores, aunque la base diga otra cosa. Uno nuevo te da lo que de verdad quedó guardado."
+  en:
+    q: "After calling the API in a test, how should you check what ended up in the database?"
+    options:
+      - "With a new `DbContext`, created for the check"
+      - "With the same `DbContext` that seeded the data, because it already has the entities loaded"
+      - "By reading the application context's `ChangeTracker`"
+      - "There is no need: if the API returned `201`, the data is saved"
+    why: "A context that already tracks those entities gives you back the instances it holds in memory, with their values, even if the database says otherwise. A new one gives you what was really stored."
+
+- id: it-test-auth
+  es:
+    q: "¿Cómo pruebas un endpoint con `[Authorize]` sin depender del servidor de identidad real?"
+    options:
+      - "Registrando un esquema de autenticación de prueba que pone los claims"
+      - "Quitando `[Authorize]` mientras corren las pruebas"
+      - "Copiando un token real de producción en el código de la prueba"
+      - "Desactivando la autenticación con una variable de entorno en producción"
+    why: "La documentación de ASP.NET Core muestra un `TestAuthHandler` que hereda de `AuthenticationHandler` y se registra en `ConfigureTestServices`: autentica sin contraseña y te deja probar también la autorización por roles o políticas."
+  en:
+    q: "How do you test an endpoint with `[Authorize]` without depending on the real identity server?"
+    options:
+      - "By registering a test authentication scheme that sets the claims"
+      - "By removing `[Authorize]` while the tests run"
+      - "By copying a real production token into the test code"
+      - "By disabling authentication with an environment variable in production"
+    why: "The ASP.NET Core documentation shows a `TestAuthHandler` that inherits from `AuthenticationHandler` and is registered in `ConfigureTestServices`: it authenticates without a password and still lets you test authorization by roles or policies."
+
+- id: it-flaky
+  es:
+    q: "Una prueba de integración falla de vez en cuando sin que cambie el código. ¿Cuál es una causa típica?"
+    options:
+      - "Que dependa de otras pruebas o de esperas fijas"
+      - "Que use una base de datos real en lugar de mocks"
+      - "Que tenga demasiadas aserciones en la misma prueba"
+      - "Que corra en Linux en lugar de Windows"
+    why: "Las pruebas intermitentes suelen venir del estado compartido, de la hora del sistema o de los tiempos de espera, como un `Task.Delay(500)`. Se arreglan aislando los datos de cada prueba, controlando el tiempo con `TimeProvider` y esperando una condición con un límite, no un tiempo fijo."
+  en:
+    q: "An integration test fails now and then without the code changing. What is a typical cause?"
+    options:
+      - "It depends on other tests or fixed waits"
+      - "It uses a real database instead of mocks"
+      - "It has too many assertions in the same test"
+      - "It runs on Linux instead of Windows"
+    why: "Flaky tests usually come from shared state, the system clock or timing, such as a `Task.Delay(500)`. You fix them by isolating each test's data, controlling time with `TimeProvider` and waiting for a condition with a timeout instead of a fixed time."
+
+- id: it-sqlite-in-memory
+  es:
+    q: "Usas SQLite en memoria en lugar del motor de producción para las pruebas. ¿Qué hay que tener en cuenta?"
+    options:
+      - "Vive mientras la conexión siga abierta, y su SQL no es el de tu motor"
+      - "Que SQLite en memoria es idéntico a SQL Server y a PostgreSQL"
+      - "Que cada consulta crea una base nueva, así que no se pueden insertar datos"
+      - "Que SQLite no admite llaves foráneas ni transacciones"
+    why: "Con `Data Source=:memory:`, la base desaparece al cerrar la conexión, así que se abre una y se mantiene durante la prueba. Es relacional, pero una consulta que usa funciones de tu motor puede no traducirse igual."
+  en:
+    q: "You use in-memory SQLite instead of the production engine for testing. What do you need to keep in mind?"
+    options:
+      - "It lives while the connection is open, and its SQL is not your engine's"
+      - "In-memory SQLite is identical to SQL Server and PostgreSQL"
+      - "Each query creates a brand-new database, so you cannot insert data into it"
+      - "SQLite supports neither foreign keys nor transactions"
+    why: "With `Data Source=:memory:`, the database disappears when the connection closes, so you open one and keep it during the test. It is relational, but a query that uses your engine's functions may not translate the same way."
+
+- id: it-contract-tests
+  es:
+    q: "¿Qué verifican las pruebas de contrato guiadas por el consumidor (por ejemplo, con Pact)?"
+    options:
+      - "Que la API cumple lo que cada cliente espera de ella"
+      - "Que el esquema OpenAPI esté publicado y tenga ejemplos"
+      - "Que todas las rutas de la API respondan en menos de un segundo"
+      - "Que la base de datos tenga las mismas tablas en todos los entornos"
+    why: "El consumidor registra las peticiones que hace y las respuestas que espera; el proveedor corre esas expectativas contra su API. Así se detecta un cambio que rompe a un cliente sin una prueba de extremo a extremo."
+  en:
+    q: "What do consumer-driven contract tests (for example, with Pact) verify?"
+    options:
+      - "That the API does what each client expects from it"
+      - "That the OpenAPI schema is published and has examples"
+      - "That every API route responds in less than a second"
+      - "That the database has the same tables in every environment"
+    why: "The consumer records the requests it makes and the responses it expects; the provider runs those expectations against its API. That way you catch a change that breaks a client without an end-to-end test."
+
+- id: it-end-to-end
+  es:
+    q: "¿Qué distingue a una prueba de extremo a extremo (E2E), por ejemplo con Playwright?"
+    options:
+      - "Recorre todo el sistema desde la interfaz, como un usuario"
+      - "Prueba una sola clase aislada con todos sus colaboradores simulados"
+      - "Prueba solo la base de datos, sin la API ni la interfaz"
+      - "Se ejecuta solo en producción, con usuarios reales"
+    why: "Es la más realista, pero también la más lenta y frágil. Por eso se escriben pocas, para los flujos más importantes (entrar, comprar, pagar), y el resto se cubre con pruebas unitarias y de integración, que son más rápidas y fallan por menos motivos."
+  en:
+    q: "What sets an end-to-end (E2E) test apart, for example with Playwright?"
+    options:
+      - "It goes through the whole system from the UI, like a user"
+      - "It tests a single class in isolation with all its collaborators mocked"
+      - "It tests only the database, without the API or the UI"
+      - "It runs only in production, with real users"
+    why: "It is the most realistic, but also the slowest and most brittle. That is why you write few of them, for the most important flows (signing in, buying, paying), and cover the rest with unit and integration tests, which are faster and fail for fewer reasons."
+
+- id: it-playwright-autowait
+  es:
+    q: "¿Por qué con Playwright no hace falta poner esperas fijas antes de hacer clic?"
+    options:
+      - "Porque antes de actuar espera por su cuenta a que el elemento esté listo"
+      - "Porque detiene la página hasta que todos los scripts terminan de cargar"
+      - "Porque repite la prueba completa hasta tres veces si falla"
+      - "Porque desactiva las animaciones y las peticiones de red durante la prueba"
+    why: "Las acciones de Playwright revisan que el elemento sea accionable (visible, estable y capaz de recibir el clic), y las aserciones como `toBeVisible()` reintentan hasta un límite. Los localizadores recomendados son los que ve el usuario, como `getByRole`."
+  en:
+    q: "Why don't you need fixed waits before clicking with Playwright?"
+    options:
+      - "Because it waits by itself until the element is ready before acting"
+      - "Because it pauses the page until every script has finished loading"
+      - "Because it repeats the whole test up to three times if it fails"
+      - "Because it disables animations and network requests for the duration of the test"
+    why: "Playwright actions check that the element is actionable (visible, stable and able to receive the click), and assertions like `toBeVisible()` retry up to a timeout. The recommended locators are the ones the user sees, like `getByRole`."
+
+- id: it-migrate-vs-ensure-created
+  es:
+    q: "En las pruebas de integración, ¿por qué conviene crear la base con `Database.MigrateAsync()` en lugar de `EnsureCreatedAsync()`?"
+    options:
+      - "Porque así también se prueban las migraciones de producción"
+      - "Porque `EnsureCreatedAsync()` borra la base de producción"
+      - "Porque `MigrateAsync()` es el único que funciona con PostgreSQL"
+      - "Porque `EnsureCreatedAsync()` no crea las tablas, solo la base vacía"
+    why: "`EnsureCreated` crea el esquema a partir del modelo, sin pasar por las migraciones, así que una migración rota no se notaría. Además, una base creada así no se puede actualizar después con migraciones."
+  en:
+    q: "In integration tests, why should you create the database with `Database.MigrateAsync()` instead of `EnsureCreatedAsync()`?"
+    options:
+      - "Because that way the tests also check the production migrations"
+      - "Because `EnsureCreatedAsync()` deletes the production database"
+      - "Because `MigrateAsync()` is the only one that works with PostgreSQL"
+      - "Because `EnsureCreatedAsync()` does not create the tables, only the empty database"
+    why: "`EnsureCreated` builds the schema from the model, bypassing migrations, so a broken migration would go unnoticed. Also, a database created that way cannot be updated later with migrations."
+
+- id: it-external-api
+  es:
+    q: "La aplicación llama a una pasarela de pagos externa. ¿Cómo la tratas en las pruebas de integración?"
+    options:
+      - "Con un servidor HTTP falso o un `HttpMessageHandler` de prueba"
+      - "Llamando a la pasarela real con tarjetas de verdad"
+      - "Comentando la llamada mientras corren las pruebas"
+      - "Saltándote esas pruebas, porque lo externo no se puede probar"
+    why: "Un servidor falso como WireMock.Net, o un handler de prueba, responde lo que la prueba necesita. Así controlas las respuestas, incluidos los errores y los tiempos de espera, sin costos ni dependencias de la red. Aparte conviene una prueba de contrato o el ambiente de pruebas del proveedor."
+  en:
+    q: "The application calls an external payment gateway. How do you handle it in integration tests?"
+    options:
+      - "With a fake HTTP server or a test `HttpMessageHandler`"
+      - "By calling the real gateway with real cards"
+      - "By commenting out the call while the tests run"
+      - "By skipping those tests, because external things cannot be tested"
+    why: "A fake server such as WireMock.Net, or a test handler, responds with what the test needs. That way you control the responses, including errors and timeouts, with no costs or network dependencies. Separately, a contract test or the provider's sandbox is a good idea."
+
+- id: it-ci-docker
+  es:
+    q: "Las pruebas usan Testcontainers. ¿Qué necesita el runner de CI para correrlas?"
+    options:
+      - "Un motor de Docker disponible, como el que traen los runners de Ubuntu de GitHub"
+      - "Una base de datos instalada en el runner, con el mismo puerto que en producción"
+      - "Nada: Testcontainers emula Docker dentro del proceso de pruebas"
+      - "Una licencia de Testcontainers Cloud para cada ejecución"
+    why: "Testcontainers habla con la API de Docker para crear los contenedores. Los runners de Ubuntu que hospeda GitHub Actions ya traen Docker; en otros entornos hay que instalarlo o usar un servicio remoto."
+  en:
+    q: "The tests use Testcontainers. What does the CI runner need to run them?"
+    options:
+      - "An available Docker engine, like the one GitHub's Ubuntu runners include"
+      - "A database installed on the runner, on the same port as in production"
+      - "Nothing: Testcontainers emulates Docker inside the test process"
+      - "A Testcontainers Cloud license for every run"
+    why: "Testcontainers talks to the Docker API to create the containers. The Ubuntu runners hosted by GitHub Actions already include Docker; in other environments you install it or use a remote service."
+
+- id: it-angular-http-testing
+  es:
+    q: "En la prueba de un servicio de Angular que usa `HttpClient`, ¿cómo controlas las respuestas sin llamar al servidor?"
+    options:
+      - "Con `provideHttpClientTesting()` y `HttpTestingController`"
+      - "Cambiando la URL de la API por la de producción"
+      - "Usando `fetch` en lugar de `HttpClient` durante las pruebas"
+      - "Con un `setTimeout` que espere a que el servidor real responda"
+    why: "Se registran `provideHttpClient()` y luego `provideHttpClientTesting()`. `httpTesting.expectOne('/api/orders')` comprueba que se hizo la petición y `req.flush(datos)` le da una respuesta. Al final, `httpTesting.verify()` revisa que no queden peticiones sin atender."
+  en:
+    q: "In a test of an Angular service that uses `HttpClient`, how do you control the responses without calling the server?"
+    options:
+      - "With `provideHttpClientTesting()` and `HttpTestingController`"
+      - "By switching the API URL to the production one"
+      - "By using `fetch` instead of `HttpClient` during tests"
+      - "With a `setTimeout` that waits for the real server to respond"
+    why: "You register `provideHttpClient()` and then `provideHttpClientTesting()`. `httpTesting.expectOne('/api/orders')` checks that the request was made and `req.flush(data)` gives it a response. At the end, `httpTesting.verify()` checks that no requests are left unanswered."
+
+- id: it-unique-data
+  es:
+    q: "¿Qué ayuda a que varias pruebas de integración usen la misma base sin pisarse?"
+    options:
+      - "Que cada prueba cree sus datos con valores únicos"
+      - "Que todas usen el mismo cliente de ejemplo con el id 1"
+      - "Que cada prueba borre todas las tablas al empezar"
+      - "Que las pruebas se ejecuten en orden alfabético"
+    why: "Si cada prueba trabaja con sus propios registros (por ejemplo, un correo con un `Guid`), no depende de lo que hicieron las demás y puede correr en paralelo. Borrar todo al empezar rompe a las pruebas que corren al mismo tiempo."
+  en:
+    q: "What helps several integration tests use the same database without stepping on each other?"
+    options:
+      - "Having each test create its own data with unique values"
+      - "Having all of them use the same sample customer with id 1"
+      - "Having each test delete every table when it starts"
+      - "Running the tests in alphabetical order"
+    why: "If each test works with its own records (for example, an email with a `Guid`), it does not depend on what the others did and it can run in parallel. Deleting everything at the start breaks the tests running at the same time."
+
+- id: it-snapshot
+  es:
+    q: "¿Qué hace una prueba de instantánea (snapshot), por ejemplo con la librería Verify?"
+    options:
+      - "Compara la salida con una versión aprobada antes"
+      - "Toma una captura de pantalla de la base de datos"
+      - "Guarda el estado de la memoria para depurar después"
+      - "Copia la base de producción para usarla como punto de partida en la prueba"
+    why: "Si la salida cambia, la prueba falla hasta que revisas la diferencia y apruebas la nueva. Sirve para salidas grandes, como un JSON, un correo generado o un PDF convertido a texto, donde harían falta decenas de aserciones."
+  en:
+    q: "What does a snapshot test do, for example with the Verify library?"
+    options:
+      - "It compares the output with a previously approved version"
+      - "It takes a screenshot of the database"
+      - "It saves the memory state to debug later"
+      - "It copies the production database to use as a starting point in the test"
+    why: "If the output changes, the test fails until you review the difference and approve the new one. It is useful for large outputs, such as JSON, a generated email or a PDF turned into text, where you would otherwise need dozens of assertions."
+
+- id: it-wait-strategy
+  es:
+    q: "Un contenedor de base de datos ya arrancó, pero las primeras pruebas fallan al conectarse. ¿Qué falta?"
+    options:
+      - "Una estrategia de espera hasta que acepte conexiones"
+      - "Más memoria para Docker"
+      - "Usar la etiqueta `latest` de la imagen"
+      - "Correr las pruebas con privilegios de administrador en la máquina"
+    why: "Un proceso puede tardar unos segundos en estar listo después de que arranca el contenedor. Testcontainers permite esperar un puerto, un mensaje en el registro o un comando; los módulos de bases de datos ya traen una."
+  en:
+    q: "A database container has started, but the first tests fail to connect. What is missing?"
+    options:
+      - "A wait strategy until it accepts connections"
+      - "More memory for Docker"
+      - "Using the image's `latest` tag"
+      - "Running the tests with administrator privileges on the machine"
+    why: "A process can take a few seconds to be ready after the container starts. Testcontainers lets you wait for a port, a log message or a command; the database modules already include one."
+
+- id: it-what-to-cover
+  es:
+    q: "¿Qué conviene cubrir con pruebas de integración más que con pruebas unitarias?"
+    options:
+      - "El mapeo de EF Core, las consultas SQL y la serialización"
+      - "Las reglas de negocio puras, como calcular un descuento"
+      - "El formato de una fecha en una función sin dependencias"
+      - "La lógica de una clase que no toca ninguna infraestructura"
+    why: "Los errores en la frontera con la infraestructura (un nombre de columna, un filtro que no se traduce a SQL, una ruta mal configurada) no aparecen con mocks. La lógica pura se prueba mejor y más rápido con pruebas unitarias."
+  en:
+    q: "What should you cover with integration tests rather than unit tests?"
+    options:
+      - "EF Core mapping, SQL queries and serialization"
+      - "Pure business rules, such as calculating a discount"
+      - "Formatting a date in a function with no dependencies"
+      - "The logic of a class that touches no infrastructure"
+    why: "Bugs at the boundary with infrastructure (a column name, a filter that does not translate to SQL, a misconfigured route) do not show up with mocks. Pure logic is better and faster to test with unit tests."

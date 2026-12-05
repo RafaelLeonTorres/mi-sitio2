@@ -12,7 +12,7 @@ Dónde vive cada cosa:
 - **Planes hermanos:** `PLAN-CURSO.md` (C#, de donde sale el formato), `PLAN-CURSO-POSTGRESQL.md` (la plataforma compartida) y `PLAN-CURSO-SQLSERVER.md`.
 - **Plan del laboratorio:** `PLAN.md`.
 
-**Estado (28 de noviembre de 2026):** implementado completo en la rama `curso-interactivo`: el motor, las 82 lecciones en español e inglés (14 módulos, con el mini-proyecto del módulo 5), sus pruebas y la comprobación AOT en CI. Falta mezclar a `main` (que publica el sitio), revisar el sitio publicado y probar una lección con alguien que no sepa Angular. Lo que cambió respecto de la propuesta está en la sección 4.11.
+**Estado (28 de noviembre de 2026):** implementado completo en la rama `curso-interactivo`: el motor, las 93 lecciones en español e inglés (14 módulos, con un mini-proyecto al final de cada módulo, desde el 5 hasta el apéndice: 11 en total, el 4 de diciembre de 2026), sus pruebas y la comprobación AOT en CI. Falta mezclar a `main` (que publica el sitio), revisar el sitio publicado y probar una lección con alguien que no sepa Angular. Lo que cambió respecto de la propuesta está en la sección 4.11.
 
 Antes: el 23 de noviembre se hizo un prototipo de viabilidad (sección 4.2), que encontró que `input()` y `output()` no funcionan en JIT sin una transformación previa (sección 4.3), y el 27 se publicó solo el temario.
 
@@ -420,7 +420,7 @@ Es la del curso de PostgreSQL (su fase 0). Este curso espera a que esté hecha.
 ### Fase 5. Contenido: módulos 1 a 5 (versión 1)
 - [x] Las 31 lecciones de los módulos 1 a 5, en español e inglés, revisadas en el navegador.
 - [x] Mini-proyecto del módulo 5: un contador de tareas con señales, por etapas.
-- [ ] Retos del laboratorio al cierre de cada módulo: no hay retos de TypeScript ni de Angular; mientras tanto, se enlazan publicaciones.
+- [x] Retos del laboratorio al cierre de cada módulo: no hay retos de TypeScript ni de Angular, así que cada módulo cierra con una lección «Mini-proyecto» por etapas (11 en total, 4 de diciembre de 2026): un carrito tipado, una tarjeta de producto, una lista de pedidos, una lista de contactos, favoritos compartidos, una reserva con formulario, un buscador con HttpClient, las rutas de un catálogo, una búsqueda en vivo, una lista rápida y la migración de un componente. Siguen sin existir retos del laboratorio con el motor de Angular.
 - [x] README: cómo agregar una lección de Angular, correr sus pruebas y publicar el tiempo de ejecución.
 - [x] Publicar: quitar Angular de "próximos" y enlazar su temario.
 

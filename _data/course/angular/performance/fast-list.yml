@@ -1,0 +1,421 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: track
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+
+            interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="reverse" (click)="reverse()">Reverse</button>
+                <ul>
+                  @for (item of items(); track $index) {
+                    <li>{{ item.name }} <input placeholder="Note" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = signal<Item[]>([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+                { id: 3, name: 'Marta' },
+              ]);
+
+              reverse() {
+                this.items.update((items) => [...items].reverse());
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+
+            interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <button class="reverse" (click)="reverse()">Reverse</button>
+                <ul>
+                  @for (item of items(); track item.id) {
+                    <li>{{ item.name }} <input placeholder="Note" /></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = signal<Item[]>([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+                { id: 3, name: 'Marta' },
+              ]);
+
+              reverse() {
+                this.items.update((items) => [...items].reverse());
+              }
+            }
+      checks:
+        - interact: [{ type: "li:first-child input", text: "vip" }, { click: ".reverse" }]
+        - render: { selector: "li:last-child input", value: "vip" }
+        - render: { selector: "li:first-child", contains: "Marta" }
+      rules:
+        - { kind: template-uses, name: "track item.id" }
+    - id: onpush
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Item, Row } from './row';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Row],
+              template: `
+                <button class="rename" (click)="rename()">Rename first</button>
+                <div>
+                  @for (item of items(); track item.id) {
+                    <app-row [item]="item" />
+                  }
+                </div>
+              `,
+            })
+            export class App {
+              items = signal<Item[]>([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ]);
+
+              rename() {
+                this.items()[0].name = 'Renamed';
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Item, Row } from './row';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Row],
+              template: `
+                <button class="rename" (click)="rename()">Rename first</button>
+                <div>
+                  @for (item of items(); track item.id) {
+                    <app-row [item]="item" />
+                  }
+                </div>
+              `,
+            })
+            export class App {
+              items = signal<Item[]>([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ]);
+
+              rename() {
+                this.items.update((items) =>
+                  items.map((item, index) => (index === 0 ? { ...item, name: 'Renamed' } : item)),
+                );
+              }
+            }
+        - name: row.ts
+          readonly: true
+          starter: |
+            import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+
+            export interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-row',
+              changeDetection: ChangeDetectionStrategy.OnPush,
+              template: `<p>{{ item().name }}</p>`,
+            })
+            export class Row {
+              item = input.required<Item>();
+            }
+      checks:
+        - render: { selector: "p", texts: ["Ana", "Luis"] }
+        - interact: [{ click: ".rename" }]
+        - render: { selector: "p", texts: ["Renamed", "Luis"] }
+    - id: quiz
+      kind: choice
+      answer: 3
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Stats } from './stats';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stats],
+              template: `
+                <button class="show" #show>Show stats</button>
+                <app-stats />
+                <ul>
+                  @for (item of items(); track item.id) {
+                    <li>{{ item.name }} <button class="remove" (click)="remove(item.id)">✕</button></li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = signal([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ]);
+
+              remove(id: number) {
+                this.items.update((items) => items.filter((item) => item.id !== id));
+              }
+            }
+          solution: |
+            import { Component, signal } from '@angular/core';
+            import { Stats } from './stats';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Stats],
+              template: `
+                <button class="show" #show>Show stats</button>
+                @defer (on interaction(show)) {
+                  <app-stats />
+                }
+                <ul>
+                  @for (item of items(); track item.id) {
+                    <li>
+                      {{ item.name }}
+                      <button class="remove" [attr.aria-label]="'Remove ' + item.name" (click)="remove(item.id)">
+                        ✕
+                      </button>
+                    </li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              items = signal([
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ]);
+
+              remove(id: number) {
+                this.items.update((items) => items.filter((item) => item.id !== id));
+              }
+            }
+        - name: stats.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({ selector: 'app-stats', template: `<p class="stats">2 people</p>` })
+            export class Stats {}
+      checks:
+        - render: { selector: "app-stats", count: 0 }
+        - render: { selector: "li:nth-child(2) .remove", attr: { aria-label: "Remove Luis" } }
+        - interact: [{ click: ".show" }]
+        - { render: { selector: ".stats", text: "2 people" }, within: 1500 }
+        - interact: [{ click: "li:first-child .remove" }]
+        - render: { selector: "li", texts: ["Luis ✕"] }
+      rules:
+        - { kind: template-uses, name: "@defer" }
+        - { kind: template-uses, name: "aria-label" }
+es:
+  slug: mini-proyecto-lista-rapida
+  title: "Mini-proyecto: lista rápida"
+  summary: Junta lo del módulo en una lista larga con track por id, OnPush, @defer y nombres accesibles.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Una lista que se mantiene ágil y accesible cuando crece, en tres etapas:
+
+        1. **Reconocer** cada fila con `track item.id`, para que Angular mueva filas en lugar de rehacerlas.
+        2. **Revisar menos** con `OnPush`, que exige cambiar los datos por otros nuevos y no modificarlos.
+        3. **Posponer** lo pesado con `@defer` y darle **nombre** a los botones que solo traen un ícono.
+
+        Rápida no quiere decir apretada: cada ahorro se nota en lo que el visitante hace, no en la pantalla.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (item of items(); track item.id) {
+              <span>{{ item.name }} </span>
+            }
+          `,
+        })
+        export class App {
+          items = signal([
+            { id: 1, name: 'Ana' },
+            { id: 2, name: 'Luis' },
+          ]);
+        }
+        ```
+
+        ```text
+        Ana Luis
+        ```
+    track:
+      title: "Etapa 1: reconocer cada fila"
+      text: |
+        Escribe una nota en la primera fila y presiona `Reverse`: la nota se queda en la primera posición, pero ahora ahí está otra persona.
+      instructions: |
+        Cambia el `track` para que identifique cada fila por su `id`, y la nota viaje con su persona.
+      hints:
+        - "Ahora `track $index` identifica a las filas por su posición."
+        - "El dato que no cambia al reordenar es el `id`."
+        - "`@for (item of items(); track item.id)`"
+      explanation: |
+        Con `track $index`, al invertir la lista Angular reutiliza cada fila en su posición y solo cambia el texto; el `<input>` y lo escrito en él se quedan donde estaban. Con `track item.id`, mueve las filas completas.
+      failure: La nota escrita en la primera fila (`Ana`) debe terminar en la última, y `Marta` debe quedar arriba.
+    onpush:
+      title: "Etapa 2: cambiar los datos, no modificarlos"
+      text: |
+        Cada fila es un componente con `OnPush`. Al presionar `Rename first` no se ve ningún cambio.
+      instructions: |
+        Haz que `rename()` reemplace el primer elemento por uno nuevo con `name: 'Renamed'`, sin modificar el objeto que ya está en la lista.
+      hints:
+        - "`OnPush` compara la referencia de la entrada: si es el mismo objeto, no revisa la fila."
+        - "`items.map(...)` devuelve una lista nueva; para el primero, `{ ...item, name: 'Renamed' }` es un objeto nuevo."
+        - "`this.items.update((items) => items.map((item, index) => (index === 0 ? { ...item, name: 'Renamed' } : item)))`"
+      explanation: |
+        Con `OnPush`, Angular solo revisa la fila cuando cambia la referencia de su entrada. Si el objeto es el mismo, la plantilla no se vuelve a evaluar aunque su interior haya cambiado. Un objeto nuevo sí avisa.
+      failure: Después de `Rename first`, la primera fila debe decir `Renamed` y la segunda seguir con `Luis`.
+    quiz:
+      title: Cuándo revisa OnPush
+      text: |
+        Lo que cambió entre la etapa anterior y esta.
+      question: "Con `OnPush`, ¿cuándo revisa Angular la plantilla de un componente?"
+      options:
+        - En cada tecla y en cada clic de cualquier parte de la aplicación, como siempre
+        - Una vez por segundo, con un temporizador que Angular mantiene en segundo plano
+        - Nunca, salvo que el componente llame a `detectChanges()` por su propia cuenta
+        - Cuando cambia una entrada por referencia, una señal que lee o un evento suyo
+      explanation: |
+        `OnPush` reduce las revisiones a esos casos: una entrada con otra referencia, una señal que la plantilla lee que cambió, o un evento del propio componente. Es lo que hace útil pasar datos nuevos en lugar de modificar los viejos.
+    your-turn:
+      title: "Tu turno: lo pesado y los nombres"
+      text: |
+        El panel de estadísticas se crea desde el principio, y los botones `✕` solo dicen `✕` a un lector de pantalla.
+      instructions: |
+        Difiere `<app-stats />` con `@defer (on interaction(show))`, y dale a cada botón `✕` un nombre accesible: `Remove Ana`, `Remove Luis`, con `[attr.aria-label]`.
+      hints:
+        - "`@defer (on interaction(show)) { <app-stats /> }` usa el botón `#show` como disparador."
+        - "`[attr.aria-label]` acepta una expresión: `'Remove ' + item.name`."
+        - "Cada botón: `<button class=\"remove\" [attr.aria-label]=\"'Remove ' + item.name\" ...>✕</button>`"
+      explanation: |
+        ¡Listo! Lo pesado no se crea hasta que alguien lo pide, y el nombre de cada botón dice a quién quita. Un ícono sin nombre es un botón mudo para quien usa un lector de pantalla.
+      failure: "`app-stats` no debe existir al inicio, debe aparecer con `Show stats`, y el segundo botón debe llamarse `Remove Luis`."
+en:
+  slug: mini-project-fast-list
+  title: "Mini-project: fast list"
+  summary: Put the module together in a long list with track by id, OnPush, @defer, and accessible names.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A list that stays quick and accessible as it grows, in three stages:
+
+        1. **Recognize** each row with `track item.id`, so Angular moves rows instead of rebuilding them.
+        2. **Check less** with `OnPush`, which requires replacing data with new data instead of modifying it.
+        3. **Postpone** the heavy part with `@defer` and give an accessible **name** to buttons that only carry an icon.
+
+        Fast doesn't mean cramped: every saving shows up in what the visitor does, not on the screen.
+
+        ```ts
+        import { Component, signal } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          template: `
+            @for (item of items(); track item.id) {
+              <span>{{ item.name }} </span>
+            }
+          `,
+        })
+        export class App {
+          items = signal([
+            { id: 1, name: 'Ana' },
+            { id: 2, name: 'Luis' },
+          ]);
+        }
+        ```
+
+        ```text
+        Ana Luis
+        ```
+    track:
+      title: "Stage 1: recognize each row"
+      text: |
+        Type a note in the first row and press `Reverse`: the note stays in the first position, but now someone else is there.
+      instructions: |
+        Change the `track` so it identifies each row by its `id`, and the note travels with its person.
+      hints:
+        - "Right now `track $index` identifies rows by their position."
+        - "The value that doesn't change when reordering is the `id`."
+        - "`@for (item of items(); track item.id)`"
+      explanation: |
+        With `track $index`, when the list is reversed Angular reuses each row in its position and only the text changes; the `<input>` and what was typed in it stay where they were. With `track item.id`, it moves the whole rows.
+      failure: The note typed in the first row (`Ana`) should end up in the last one, and `Marta` should be on top.
+    onpush:
+      title: "Stage 2: replace the data, don't modify it"
+      text: |
+        Each row is a component with `OnPush`. Pressing `Rename first` shows no change.
+      instructions: |
+        Make `rename()` replace the first element with a new one that has `name: 'Renamed'`, without modifying the object that's already in the list.
+      hints:
+        - "`OnPush` compares the input's reference: if it's the same object, it doesn't check the row."
+        - "`items.map(...)` returns a new list; for the first one, `{ ...item, name: 'Renamed' }` is a new object."
+        - "`this.items.update((items) => items.map((item, index) => (index === 0 ? { ...item, name: 'Renamed' } : item)))`"
+      explanation: |
+        With `OnPush`, Angular only checks the row when its input's reference changes. If the object is the same, the template isn't evaluated again even though its contents changed. A new object does notify it.
+      failure: After `Rename first`, the first row should say `Renamed` and the second should still say `Luis`.
+    quiz:
+      title: When OnPush checks
+      text: |
+        What changed between the previous stage and this one.
+      question: "With `OnPush`, when does Angular check a component's template?"
+      options:
+        - On every key press and every click anywhere in the app, as usual
+        - Once a second, with a timer that Angular keeps running in the background
+        - Never, unless the component calls `detectChanges()` on its own
+        - When an input changes by reference, a signal it reads, or one of its events
+      explanation: |
+        `OnPush` narrows the checks to those cases: an input with a new reference, a signal the template reads that changed, or an event of the component itself. That's what makes passing new data, instead of modifying the old, worthwhile.
+    your-turn:
+      title: "Your turn: the heavy part and the names"
+      text: |
+        The stats panel is created from the start, and the `✕` buttons only say `✕` to a screen reader.
+      instructions: |
+        Defer `<app-stats />` with `@defer (on interaction(show))`, and give each `✕` button an accessible name: `Remove Ana`, `Remove Luis`, with `[attr.aria-label]`.
+      hints:
+        - "`@defer (on interaction(show)) { <app-stats /> }` uses the `#show` button as the trigger."
+        - "`[attr.aria-label]` accepts an expression: `'Remove ' + item.name`."
+        - "Each button: `<button class=\"remove\" [attr.aria-label]=\"'Remove ' + item.name\" ...>✕</button>`"
+      explanation: |
+        Done! The heavy part isn't created until someone asks for it, and each button's name says who it removes. An icon with no name is a mute button for someone using a screen reader.
+      failure: "`app-stats` should not exist at the start, it should appear with `Show stats`, and the second button should be named `Remove Luis`."

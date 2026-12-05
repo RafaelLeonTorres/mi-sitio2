@@ -23,6 +23,7 @@
 {%- assign level_token = "{level}" -%}
 {%- assign state_token = "{state}" -%}
 {%- assign line_token = "{line}" -%}
+{%- assign name_token = "{name}" -%}
 <h3>{{ engine_ui.script_title }}</h3>
 <div class="cs-script">
   {% include labs/code-block.html code=step.script lang=entry.code_lang %}
@@ -46,6 +47,12 @@
   {%- endif %}
   {%- for batch in cap.batches %}
   <div class="cs-batch">
+    {%- if batch.session %}
+    <h4 class="cs-session">{{ engine_ui.session_n | replace: name_token, batch.session }}</h4>
+    {%- if batch.waited %}
+    <p class="cs-waited">{{ engine_ui.waited_note }}</p>
+    {%- endif %}
+    {%- endif %}
     {%- for set in batch.results %}
     <figure class="cs-result">
       <figcaption>{{ engine_ui.result_n | replace: n_token, forloop.index }}</figcaption>

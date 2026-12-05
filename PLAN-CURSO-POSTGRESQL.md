@@ -441,7 +441,7 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 ### Fase 5. Contenido: módulos 1 a 5 (versión 1)
 - [x] Las 28 lecciones de los módulos 1 a 5, en español e inglés, revisadas en el navegador.
 - [x] Mini-proyecto del módulo 5: un informe de ventas armado por etapas. (En la lección de varios JOIN.)
-- [ ] Retos del laboratorio al cierre de cada módulo.
+- [x] Retos del laboratorio al cierre de cada módulo. (4 de diciembre de 2026, fase 9 de `PLAN-AJUSTES.md`, en `ajustes-contenido`, sin subir: 20 retos con `dialect: postgresql`, en diez de los catorce módulos. Primeros pasos, Diseñar tablas, Transacciones y Administración no tienen reto.)
 - [x] README: cómo agregar una lección de SQL y cómo correr sus pruebas.
 - [x] Publicar: quitar PostgreSQL de "próximos" y enlazar su temario. (Con el módulo 1.)
 

@@ -1,11 +1,13 @@
 ---
 title: "How Cronista works: scheduled jobs with retries in .NET and PostgreSQL"
-description: "A walkthrough of a portfolio project: a queue on PostgreSQL with FOR UPDATE SKIP LOCKED, leases with heartbeats and fencing so a dead worker can't trample another, retries that survive a restart, an SSRF guard and a live Angular dashboard."
+seo_title: "How Cronista works: jobs with retries in .NET"
+description: "A queue on PostgreSQL with FOR UPDATE SKIP LOCKED, fenced leases, retries that survive a restart, and a live dashboard."
 lang: en
 locale: en_US
 ref: como-funciona-cronista
 date: 2026-12-02 09:00:00 -0600
 permalink: /en/blog/how-cronista-works/
+image: /assets/img/blog/cronista/og-en.png
 tags: [.NET, PostgreSQL, Angular, Docker, Concurrency]
 repo: https://github.com/RafaelLeonTorres/cronista
 ---
@@ -13,6 +15,14 @@ repo: https://github.com/RafaelLeonTorres/cronista
 [Cronista](https://github.com/RafaelLeonTorres/cronista) runs jobs on schedule (cron, every so often, once, or on demand), **retries them with growing waits** when they fail, and shows on a dashboard what ran, what failed and what is waiting. It's a portfolio project, so rather than list features, this post covers how it's put together and why I made each decision. The interesting part happens in the database: several workers run at once over the same rows, no run is picked up twice, and if a worker dies halfway through a job another one takes it over.
 
 > The sample jobs don't do anything useful: they call a bundled practice service that fails on purpose, so the dashboard has retries, timeouts and failures to show. The first week of history is made up and labeled "Example".
+
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Cronista demo video" poster="{{ '/assets/video/cronista.webp' | relative_url }}">
+    <source src="{{ '/assets/video/cronista.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/cronista.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the overview, the job list, a run of the “Servicio inestable” job that failed twice and succeeded on the third attempt, and the form for a new job, with a preview of its next runs and the wait before each retry.</figcaption>
+</figure>
 
 ## What it does
 
@@ -118,6 +128,6 @@ Two details you learn by using it. nginx has to serve that response unbuffered (
 
 The backend has 388 unit tests and 191 integration tests, and the dashboard has 281. The ones that matter most are the integration tests, against a real, disposable PostgreSQL 18 (Testcontainers): schedulers competing for the same occurrence, workers claiming in parallel, an expired lease that gets recovered, a "zombie" that is prevented from writing, a worker that dies mid-run, graceful shutdown and the whole retry flow by moving the clock forward. On top of that, a **smoke test** runs in CI with the five containers and through nginx: it creates a job that fails twice, checks that it was retried, that the guard blocks the metadata address, that the worker's notice travels through the database, the API and nginx all the way to the client, and that nginx sets the headers and the limits.
 
-## What's missing
+## What I left out
 
-It has no accounts or roles, no dependencies between jobs and no alerts when something fails; an overlap is skipped or allowed, but not queued. The dashboard still needs testing with a screen reader (a person has to do that) and I have to decide whether there will be a public demo. The code, the phased plan and how to run it with `docker compose up -d --build --wait` are in [the repository](https://github.com/RafaelLeonTorres/cronista).
+It has no accounts or roles, no dependencies between jobs, and no alerts when something fails; an overlap is skipped or allowed, but not queued. The code, the phased plan, and how to run it with `docker compose up -d --build --wait` are in [the repository](https://github.com/RafaelLeonTorres/cronista).

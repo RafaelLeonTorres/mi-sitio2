@@ -1,0 +1,335 @@
+shared:
+  minutes: 14
+  steps:
+    - id: ranked-cte
+      kind: read
+    - id: top-one
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Products]
+      starter: |
+        SELECT Name, Price FROM Products;
+      solution: |
+        WITH ranked AS (
+            SELECT CategoryId, Name, Price,
+                   ROW_NUMBER() OVER (PARTITION BY CategoryId ORDER BY Price DESC, Id) AS n
+            FROM Products
+        )
+        SELECT CategoryId, Name, Price FROM ranked WHERE n = 1;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, CategoryId, Price]
+              rows: [[1, A-1, Uno, 1, 10], [2, A-2, Dos, 1, 30], [3, A-3, Tres, 2, 5]]
+    - id: where-window
+      kind: captured
+      script: |
+        CREATE TABLE Scores (Player nvarchar(20), Points int);
+        INSERT INTO Scores VALUES (N'Ana', 10), (N'Beto', 30), (N'Cris', 20);
+        GO
+        SELECT Player FROM Scores WHERE ROW_NUMBER() OVER (ORDER BY Points DESC) = 1;
+        GO
+        WITH ranked AS (
+            SELECT Player, ROW_NUMBER() OVER (ORDER BY Points DESC) AS n FROM Scores
+        )
+        SELECT Player FROM ranked WHERE n = 1;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 4108, level: 15, state: 1, line: 1, text: "Windowed functions can only appear in the SELECT or ORDER BY clauses." }
+          - results:
+              - columns: [Player]
+                rows:
+                  - ["Beto"]
+            messages: []
+    - id: top-two
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Departments, Employees]
+      starter: |
+        SELECT d.Name AS Department, e.Name AS Employee, e.Salary
+        FROM Employees AS e
+        JOIN Departments AS d ON d.Id = e.DepartmentId;
+      solution: |
+        WITH ranked AS (
+            SELECT d.Name AS Department, e.Name AS Employee, e.Salary,
+                   ROW_NUMBER() OVER (PARTITION BY e.DepartmentId ORDER BY e.Salary DESC, e.Id) AS n
+            FROM Employees AS e
+            JOIN Departments AS d ON d.Id = e.DepartmentId
+        )
+        SELECT Department, Employee, Salary FROM ranked WHERE n <= 2;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Departments:
+              columns: [Id, Name]
+              rows: [[1, Uno]]
+            Employees:
+              columns: [Id, Name, DepartmentId, Salary]
+              rows: [[1, A, 1, 30], [2, B, 1, 20], [3, C, 1, 10]]
+    - id: ties
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        WITH ranked AS (
+            SELECT DepartmentId, Name, Salary,
+                   ROW_NUMBER() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC, Id) AS n
+            FROM Employees
+        )
+        SELECT DepartmentId, Name, Salary FROM ranked WHERE n = 1;
+      solution: |
+        WITH ranked AS (
+            SELECT DepartmentId, Name, Salary,
+                   RANK() OVER (PARTITION BY DepartmentId ORDER BY Salary DESC) AS r
+            FROM Employees
+        )
+        SELECT DepartmentId, Name, Salary FROM ranked WHERE r = 1;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, DepartmentId, Salary]
+              rows: [[1, Ana, 1, 100], [2, Beto, 1, 100], [3, Cris, 1, 50], [4, Dani, 2, 70]]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show each customer's most recent order: Id, CustomerId and Total.
+      solution: |
+        WITH ranked AS (
+            SELECT Id, CustomerId, Total,
+                   ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate DESC, Id DESC) AS n
+            FROM Orders
+        )
+        SELECT Id, CustomerId, Total FROM ranked WHERE n = 1;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate, Total]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00", 10]
+                - [2, 1, "2026-02-01 08:00:00", 30]
+                - [3, 2, "2026-01-15 08:00:00", 5]
+es:
+  slug: top-n-por-grupo
+  title: Top-N por grupo
+  summary: Quedarte con las primeras N filas de cada grupo, numerando con ROW_NUMBER dentro de una CTE.
+  steps:
+    ranked-cte:
+      title: Numerar y filtrar
+      text: |
+        "El producto más caro de cada categoría", "los tres mejores sueldos de cada departamento": son preguntas de **top-N por grupo**. `TOP` solo corta el resultado completo, no cada grupo. La receta con funciones de ventana tiene dos pasos: numerar las filas de cada grupo con `ROW_NUMBER` y quedarte con las que tienen un número pequeño.
+
+        Como una función de ventana no puede ir en el `WHERE`, el paso de numerar va en una **CTE** (o una tabla derivada) y el filtro, afuera:
+
+        ```sql
+        WITH ranked AS (
+            SELECT CategoryId, Name, Price,
+                   ROW_NUMBER() OVER (PARTITION BY CategoryId ORDER BY Price DESC) AS n
+            FROM Products
+        )
+        SELECT CategoryId, Name, Price
+        FROM ranked
+        WHERE n = 1
+        ORDER BY CategoryId;
+        ```
+
+        ```text
+         CategoryId |         Name          | Price
+        ------------+-----------------------+--------
+                  1 | Café de Veracruz 1 kg | 329.00
+                  2 | Té verde 100 g        |  95.00
+                  3 | Molino manual         | 599.00
+        (3 filas)
+        ```
+
+        Con `n <= 3` serían los tres primeros de cada grupo. Según los empates que quieras tratar, cambia la función: `ROW_NUMBER` da exactamente N filas por grupo (desempata arbitrariamente), `RANK` incluye a todos los empatados con el lugar N.
+
+        Otra forma es `CROSS APPLY` con `TOP (N)` (módulo 5). T-SQL no tiene `QUALIFY`, que algunos motores usan para filtrar sobre una función de ventana sin la CTE.
+    top-one:
+      title: El más caro de cada categoría
+      text: |
+        La consulta de abajo muestra todos los productos. Quédate con uno por categoría.
+      instructions: |
+        Muestra `CategoryId`, `Name` y `Price` del producto más caro de cada categoría.
+      hints:
+        - Numera los productos de cada categoría, del más caro al más barato, en una CTE.
+        - Usa `ROW_NUMBER() OVER (PARTITION BY CategoryId ORDER BY Price DESC, Id)`.
+        - Afuera de la CTE, filtra con `WHERE n = 1`.
+      explanation: |
+        Cada categoría numera sus productos y solo el número 1 pasa el filtro. Agregar `Id` al `ORDER BY` hace el resultado determinista si dos productos cuestan lo mismo.
+      failure: Un producto por categoría, el más caro, con `CategoryId`, `Name` y `Price`.
+    where-window:
+      title: Una función de ventana en el WHERE
+      text: |
+        Lo más natural sería escribir el filtro directamente: `WHERE ROW_NUMBER() OVER (...) = 1`. La primera consulta lo intenta; la segunda usa la CTE.
+      predict:
+        question: ¿Qué pasa con la primera consulta?
+        options:
+          - Devuelve a Beto, que tiene más puntos.
+          - Da un error, porque una función de ventana no puede ir en el `WHERE`.
+          - Devuelve las tres filas, porque el filtro no se aplica.
+        explanation: |
+          SQL Server da el error 4108: las funciones de ventana solo pueden aparecer en el `SELECT` y en el `ORDER BY`. Primero se filtran las filas y después se calculan las ventanas, así que el `WHERE` no puede ver su resultado. La segunda consulta lo resuelve calculando el número en una CTE y filtrando afuera.
+    top-two:
+      title: Los dos mejores sueldos de cada departamento
+      text: |
+        La consulta de abajo muestra a todos los empleados con su departamento. Necesitas solo los dos que más ganan en cada uno.
+      instructions: |
+        Muestra `Department`, `Employee` y `Salary` de los dos empleados mejor pagados de cada departamento.
+      hints:
+        - Numera por departamento, del sueldo más alto al más bajo, y une con `Departments` dentro de la CTE.
+        - Usa `ROW_NUMBER() OVER (PARTITION BY e.DepartmentId ORDER BY e.Salary DESC, e.Id)`.
+        - Afuera, filtra con `WHERE n <= 2`.
+      explanation: |
+        Sistemas deja a Carmen (98000) y a Lucía (76000), y deja fuera a Pablo (72000). Ventas tiene dos empleados y salen los dos; Finanzas, uno. Quien no tiene departamento no sale por el `JOIN`.
+      failure: Hasta dos empleados por departamento, los mejor pagados.
+    ties:
+      title: Cuando hay empates
+      text: |
+        La consulta de abajo muestra al mejor pagado de cada departamento con `ROW_NUMBER`. Si dos empleados ganan lo mismo y es el máximo, `ROW_NUMBER` solo deja a uno, y es arbitrario cuál. Con los datos de ejemplo no se nota; con otros, sí.
+      instructions: |
+        Cambia la consulta para que salgan todos los empleados que empatan en el sueldo más alto de su departamento.
+      hints:
+        - Una función de ranking da el mismo lugar a los empatados.
+        - Usa `RANK()` en lugar de `ROW_NUMBER()`, y filtra con el lugar 1.
+        - No hace falta desempatar con `Id` en el `ORDER BY`.
+      explanation: |
+        `RANK` da el lugar 1 a todos los que empatan en el sueldo más alto, así que salen Ana y Beto del departamento 1. Para "exactamente N filas por grupo" usa `ROW_NUMBER`; para "todos los que empatan en el top", `RANK`.
+      failure: Todos los empleados que empatan en el sueldo más alto de su departamento.
+    your-turn:
+      title: "Tu turno: el último pedido de cada cliente"
+      starter: |
+        -- Muestra el pedido más reciente de cada cliente: Id, CustomerId y Total.
+      text: |
+        En el módulo 5 lo resolviste con `CROSS APPLY` y en esta lección con una subconsulta correlacionada. Ahora con ventanas.
+      instructions: |
+        Muestra `Id`, `CustomerId` y `Total` del pedido más reciente de cada cliente. Si dos pedidos tienen la misma fecha, elige el de `Id` más grande.
+      hints:
+        - Numera los pedidos de cada cliente, del más reciente al más antiguo, en una CTE.
+        - Usa `ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate DESC, Id DESC)`.
+        - Afuera de la CTE, filtra con `WHERE n = 1`.
+      explanation: |
+        Cada cliente deja un solo pedido: el 103 de Ana, el 106 de Luis, el 104 de María y el 105 de Jorge. El `Id DESC` del final hace que el empate de fechas siempre se resuelva igual.
+      failure: Un pedido por cliente, el más reciente.
+en:
+  slug: top-n-per-group
+  title: Top-N per group
+  summary: Keep the first N rows of each group, numbering with ROW_NUMBER inside a CTE.
+  steps:
+    ranked-cte:
+      title: Number and filter
+      text: |
+        "The most expensive product in each category", "the three best salaries in each department": these are **top-N per group** questions. `TOP` only cuts the complete result, not each group. The recipe with window functions has two steps: number each group's rows with `ROW_NUMBER` and keep those with a small number.
+
+        Since a window function can't go in the `WHERE` clause, the numbering step goes in a **CTE** (or a derived table) and the filter, outside:
+
+        ```sql
+        WITH ranked AS (
+            SELECT CategoryId, Name, Price,
+                   ROW_NUMBER() OVER (PARTITION BY CategoryId ORDER BY Price DESC) AS n
+            FROM Products
+        )
+        SELECT CategoryId, Name, Price
+        FROM ranked
+        WHERE n = 1
+        ORDER BY CategoryId;
+        ```
+
+        ```text
+         CategoryId |         Name          | Price
+        ------------+-----------------------+--------
+                  1 | Café de Veracruz 1 kg | 329.00
+                  2 | Té verde 100 g        |  95.00
+                  3 | Molino manual         | 599.00
+        (3 rows)
+        ```
+
+        With `n <= 3` they'd be the first three of each group. Depending on the ties you want to handle, change the function: `ROW_NUMBER` gives exactly N rows per group (breaking ties arbitrarily), `RANK` includes everyone tied at place N.
+
+        Another way is `CROSS APPLY` with `TOP (N)` (module 5). T-SQL has no `QUALIFY`, which some engines use to filter on a window function without the CTE.
+    top-one:
+      title: The most expensive in each category
+      text: |
+        The query below shows all the products. Keep one per category.
+      instructions: |
+        Show `CategoryId`, `Name`, and `Price` of the most expensive product in each category.
+      hints:
+        - Number each category's products, from the most expensive to the cheapest, in a CTE.
+        - Use `ROW_NUMBER() OVER (PARTITION BY CategoryId ORDER BY Price DESC, Id)`.
+        - Outside the CTE, filter with `WHERE n = 1`.
+      explanation: |
+        Each category numbers its products and only number 1 passes the filter. Adding `Id` to the `ORDER BY` makes the result deterministic if two products cost the same.
+      failure: One product per category, the most expensive, with `CategoryId`, `Name`, and `Price`.
+    where-window:
+      title: A window function in the WHERE
+      text: |
+        The most natural thing would be to write the filter directly: `WHERE ROW_NUMBER() OVER (...) = 1`. The first query tries it; the second uses the CTE.
+      predict:
+        question: What happens with the first query?
+        options:
+          - It returns Beto, who has the most points.
+          - It raises an error, because a window function can't go in the `WHERE`.
+          - It returns all three rows, because the filter isn't applied.
+        explanation: |
+          SQL Server raises error 4108: window functions can only appear in the `SELECT` and in the `ORDER BY`. The rows are filtered first and the windows are calculated afterward, so the `WHERE` can't see their result. The second query solves it by calculating the number in a CTE and filtering outside.
+    top-two:
+      title: The two best salaries in each department
+      text: |
+        The query below shows all the employees with their department. You need only the two who earn the most in each.
+      instructions: |
+        Show `Department`, `Employee`, and `Salary` of the two best-paid employees in each department.
+      hints:
+        - Number per department, from the highest salary to the lowest, and join with `Departments` inside the CTE.
+        - Use `ROW_NUMBER() OVER (PARTITION BY e.DepartmentId ORDER BY e.Salary DESC, e.Id)`.
+        - Outside, filter with `WHERE n <= 2`.
+      explanation: |
+        Sistemas keeps Carmen (98000) and Lucía (76000), and leaves out Pablo (72000). Ventas has two employees and both come out; Finanzas, one. Whoever has no department doesn't come out because of the `JOIN`.
+      failure: Up to two employees per department, the best paid.
+    ties:
+      title: When there are ties
+      text: |
+        The query below shows each department's best-paid employee with `ROW_NUMBER`. If two employees earn the same and it's the maximum, `ROW_NUMBER` keeps only one, and which one is arbitrary. You don't notice with the sample data; with other data you do.
+      instructions: |
+        Change the query so every employee who ties at the highest salary of their department comes out.
+      hints:
+        - A ranking function gives tied rows the same place.
+        - Use `RANK()` instead of `ROW_NUMBER()`, and filter on place 1.
+        - You don't need to break the tie with `Id` in the `ORDER BY`.
+      explanation: |
+        `RANK` gives place 1 to everyone who ties at the highest salary, so Ana and Beto from department 1 come out. For "exactly N rows per group" use `ROW_NUMBER`; for "everyone tied at the top", `RANK`.
+      failure: Every employee who ties at the highest salary in their department.
+    your-turn:
+      title: "Your turn: each customer's latest order"
+      starter: |
+        -- Show each customer's most recent order: Id, CustomerId and Total.
+      text: |
+        In module 5 you solved it with `CROSS APPLY` and in this module with a correlated subquery. Now with windows.
+      instructions: |
+        Show `Id`, `CustomerId`, and `Total` of each customer's most recent order. If two orders have the same date, pick the one with the greater `Id`.
+      hints:
+        - Number each customer's orders, from the most recent to the oldest, in a CTE.
+        - Use `ROW_NUMBER() OVER (PARTITION BY CustomerId ORDER BY OrderDate DESC, Id DESC)`.
+        - Outside the CTE, filter with `WHERE n = 1`.
+      explanation: |
+        Each customer leaves a single order: Ana's 103, Luis's 106, María's 104, and Jorge's 105. The `Id DESC` at the end makes a date tie always resolve the same way.
+      failure: One order per customer, the most recent.

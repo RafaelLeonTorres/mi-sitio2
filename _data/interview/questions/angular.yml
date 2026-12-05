@@ -628,3 +628,291 @@
       - "It turns the Angular application into native code for Windows, macOS and Linux apps"
       - "It shrinks the images and fonts of the project before the site is published"
     why: "Fewer bytes are downloaded, startup is faster and template errors show up at build time."
+
+- id: ng-view-child
+  es:
+    q: "¿Qué devuelve `viewChild(CardHeader)` en un componente?"
+    options:
+      - "Un signal con el hijo encontrado, o `undefined` si no está en la vista"
+      - "La instancia del hijo, lista para usarse desde el constructor"
+      - "Un `Observable` que emite cada vez que cambia la plantilla del hijo"
+      - "Un arreglo con todas las instancias de `CardHeader` que existen en la aplicación"
+    why: "Las consultas basadas en signals se mantienen al día: si un `@if` oculta al hijo, el valor vuelve a ser `undefined`. Con `viewChild.required`, Angular garantiza que existe y el tipo no incluye `undefined`."
+  en:
+    q: "What does `viewChild(CardHeader)` return in a component?"
+    options:
+      - "A signal with the child it found, or `undefined` if it is not in the view"
+      - "The child instance, ready to use from the constructor"
+      - "An `Observable` that emits every time the child's template changes"
+      - "An array with every `CardHeader` instance that exists in the whole application"
+    why: "Signal-based queries stay up to date: if an `@if` hides the child, the value goes back to `undefined`. With `viewChild.required`, Angular guarantees that it exists and the type does not include `undefined`."
+
+- id: ng-if-alias
+  es:
+    q: "En `@if (currentUser(); as user)`, ¿qué hace `as user`?"
+    options:
+      - "Guarda el resultado de la condición en `user` para usarlo dentro del bloque"
+      - "Convierte el valor al tipo `user`, como un `as` de TypeScript"
+      - "Declara `user` como campo de la clase del componente para toda la plantilla"
+      - "Crea un alias que solo se puede usar en el bloque `@else` que viene después"
+    why: "La expresión se evalúa una vez y su valor queda disponible como `user` dentro del bloque `@if`. No es una conversión de tipos ni existe fuera del bloque."
+  en:
+    q: "In `@if (currentUser(); as user)`, what does `as user` do?"
+    options:
+      - "It stores the condition's result in `user` to use inside the block"
+      - "It casts the value to the `user` type, like a TypeScript `as`"
+      - "It declares `user` as a component class field for the whole template"
+      - "It creates an alias that can only be used in the `@else` block that follows"
+    why: "The expression is evaluated once and its value is available as `user` inside the `@if` block. It is not a type cast and it does not exist outside the block."
+
+- id: ng-let
+  es:
+    q: "¿Qué caracteriza a `@let total = price() * quantity();` en una plantilla?"
+    options:
+      - "Es de solo lectura, y Angular la mantiene al día cuando cambia la expresión"
+      - 'Se puede reasignar desde un evento, como `(click)="total = 0"`'
+      - "Se calcula una vez al crear el componente y después ya no cambia"
+      - "Queda disponible también en las vistas padre, fuera del bloque donde se declara"
+    why: "A diferencia de `let` en JavaScript, `@let` no se puede reasignar. Vale en la vista donde se declara y en sus descendientes; no se eleva a las vistas padre ni a las hermanas."
+  en:
+    q: "What characterizes `@let total = price() * quantity();` in a template?"
+    options:
+      - "It is read-only, and Angular keeps it up to date when the expression changes"
+      - 'It can be reassigned from an event, like `(click)="total = 0"`'
+      - "It is computed once when the component is created and never changes after that"
+      - "It is also available in parent views, outside the block where it is declared"
+    why: "Unlike JavaScript's `let`, `@let` cannot be reassigned. It is available in the view where it is declared and in its descendants; it is not hoisted to parent or sibling views."
+
+- id: ng-for-context
+  es:
+    q: "Dentro de un bloque `@for`, ¿qué variable indica si el elemento es el último de la lista?"
+    options:
+      - "`$last`"
+      - "`$end`"
+      - "`$final`"
+      - "`$isLast`"
+    why: "`@for` ofrece `$index`, `$first`, `$last`, `$even`, `$odd` y `$count`, y se pueden renombrar, por ejemplo `let ultimo = $last`."
+  en:
+    q: "Inside a `@for` block, which variable tells whether the item is the last one in the list?"
+    options:
+      - "`$last`"
+      - "`$end`"
+      - "`$final`"
+      - "`$isLast`"
+    why: "`@for` provides `$index`, `$first`, `$last`, `$even`, `$odd` and `$count`, and you can rename them, for example `let isLast = $last`."
+
+- id: ng-required-input-early
+  es:
+    q: "Un componente declara `id = input.required<number>()` y llama a `this.id()` en su constructor. ¿Qué pasa?"
+    options:
+      - "Angular lanza un error: la entrada todavía no tiene valor cuando corre el constructor"
+      - "Devuelve `0`, el valor predeterminado de un `number`"
+      - "Devuelve `undefined`, y el valor llega después sin ningún aviso"
+      - "Funciona, porque Angular asigna las entradas requeridas antes de construir el componente"
+    why: "Es el error NG0950. Las entradas se asignan después de crear la instancia: léelas en un contexto reactivo (la plantilla, `computed` o `effect`) o a partir de `ngOnInit`."
+  en:
+    q: "A component declares `id = input.required<number>()` and calls `this.id()` in its constructor. What happens?"
+    options:
+      - "Angular throws an error: the input has no value yet when the constructor runs"
+      - "It returns `0`, the default value of a `number`"
+      - "It returns `undefined`, and the value arrives later without any warning"
+      - "It works, because Angular sets required inputs before it constructs the component"
+    why: "This is error NG0950. Inputs are set after the instance is created: read them in a reactive context (the template, `computed` or `effect`) or from `ngOnInit` on."
+
+- id: ng-boolean-attribute
+  es:
+    q: "¿Para qué sirve `disabled = input(false, { transform: booleanAttribute })`?"
+    options:
+      - "Para que `<app-button disabled>`, sin valor, cuente como `true`, como en un atributo HTML"
+      - "Para que la entrada solo acepte `true` o `false` y rechace cualquier texto al compilar"
+      - "Para reflejar el valor de la entrada como atributo `disabled` en el elemento anfitrión"
+      - "Para que la entrada sea de solo lectura y el componente padre ya no pueda cambiar su valor"
+    why: '`booleanAttribute` imita los atributos booleanos de HTML: la presencia del atributo significa `true`, salvo el texto literal `"false"`. Para números existe `numberAttribute`.'
+  en:
+    q: "What is `disabled = input(false, { transform: booleanAttribute })` for?"
+    options:
+      - "So that `<app-button disabled>`, with no value, counts as `true`, like an HTML attribute"
+      - "So that the input only accepts `true` or `false` and rejects any text at build time"
+      - "To reflect the input's value as a `disabled` attribute on the host element"
+      - "To make the input read-only so that the parent component can no longer change its value"
+    why: '`booleanAttribute` mimics HTML boolean attributes: the presence of the attribute means `true`, except for the literal string `"false"`. For numbers there is `numberAttribute`.'
+
+- id: ng-host-metadata
+  es:
+    q: "Según la documentación de Angular, ¿cómo conviene enlazar propiedades y eventos del elemento anfitrión de un componente?"
+    options:
+      - "Con la propiedad `host` del decorador `@Component`"
+      - "Con los decoradores `@HostBinding` y `@HostListener`"
+      - "Con `ElementRef` y `addEventListener` en el constructor"
+      - "Con un `effect` que modifique el elemento con `document.querySelector`"
+    why: "La documentación pide preferir siempre `host`, por ejemplo `host: { '(click)': 'toggle()', '[class.active]': 'active()' }`. Los decoradores existen solo por compatibilidad con versiones anteriores."
+  en:
+    q: "According to the Angular documentation, how should you bind properties and events of a component's host element?"
+    options:
+      - "With the `host` property of the `@Component` decorator"
+      - "With the `@HostBinding` and `@HostListener` decorators"
+      - "With `ElementRef` and `addEventListener` in the constructor"
+      - "With an `effect` that changes the element through `document.querySelector`"
+    why: "The documentation says to always prefer `host`, for example `host: { '(click)': 'toggle()', '[class.active]': 'active()' }`. The decorators exist only for backwards compatibility."
+
+- id: ng-view-encapsulation
+  es:
+    q: "Con la encapsulación predeterminada, ¿a qué elementos se aplican los estilos de un componente?"
+    options:
+      - "Solo a los elementos de su propia plantilla"
+      - "A toda la página, como una hoja de estilos global"
+      - "A su plantilla y a los elementos internos de todos sus componentes hijos"
+      - "Solo a los elementos que estén dentro de un Shadow DOM real del navegador"
+    why: "El modo predeterminado es `ViewEncapsulation.Emulated`: Angular agrega atributos generados a los elementos de la plantilla y reescribe los selectores para que solo coincidan con ellos. `ShadowDom` usa el Shadow DOM real y `None` vuelve globales los estilos."
+  en:
+    q: "With the default encapsulation, which elements do a component's styles apply to?"
+    options:
+      - "Only to the elements of its own template"
+      - "To the whole page, like a global stylesheet"
+      - "To its template and to the inner elements of all its child components"
+      - "Only to elements inside a real browser Shadow DOM"
+    why: "The default mode is `ViewEncapsulation.Emulated`: Angular adds generated attributes to the template's elements and rewrites the selectors so they only match them. `ShadowDom` uses the real Shadow DOM and `None` makes the styles global."
+
+- id: ng-to-signal
+  es:
+    q: "¿Qué hace `orders = toSignal(this.http.get<Order[]>('/api/orders'))` en un componente?"
+    options:
+      - "Se suscribe de inmediato, y el signal vale `undefined` hasta que llega la respuesta"
+      - "Espera a que la plantilla lea el signal para hacer la petición HTTP por primera vez"
+      - "Hace la petición de nuevo cada vez que algún código lee el valor del signal"
+      - "Convierte el signal en un `Observable` que la plantilla consume con el pipe `async`"
+    why: "Como el pipe `async`, `toSignal` se suscribe enseguida y cancela la suscripción cuando se destruye el componente. Necesita un contexto de inyección; con `initialValue` evitas el `undefined` inicial."
+  en:
+    q: "What does `orders = toSignal(this.http.get<Order[]>('/api/orders'))` do in a component?"
+    options:
+      - "It subscribes right away, and the signal is `undefined` until the response arrives"
+      - "It waits for the template to read the signal before making the request for the first time"
+      - "It makes the request again every time some code reads the signal's value"
+      - "It turns the signal into an `Observable` that the template consumes with the `async` pipe"
+    why: "Like the `async` pipe, `toSignal` subscribes right away and unsubscribes when the component is destroyed. It needs an injection context; with `initialValue` you avoid the initial `undefined`."
+
+- id: ng-route-input-binding
+  es:
+    q: "La ruta `products/:id` usa `withComponentInputBinding()`. ¿Cómo recibe el `id` su componente?"
+    options:
+      - "Con una entrada del mismo nombre, como `id = input<string>()`"
+      - "Solo inyectando `ActivatedRoute` y leyendo su `snapshot.paramMap`"
+      - "Con `inject(Router).url`, separando la dirección a mano"
+      - "Con un parámetro del constructor que se llame `id`"
+    why: "Con `withComponentInputBinding()` en `provideRouter`, el router asigna los parámetros de la ruta, los de consulta y los datos a las entradas con el mismo nombre; si no hay valor, asigna `undefined`."
+  en:
+    q: "The route `products/:id` uses `withComponentInputBinding()`. How does its component receive `id`?"
+    options:
+      - "Through an input with the same name, like `id = input<string>()`"
+      - "Only by injecting `ActivatedRoute` and reading its `snapshot.paramMap`"
+      - "With `inject(Router).url`, splitting the address by hand"
+      - "Through a constructor parameter named `id`"
+    why: "With `withComponentInputBinding()` in `provideRouter`, the router assigns route parameters, query parameters and data to the inputs with the same name; when there is no value, it assigns `undefined`."
+
+- id: ng-guard-redirect
+  es:
+    q: "Un guard `canActivate` funcional debe mandar a `/login` a quien no ha iniciado sesión. ¿Qué conviene que devuelva?"
+    options:
+      - "`inject(Router).createUrlTree(['/login'])`, o un `RedirectCommand`"
+      - "`false`, después de llamar a `router.navigate(['/login'])`"
+      - "`true`, y que el componente de destino haga la redirección"
+      - "Nada: basta con lanzar un error, que el router convierte en una redirección"
+    why: "Devolver un `UrlTree` o un `RedirectCommand` cancela la navegación actual y empieza la nueva. La documentación pide no devolver `false` para luego navegar a mano."
+  en:
+    q: "A functional `canActivate` guard must send users who are not signed in to `/login`. What should it return?"
+    options:
+      - "`inject(Router).createUrlTree(['/login'])`, or a `RedirectCommand`"
+      - "`false`, after calling `router.navigate(['/login'])`"
+      - "`true`, and let the target component do the redirect"
+      - "Nothing: throwing an error is enough, and the router turns it into a redirect"
+    why: "Returning a `UrlTree` or a `RedirectCommand` cancels the current navigation and starts the new one. The documentation says not to return `false` and then navigate by hand."
+
+- id: ng-functional-interceptor
+  es:
+    q: "¿Cómo se registra un interceptor funcional como `authInterceptor`?"
+    options:
+      - "`provideHttpClient(withInterceptors([authInterceptor]))`"
+      - "Con `providers: [authInterceptor]` en cada componente que haga peticiones"
+      - "Con el decorador `@Injectable()` y nada más: Angular lo detecta solo"
+      - "Pasándolo como segundo argumento de cada llamada a `http.get`"
+    why: "Los interceptores funcionales (`HttpInterceptorFn`) se declaran en `provideHttpClient` con `withInterceptors`, en el orden en que deben correr. Los de clase se registran con `withInterceptorsFromDi()`."
+  en:
+    q: "How do you register a functional interceptor such as `authInterceptor`?"
+    options:
+      - "`provideHttpClient(withInterceptors([authInterceptor]))`"
+      - "With `providers: [authInterceptor]` in every component that makes requests"
+      - "With the `@Injectable()` decorator and nothing else: Angular detects it by itself"
+      - "By passing it as the second argument of every `http.get` call"
+    why: "Functional interceptors (`HttpInterceptorFn`) are declared in `provideHttpClient` with `withInterceptors`, in the order they should run. Class-based ones are registered with `withInterceptorsFromDi()`."
+
+- id: ng-nonnullable-reset
+  es:
+    q: "¿Qué pasa al llamar a `reset()` en `new FormControl('ana@correo.com', { nonNullable: true })`?"
+    options:
+      - "El control vuelve a su valor inicial, `'ana@correo.com'`"
+      - "El control queda en `null`, como cualquier otro `FormControl`"
+      - "El control queda como cadena vacía y se marca como inválido"
+      - "Lanza un error, porque un control no anulable no se puede reiniciar"
+    why: "Sin `nonNullable`, `reset()` deja el control en `null`, y por eso su tipo es `FormControl<string | null>`. Con la opción, vuelve al valor inicial y el tipo es `FormControl<string>`. `fb.nonNullable` la aplica a todo un grupo."
+  en:
+    q: "What happens when you call `reset()` on `new FormControl('ana@mail.com', { nonNullable: true })`?"
+    options:
+      - "The control goes back to its initial value, `'ana@mail.com'`"
+      - "The control becomes `null`, like any other `FormControl`"
+      - "The control becomes an empty string and is marked as invalid"
+      - "It throws an error, because a non-nullable control cannot be reset"
+    why: "Without `nonNullable`, `reset()` sets the control to `null`, which is why its type is `FormControl<string | null>`. With the option, it goes back to the initial value and the type is `FormControl<string>`. `fb.nonNullable` applies it to a whole group."
+
+- id: ng-hydration
+  es:
+    q: "En una aplicación con renderizado en el servidor (SSR), ¿qué logra la hidratación (`provideClientHydration()`)?"
+    options:
+      - "Que el navegador reutilice el DOM que envió el servidor en vez de volver a dibujarlo"
+      - "Que el servidor envíe solo JSON y el navegador dibuje toda la página desde cero"
+      - "Que la página funcione sin JavaScript, con los eventos manejados en el servidor"
+      - "Que Angular guarde en caché las respuestas HTTP del navegador para la siguiente visita"
+    why: "Sin hidratación, la aplicación destruye el DOM del servidor y lo vuelve a crear, lo que puede causar un parpadeo y empeorar las Core Web Vitals. Con ella, Angular asocia los nodos que ya existen a sus componentes."
+  en:
+    q: "In a server-side rendered (SSR) application, what does hydration (`provideClientHydration()`) achieve?"
+    options:
+      - "The browser reuses the DOM sent by the server instead of drawing it again"
+      - "The server sends only JSON and the browser draws the whole page from scratch"
+      - "The page works without JavaScript, with the events handled on the server"
+      - "Angular caches the browser's HTTP responses for the next visit"
+    why: "Without hydration, the application destroys the server's DOM and creates it again, which can cause a flicker and hurt Core Web Vitals. With it, Angular matches the nodes that already exist to its components."
+
+- id: ng-vitest-default
+  es:
+    q: "En un proyecto nuevo creado con la CLI de Angular 21 en adelante, ¿con qué corre `ng test` las pruebas unitarias?"
+    options:
+      - "Con Vitest, en Node.js y con `jsdom` para simular el DOM"
+      - "Con Karma y Jasmine, en un navegador Chrome real"
+      - "Con Jest, que la CLI configura en `jest.config.js`"
+      - "Con Protractor, que abre la aplicación completa en el navegador"
+    why: "La configuración predeterminada de los proyectos nuevos usa Vitest con `jsdom`. Karma sigue siendo compatible, y hay una guía para migrar de Karma a Vitest."
+  en:
+    q: "In a new project created with the Angular CLI 21 or later, what does `ng test` use to run the unit tests?"
+    options:
+      - "Vitest, in Node.js with `jsdom` to simulate the DOM"
+      - "Karma and Jasmine, in a real Chrome browser"
+      - "Jest, which the CLI configures in `jest.config.js`"
+      - "Protractor, which opens the whole application in the browser"
+    why: "The default setup for new projects uses Vitest with `jsdom`. Karma is still supported, and there is a guide to migrate from Karma to Vitest."
+
+- id: ng-fork-join
+  es:
+    q: "¿Cuándo emite `forkJoin([clientes$, productos$])`?"
+    options:
+      - "Una sola vez, cuando todos completan, con el último valor de cada uno"
+      - "Cada vez que cualquiera de los dos emite, con los valores más recientes"
+      - "En cuanto el primero emite, y cancela la suscripción al otro"
+      - "Por cada valor de `clientes$`, después de esperar uno de `productos$`"
+    why: "Por eso encaja con peticiones HTTP en paralelo, que emiten una vez y completan. Si alguno falla, falla todo; si alguno completa sin emitir, `forkJoin` completa sin emitir. Para valores que siguen llegando se usa `combineLatest`."
+  en:
+    q: "When does `forkJoin([customers$, products$])` emit?"
+    options:
+      - "Once, when all of them complete, with the last value of each"
+      - "Every time either of them emits, with the latest values"
+      - "As soon as the first one emits, and it unsubscribes from the other"
+      - "For every value of `customers$`, after waiting for one from `products$`"
+    why: "That is why it fits parallel HTTP requests, which emit once and complete. If one fails, the whole thing fails; if one completes without emitting, `forkJoin` completes without emitting. For values that keep arriving, use `combineLatest`."

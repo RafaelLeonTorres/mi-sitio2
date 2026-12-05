@@ -1,0 +1,504 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: store
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FavoritesStore } from './favorites.store';
+            import { ProductList } from './product-list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ProductList],
+              template: `
+                <p class="count">Favorites: {{ favorites.count() }}</p>
+                <app-product-list />
+              `,
+            })
+            export class App {
+              favorites = inject(FavoritesStore);
+            }
+        - name: product-list.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FavoritesStore } from './favorites.store';
+
+            @Component({
+              selector: 'app-product-list',
+              template: `
+                @for (product of products; track product.id) {
+                  <p>
+                    {{ product.name }}
+                    <button (click)="favorites.toggle(product.id)">{{ favorites.ids().includes(product.id) ? '★' : '☆' }}</button>
+                  </p>
+                }
+              `,
+            })
+            export class ProductList {
+              favorites = inject(FavoritesStore);
+              products = [
+                { id: 1, name: 'Mug' },
+                { id: 2, name: 'Poster' },
+                { id: 3, name: 'Sticker' },
+              ];
+            }
+        - name: favorites.store.ts
+          starter: |
+            import { Service, computed, signal } from '@angular/core';
+
+            @Service()
+            export class FavoritesStore {
+              readonly ids = signal<number[]>([]);
+              readonly count = computed(() => 0);
+
+              toggle(id: number) {}
+            }
+          solution: |
+            import { Service, computed, signal } from '@angular/core';
+
+            @Service()
+            export class FavoritesStore {
+              private readonly selected = signal<number[]>([]);
+              readonly ids = this.selected.asReadonly();
+              readonly count = computed(() => this.selected().length);
+
+              toggle(id: number) {
+                this.selected.update((ids) =>
+                  ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+                );
+              }
+            }
+      checks:
+        - render: { selector: ".count", text: "Favorites: 0" }
+        - interact: [{ click: "app-product-list p:nth-of-type(1) button" }, { click: "app-product-list p:nth-of-type(3) button" }]
+        - render: { selector: ".count", text: "Favorites: 2" }
+        - render: { selector: "app-product-list button", texts: ["★", "☆", "★"] }
+        - interact: [{ click: "app-product-list p:nth-of-type(1) button" }]
+        - render: { selector: ".count", text: "Favorites: 1" }
+      rules:
+        - { kind: uses-call, name: asReadonly }
+    - id: star
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject } from '@angular/core';
+            import { FavoritesStore, ProductList } from './product-list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [ProductList],
+              template: `
+                <p class="count">Favorites: {{ favorites.count() }}</p>
+                <app-product-list />
+              `,
+            })
+            export class App {
+              favorites = inject(FavoritesStore);
+            }
+        - name: product-list.ts
+          starter: |
+            import { Component, computed, inject, Service, signal } from '@angular/core';
+
+            @Service()
+            export class FavoritesStore {
+              private readonly selected = signal<number[]>([]);
+              readonly ids = this.selected.asReadonly();
+              readonly count = computed(() => this.selected().length);
+
+              toggle(id: number) {
+                this.selected.update((ids) =>
+                  ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+                );
+              }
+            }
+
+            @Component({
+              selector: 'app-product-list',
+              template: `
+                @for (product of products; track product.id) {
+                  <p>
+                    {{ product.name }}
+                    <button (click)="favorites.toggle(product.id)">{{ favorites.ids().includes(product.id) ? '★' : '☆' }}</button>
+                  </p>
+                }
+              `,
+            })
+            export class ProductList {
+              favorites = inject(FavoritesStore);
+              products = [
+                { id: 1, name: 'Mug' },
+                { id: 2, name: 'Poster' },
+                { id: 3, name: 'Sticker' },
+              ];
+            }
+          solution: |
+            import { Component, computed, inject, Service, signal } from '@angular/core';
+            import { StarButton } from './star-button';
+
+            @Service()
+            export class FavoritesStore {
+              private readonly selected = signal<number[]>([]);
+              readonly ids = this.selected.asReadonly();
+              readonly count = computed(() => this.selected().length);
+
+              toggle(id: number) {
+                this.selected.update((ids) =>
+                  ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+                );
+              }
+            }
+
+            @Component({
+              selector: 'app-product-list',
+              imports: [StarButton],
+              template: `
+                @for (product of products; track product.id) {
+                  <p>
+                    {{ product.name }}
+                    <app-star-button
+                      [active]="favorites.ids().includes(product.id)"
+                      (toggled)="favorites.toggle(product.id)"
+                    />
+                  </p>
+                }
+              `,
+            })
+            export class ProductList {
+              favorites = inject(FavoritesStore);
+              products = [
+                { id: 1, name: 'Mug' },
+                { id: 2, name: 'Poster' },
+                { id: 3, name: 'Sticker' },
+              ];
+            }
+        - name: star-button.ts
+          starter: |
+            import { Component } from '@angular/core';
+
+            @Component({
+              selector: 'app-star-button',
+              template: `<button>☆</button>`,
+            })
+            export class StarButton {}
+          solution: |
+            import { Component, input, output } from '@angular/core';
+
+            @Component({
+              selector: 'app-star-button',
+              template: `<button (click)="toggled.emit()">{{ active() ? '★' : '☆' }}</button>`,
+            })
+            export class StarButton {
+              active = input(false);
+              toggled = output<void>();
+            }
+      checks:
+        - render: { selector: "app-star-button button", texts: ["☆", "☆", "☆"] }
+        - interact: [{ click: "app-product-list p:nth-of-type(2) app-star-button button" }]
+        - render: { selector: ".count", text: "Favorites: 1" }
+        - render: { selector: "app-star-button button", texts: ["☆", "★", "☆"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: output, file: star-button.ts }
+        - { kind: avoids-call, name: inject, file: star-button.ts }
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, inject, input, output } from '@angular/core';
+            import { FavoritesStore } from './favorites.store';
+
+            @Component({
+              selector: 'app-star-button',
+              template: `<button (click)="toggled.emit()">{{ active() ? '★' : '☆' }}</button>`,
+            })
+            export class StarButton {
+              active = input(false);
+              toggled = output<void>();
+            }
+
+            @Component({
+              selector: 'app-product-list',
+              imports: [StarButton],
+              template: `
+                @for (product of products; track product.id) {
+                  <p>
+                    {{ product.name }}
+                    <app-star-button
+                      [active]="favorites.ids().includes(product.id)"
+                      (toggled)="favorites.toggle(product.id)"
+                    />
+                  </p>
+                }
+              `,
+            })
+            export class ProductList {
+              favorites = inject(FavoritesStore);
+              products = [
+                { id: 1, name: 'Mug' },
+                { id: 2, name: 'Poster' },
+                { id: 3, name: 'Sticker' },
+              ];
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [ProductList],
+              template: `
+                <p class="count">Favorites: {{ favorites.count() }} of {{ favorites.max }}</p>
+                <app-product-list />
+              `,
+            })
+            export class App {
+              favorites = inject(FavoritesStore);
+            }
+        - name: favorites.store.ts
+          starter: |
+            import { InjectionToken, Service, computed, signal } from '@angular/core';
+
+            export const MAX_FAVORITES = new InjectionToken<number>('max.favorites');
+
+            @Service()
+            export class FavoritesStore {
+              private readonly selected = signal<number[]>([]);
+              readonly ids = this.selected.asReadonly();
+              readonly count = computed(() => this.selected().length);
+              readonly max = 10;
+
+              toggle(id: number) {
+                this.selected.update((ids) =>
+                  ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id],
+                );
+              }
+            }
+          solution: |
+            import { InjectionToken, Service, computed, inject, signal } from '@angular/core';
+
+            export const MAX_FAVORITES = new InjectionToken<number>('max.favorites');
+
+            @Service()
+            export class FavoritesStore {
+              private readonly selected = signal<number[]>([]);
+              readonly ids = this.selected.asReadonly();
+              readonly count = computed(() => this.selected().length);
+              readonly max = inject(MAX_FAVORITES);
+
+              toggle(id: number) {
+                this.selected.update((ids) => {
+                  if (ids.includes(id)) return ids.filter((item) => item !== id);
+                  return ids.length < this.max ? [...ids, id] : ids;
+                });
+              }
+            }
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { MAX_FAVORITES } from './favorites.store';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [{ provide: MAX_FAVORITES, useValue: 2 }],
+            };
+      checks:
+        - render: { selector: ".count", text: "Favorites: 0 of 2" }
+        - interact: [{ click: "app-product-list p:nth-of-type(1) button" }, { click: "app-product-list p:nth-of-type(2) button" }, { click: "app-product-list p:nth-of-type(3) button" }]
+        - render: { selector: ".count", text: "Favorites: 2 of 2" }
+        - render: { selector: "app-star-button button", texts: ["★", "★", "☆"] }
+        - console: { errors: none }
+      rules:
+        - { kind: uses-call, name: inject, file: favorites.store.ts }
+es:
+  slug: mini-proyecto-favoritos
+  title: "Mini-proyecto: favoritos compartidos"
+  summary: Junta lo del módulo en una lista de favoritos que vive en un servicio y se comparte entre componentes.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Una lista de productos con favoritos, guardados en un servicio que comparten varios componentes, en tres etapas:
+
+        1. **Guardar** los favoritos en un servicio que solo deja leerlos desde fuera.
+        2. **Separar** el botón de estrella en un componente que no conoce el servicio.
+        3. **Configurar** un límite de favoritos con un `InjectionToken`.
+
+        Un servicio con `@Service()` tiene una sola instancia para toda la aplicación: lo que un componente cambia, los demás lo ven.
+
+        ```ts
+        import { Component, Service, inject, signal } from '@angular/core';
+
+        @Service()
+        export class Counter {
+          value = signal(3);
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Clicks: {{ counter.value() }}</p>`,
+        })
+        export class App {
+          counter = inject(Counter);
+        }
+        ```
+
+        ```text
+        Clicks: 3
+        ```
+    store:
+      title: "Etapa 1: el servicio"
+      text: |
+        El encabezado y la lista ya usan `FavoritesStore`, pero el servicio todavía no guarda nada.
+      instructions: |
+        Guarda los ids en una señal privada, expón `ids` de solo lectura con `asReadonly()`, haz que `count` cuente los ids y que `toggle` agregue el id si no está o lo quite si ya está.
+      hints:
+        - "`private readonly selected = signal<number[]>([]);` y `readonly ids = this.selected.asReadonly();`."
+        - "`readonly count = computed(() => this.selected().length);`"
+        - "En `toggle`: `this.selected.update((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);`."
+      explanation: |
+        Los dos componentes piden el mismo `FavoritesStore`, así que al marcar una estrella en la lista, el contador del encabezado cambia solo.
+      failure: "Al marcar el primero y el tercero debe decir `Favorites: 2`, y al desmarcar el primero, `Favorites: 1`."
+    star:
+      title: "Etapa 2: el botón de estrella"
+      text: |
+        `ProductList` dibuja su propio botón. Si la estrella fuera un componente aparte, se podría usar en otras pantallas.
+      instructions: |
+        Completa `StarButton` con una entrada `active` que elija `★` o `☆` y una salida `toggled` que avise del clic, sin inyectar el servicio. Luego úsalo en `ProductList`.
+      hints:
+        - "En `star-button.ts`: `active = input(false);` y `toggled = output<void>();`."
+        - "Su plantilla: `<button (click)=\"toggled.emit()\">{{ active() ? '★' : '☆' }}</button>`."
+        - "En `product-list.ts`, importa `StarButton` y cambia el botón por `<app-star-button [active]=\"favorites.ids().includes(product.id)\" (toggled)=\"favorites.toggle(product.id)\" />`."
+      explanation: |
+        `StarButton` solo recibe datos y avisa: no sabe que existe `FavoritesStore`. `ProductList` es quien habla con el servicio.
+      failure: "La lista debe usar `<app-star-button>`, y al marcar el segundo producto debe decir `Favorites: 1`."
+    quiz:
+      title: Por qué privada
+      text: |
+        Sobre quién puede cambiar el estado de un servicio.
+      question: "¿Por qué `FavoritesStore` guarda la señal como `private` y expone `ids` con `asReadonly()`?"
+      options:
+        - Para que la lista se guarde en el disco y no en la memoria
+        - Para que Angular dibuje la lista más rápido
+        - Para que solo el servicio pueda cambiar los favoritos
+        - Para que cada componente reciba su propia copia de la lista
+      explanation: |
+        Así cualquier cambio pasa por `toggle`: si mañana agregas un límite o guardas los favoritos en un servidor, solo cambias el servicio. Los componentes leen `ids`, pero no pueden escribir en él.
+    your-turn:
+      title: "Tu turno: el límite"
+      text: |
+        El límite está fijo en `10` dentro del servicio. Es mejor que lo decida la configuración de la aplicación.
+      instructions: |
+        Da el valor `2` a `MAX_FAVORITES` en `app.config.ts`, inyéctalo en `max` y haz que `toggle` no agregue más favoritos cuando ya se llegó al límite.
+      hints:
+        - "En `app.config.ts`: `providers: [{ provide: MAX_FAVORITES, useValue: 2 }]` (importa `MAX_FAVORITES` de `./favorites.store`)."
+        - "En el servicio: `readonly max = inject(MAX_FAVORITES);`."
+        - "En `toggle`, si el id no está, agrégalo solo cuando `ids.length < this.max`; si no, devuelve `ids` sin cambios."
+      explanation: |
+        ¡Listo! Un servicio compartido con estado de solo lectura, componentes que solo reciben y avisan, y un valor de configuración que llega por inyección: para cambiar el límite ya no hay que tocar el servicio.
+      failure: "Debe decir `Favorites: 0 of 2` y, después de marcar los tres, `Favorites: 2 of 2`, con el tercero sin estrella."
+en:
+  slug: mini-project-favorites
+  title: "Mini-project: shared favorites"
+  summary: Put the module together in a favorites list that lives in a service and is shared between components.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A product list with favorites, kept in a service that several components share, in three stages:
+
+        1. **Keep** the favorites in a service that only lets outside code read them.
+        2. **Split** the star button into a component that doesn't know about the service.
+        3. **Configure** a favorites limit with an `InjectionToken`.
+
+        A service with `@Service()` has a single instance for the whole app: whatever one component changes, the others see.
+
+        ```ts
+        import { Component, Service, inject, signal } from '@angular/core';
+
+        @Service()
+        export class Counter {
+          value = signal(3);
+        }
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>Clicks: {{ counter.value() }}</p>`,
+        })
+        export class App {
+          counter = inject(Counter);
+        }
+        ```
+
+        ```text
+        Clicks: 3
+        ```
+    store:
+      title: "Stage 1: the service"
+      text: |
+        The header and the list already use `FavoritesStore`, but the service doesn't keep anything yet.
+      instructions: |
+        Keep the ids in a private signal, expose a read-only `ids` with `asReadonly()`, make `count` count the ids, and make `toggle` add the id if it's missing or remove it if it's there.
+      hints:
+        - "`private readonly selected = signal<number[]>([]);` and `readonly ids = this.selected.asReadonly();`."
+        - "`readonly count = computed(() => this.selected().length);`"
+        - "In `toggle`: `this.selected.update((ids) => ids.includes(id) ? ids.filter((item) => item !== id) : [...ids, id]);`."
+      explanation: |
+        Both components ask for the same `FavoritesStore`, so when you star something in the list, the header's counter changes on its own.
+      failure: "Starring the first and third should say `Favorites: 2`, and unstarring the first, `Favorites: 1`."
+    star:
+      title: "Stage 2: the star button"
+      text: |
+        `ProductList` draws its own button. If the star were a separate component, it could be used on other screens.
+      instructions: |
+        Complete `StarButton` with an `active` input that picks `★` or `☆` and a `toggled` output that reports the click, without injecting the service. Then use it in `ProductList`.
+      hints:
+        - "In `star-button.ts`: `active = input(false);` and `toggled = output<void>();`."
+        - "Its template: `<button (click)=\"toggled.emit()\">{{ active() ? '★' : '☆' }}</button>`."
+        - "In `product-list.ts`, import `StarButton` and replace the button with `<app-star-button [active]=\"favorites.ids().includes(product.id)\" (toggled)=\"favorites.toggle(product.id)\" />`."
+      explanation: |
+        `StarButton` only receives data and reports back: it doesn't know `FavoritesStore` exists. `ProductList` is the one that talks to the service.
+      failure: "The list should use `<app-star-button>`, and starring the second product should say `Favorites: 1`."
+    quiz:
+      title: Why private
+      text: |
+        About who can change a service's state.
+      question: "Why does `FavoritesStore` keep the signal `private` and expose `ids` with `asReadonly()`?"
+      options:
+        - So the list is saved to disk instead of kept in memory
+        - So Angular draws the list faster
+        - So that only the service can change the favorites
+        - So that each component gets its own copy of the list
+      explanation: |
+        That way every change goes through `toggle`: if tomorrow you add a limit or keep the favorites on a server, you only change the service. Components read `ids`, but they can't write to it.
+    your-turn:
+      title: "Your turn: the limit"
+      text: |
+        The limit is fixed at `10` inside the service. It's better to let the app's configuration decide it.
+      instructions: |
+        Give `MAX_FAVORITES` the value `2` in `app.config.ts`, inject it into `max`, and make `toggle` stop adding favorites once the limit is reached.
+      hints:
+        - "In `app.config.ts`: `providers: [{ provide: MAX_FAVORITES, useValue: 2 }]` (import `MAX_FAVORITES` from `./favorites.store`)."
+        - "In the service: `readonly max = inject(MAX_FAVORITES);`."
+        - "In `toggle`, if the id is missing, add it only when `ids.length < this.max`; otherwise return `ids` unchanged."
+      explanation: |
+        Done! A shared service with read-only state, components that only receive and report, and a configuration value that arrives through injection: changing the limit no longer means touching the service.
+      failure: "It should say `Favorites: 0 of 2` and, after starring all three, `Favorites: 2 of 2`, with the third one unstarred."

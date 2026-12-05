@@ -1,0 +1,339 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: audit
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        CREATE TABLE PriceLog (ProductId int NOT NULL, OldPrice decimal(10, 2) NOT NULL, NewPrice decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 100.00), (2, N'Tea', 50.00), (3, N'Grinder', 600.00);
+        GO
+        CREATE TRIGGER dbo.trg_Products_PriceLog
+        ON dbo.Products
+        AFTER UPDATE
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            INSERT INTO PriceLog (ProductId, OldPrice, NewPrice)
+            SELECT d.Id, d.Price, i.Price
+            FROM deleted AS d
+            JOIN inserted AS i ON i.Id = d.Id
+            WHERE i.Price <> d.Price;
+        END;
+        GO
+        UPDATE Products SET Price = Price * 1.10 WHERE Id IN (1, 2);
+        SELECT ProductId, OldPrice, NewPrice FROM PriceLog ORDER BY ProductId;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [ProductId, OldPrice, NewPrice]
+                rows:
+                  - [1, "100.00", "110.00"]
+                  - [2, "50.00", "55.00"]
+            messages: []
+    - id: once
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 100.00), (2, N'Tea', 50.00), (3, N'Grinder', 600.00);
+        GO
+        CREATE TRIGGER dbo.trg_Products_Update
+        ON dbo.Products
+        AFTER UPDATE
+        AS
+        BEGIN
+            PRINT 'Trigger fired';
+        END;
+        GO
+        UPDATE Products SET Price = Price + 1;
+        UPDATE Products SET Price = Price + 1 WHERE Id = 99;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { text: "Trigger fired" }
+              - { text: "Trigger fired" }
+    - id: rule
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 100.00), (2, N'Tea', 50.00);
+        GO
+        CREATE TRIGGER dbo.trg_Products_NoNegative
+        ON dbo.Products
+        AFTER INSERT, UPDATE
+        AS
+        BEGIN
+            IF EXISTS (SELECT 1 FROM inserted WHERE Price < 0)
+            BEGIN
+                ROLLBACK TRANSACTION;
+                THROW 50002, N'A price cannot be negative.', 1;
+            END;
+        END;
+        GO
+        UPDATE Products SET Price = -1 WHERE Id = 1;
+        GO
+        SELECT Id, Price FROM Products ORDER BY Id;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 50002, level: 16, state: 1, line: 9, text: "A price cannot be negative." }
+          - results:
+              - columns: [Id, Price]
+                rows:
+                  - [1, "100.00"]
+                  - [2, "50.00"]
+            messages: []
+    - id: instead-of
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Active bit NOT NULL DEFAULT 1);
+        INSERT INTO Products (Id, Name) VALUES (1, N'Coffee'), (2, N'Tea');
+        GO
+        CREATE TRIGGER dbo.trg_Products_SoftDelete
+        ON dbo.Products
+        INSTEAD OF DELETE
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            UPDATE p SET Active = 0 FROM Products AS p JOIN deleted AS d ON d.Id = p.Id;
+        END;
+        GO
+        DELETE FROM Products WHERE Id = 2;
+        SELECT Id, Name, Active FROM Products ORDER BY Id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Id, Name, Active]
+                rows:
+                  - [1, "Coffee", 1]
+                  - [2, "Tea", 0]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: triggers
+  title: Triggers
+  summary: Cómo ejecutar código automáticamente cuando cambian los datos, con AFTER, INSTEAD OF, inserted y deleted.
+  steps:
+    what:
+      title: Código que se dispara solo
+      text: |
+        Un **trigger** (disparador) es código que SQL Server ejecuta **automáticamente** cuando alguien hace `INSERT`, `UPDATE` o `DELETE` en una tabla. Nadie lo llama: el motor lo dispara, y corre dentro de la misma transacción que la instrucción que lo provocó.
+
+        ```tsql
+        CREATE TRIGGER dbo.trg_Products_PriceLog
+        ON dbo.Products
+        AFTER UPDATE
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            INSERT INTO PriceLog (ProductId, OldPrice, NewPrice)
+            SELECT d.Id, d.Price, i.Price
+            FROM deleted AS d JOIN inserted AS i ON i.Id = d.Id;
+        END;
+        ```
+
+        - **`AFTER`** corre después de que la instrucción hizo su cambio. Es el más común.
+        - **`INSTEAD OF`** corre **en lugar de** la instrucción: el cambio no ocurre a menos que el trigger lo haga.
+        - Dentro del trigger hay dos tablas especiales, **`inserted`** (las filas nuevas) y **`deleted`** (las filas anteriores). En un `INSERT` solo hay `inserted`, en un `DELETE` solo `deleted`, y un `UPDATE` trae las dos: los valores de antes en `deleted` y los de después en `inserted`.
+        - **Un trigger se dispara una vez por instrucción, no una vez por fila.** Una instrucción que cambia 500 filas ejecuta el trigger una vez, con 500 filas en `inserted`; por eso el código debe trabajar con conjuntos y no suponer una sola fila.
+
+        Los triggers son poderosos y también **invisibles**: quien escribe un `UPDATE` no ve que se dispara otro código. Úsalos para auditoría y reglas que una restricción (`CHECK`, llave foránea) no pueda expresar, y no para lógica de negocio que cabe en un procedimiento.
+
+        Los pasos son capturados. Predice qué pasa antes de ver la salida.
+    audit:
+      title: Un trigger de auditoría
+      text: |
+        Este trigger registra en `PriceLog` el precio anterior y el nuevo de cada producto cuyo precio cambia. Después se suben 10 % los productos 1 y 2, en una sola instrucción.
+      predict:
+        question: ¿Cuántas filas hay en `PriceLog` al final?
+        options:
+          - Ninguna, porque el trigger solo se ejecuta con `INSERT`.
+          - Una sola, porque el trigger se dispara una vez por instrucción.
+          - Dos, una por cada producto cuyo precio cambió.
+          - Tres, una por cada producto de la tabla.
+        explanation: |
+          El trigger se dispara una vez, pero `inserted` y `deleted` traen las dos filas que cambió el `UPDATE`, y el `INSERT ... SELECT` del trigger las registra a las dos. El producto 3 no se tocó, así que no aparece. Fíjate en que `deleted` da el precio **anterior** (100.00 y 50.00) e `inserted` el **nuevo** (110.00 y 55.00).
+    once:
+      title: Una vez por instrucción
+      text: |
+        Este trigger solo imprime un mensaje cuando se dispara. Se ejecutan dos `UPDATE`: el primero cambia las tres filas de la tabla; el segundo, un `WHERE` que no coincide con ninguna fila.
+      predict:
+        question: ¿Cuántas veces se imprime `Trigger fired`?
+        options:
+          - "Tres veces: una por cada fila que cambió el primer `UPDATE`."
+          - "Una vez: el segundo `UPDATE` no cambia filas y no dispara el trigger."
+          - "Dos veces: una por cada `UPDATE`, aunque el segundo no cambie ninguna fila."
+          - "Cuatro veces: una por cada fila afectada más una por cada instrucción."
+        explanation: |
+          Un trigger `AFTER` se dispara **una vez por instrucción**, aunque la instrucción afecte a tres filas o a ninguna. Por eso el trigger real de un sistema suele empezar con `IF @@ROWCOUNT = 0 RETURN;` para no gastar trabajo cuando no cambió nada.
+    rule:
+      title: Un trigger que rechaza un cambio
+      text: |
+        Un trigger también puede **impedir** un cambio. Este revisa las filas de `inserted`; si alguna trae un precio negativo, deshace la transacción con `ROLLBACK` y lanza un error propio con `THROW`. El código intenta poner un precio de -1.
+      predict:
+        question: ¿Qué precio tiene el producto 1 al final?
+        options:
+          - "`-1`: el trigger avisa, pero el cambio ya se había hecho."
+          - "`100.00`: el `ROLLBACK` del trigger deshizo el `UPDATE`."
+          - "`NULL`: el trigger borra el valor que no cumple la regla."
+          - "`0`: el trigger lo corrige al mínimo permitido."
+        explanation: |
+          El `UPDATE` ya había hecho su cambio cuando el trigger corrió, y el `ROLLBACK TRANSACTION` del trigger lo deshace junto con la transacción completa; el precio sigue en 100.00. `THROW` da después el error 50002, con el texto que elegiste. Para reglas así de sencillas, una restricción `CHECK (Price >= 0)` es mejor que un trigger; el trigger vale la pena cuando la regla consulta otras filas o tablas.
+    instead-of:
+      title: INSTEAD OF
+      text: |
+        Un trigger `INSTEAD OF` reemplaza a la instrucción. Este convierte un `DELETE` en un borrado lógico: en lugar de quitar la fila, marca `Active = 0`.
+      predict:
+        question: Después de `DELETE FROM Products WHERE Id = 2`, ¿qué muestra el `SELECT`?
+        options:
+          - Dos filas, y el producto 2 tiene `Active = 0`.
+          - "Una sola fila: el producto 2 se borró."
+          - Dos filas, y el producto 2 sigue con `Active = 1`, porque el `DELETE` no hizo nada.
+          - Da un error, porque un trigger `INSTEAD OF` no se puede usar con `DELETE`.
+        explanation: |
+          El `DELETE` nunca se ejecuta: corre solo el trigger, que usa `deleted` para saber a qué filas apuntaba el `DELETE` y las marca como inactivas. La fila sigue en la tabla, con `Active = 0`. Quien escribió el `DELETE` no ve ninguna diferencia, y esa es justo la razón por la que los triggers conviene documentarlos bien.
+    quiz:
+      title: Las tablas inserted y deleted
+      text: |
+        Dentro de un trigger `AFTER UPDATE`, SQL Server pone a tu disposición dos tablas.
+      question: En un trigger `AFTER UPDATE`, ¿qué contiene la tabla `deleted`?
+      options:
+        - Las filas que se borraron de la tabla.
+        - Los valores nuevos de las filas actualizadas.
+        - Los valores anteriores de las filas actualizadas.
+        - "Nada: en un `UPDATE` solo existe `inserted`."
+      explanation: |
+        En un `UPDATE`, SQL Server trata el cambio como una baja de la fila vieja y un alta de la nueva: `deleted` guarda cómo eran las filas **antes** del cambio e `inserted` cómo quedaron **después**. Es lo que permite comparar valores, como hizo el trigger de auditoría de esta lección.
+en:
+  slug: triggers
+  title: Triggers
+  summary: How to run code automatically when data changes, with AFTER, INSTEAD OF, inserted, and deleted.
+  steps:
+    what:
+      title: Code that fires by itself
+      text: |
+        A **trigger** is code that SQL Server runs **automatically** when someone does an `INSERT`, `UPDATE`, or `DELETE` on a table. Nobody calls it: the engine fires it, and it runs inside the same transaction as the statement that caused it.
+
+        ```tsql
+        CREATE TRIGGER dbo.trg_Products_PriceLog
+        ON dbo.Products
+        AFTER UPDATE
+        AS
+        BEGIN
+            SET NOCOUNT ON;
+            INSERT INTO PriceLog (ProductId, OldPrice, NewPrice)
+            SELECT d.Id, d.Price, i.Price
+            FROM deleted AS d JOIN inserted AS i ON i.Id = d.Id;
+        END;
+        ```
+
+        - **`AFTER`** runs after the statement made its change. It's the most common.
+        - **`INSTEAD OF`** runs **in place of** the statement: the change doesn't happen unless the trigger makes it.
+        - Inside the trigger there are two special tables, **`inserted`** (the new rows) and **`deleted`** (the previous rows). An `INSERT` has only `inserted`, a `DELETE` only `deleted`, and an `UPDATE` has both: the values from before in `deleted` and those from after in `inserted`.
+        - **A trigger fires once per statement, not once per row.** A statement that changes 500 rows runs the trigger once, with 500 rows in `inserted`; that's why the code must work with sets and not assume a single row.
+
+        Triggers are powerful and also **invisible**: whoever writes an `UPDATE` doesn't see that other code fires. Use them for auditing and for rules that a constraint (`CHECK`, foreign key) can't express, and not for business logic that fits in a procedure.
+
+        The steps are captured. Predict what happens before you see the output.
+    audit:
+      title: An auditing trigger
+      text: |
+        This trigger records in `PriceLog` the old and new price of every product whose price changes. Then products 1 and 2 go up 10 %, in a single statement.
+      predict:
+        question: How many rows are in `PriceLog` at the end?
+        options:
+          - None, because the trigger only runs with `INSERT`.
+          - Just one, because the trigger fires once per statement.
+          - Two, one for each product whose price changed.
+          - Three, one for each product in the table.
+        explanation: |
+          The trigger fires once, but `inserted` and `deleted` carry the two rows the `UPDATE` changed, and the trigger's `INSERT ... SELECT` records both. Product 3 wasn't touched, so it doesn't appear. Notice that `deleted` gives the **previous** price (100.00 and 50.00) and `inserted` the **new** one (110.00 and 55.00).
+    once:
+      title: Once per statement
+      text: |
+        This trigger only prints a message when it fires. Two `UPDATE` statements run: the first changes the three rows of the table; the second has a `WHERE` that matches no row.
+      predict:
+        question: How many times is `Trigger fired` printed?
+        options:
+          - "Three times: once for each row the first `UPDATE` changed."
+          - "Once: the second `UPDATE` changes no rows and doesn't fire the trigger."
+          - "Twice: once for each `UPDATE`, even though the second changes no rows."
+          - "Four times: once for each affected row plus once for each statement."
+        explanation: |
+          An `AFTER` trigger fires **once per statement**, even if the statement affects three rows or none. That's why a real trigger often starts with `IF @@ROWCOUNT = 0 RETURN;`, so it doesn't spend work when nothing changed.
+    rule:
+      title: A trigger that rejects a change
+      text: |
+        A trigger can also **prevent** a change. This one checks the rows in `inserted`; if any has a negative price, it rolls back the transaction with `ROLLBACK` and raises an error of your own with `THROW`. The code tries to set a price of -1.
+      predict:
+        question: What is the price of product 1 at the end?
+        options:
+          - "`-1`: the trigger warns, but the change had already been made."
+          - "`100.00`: the trigger's `ROLLBACK` undid the `UPDATE`."
+          - "`NULL`: the trigger erases the value that breaks the rule."
+          - "`0`: the trigger corrects it to the minimum allowed."
+        explanation: |
+          The `UPDATE` had already made its change when the trigger ran, and the trigger's `ROLLBACK TRANSACTION` undoes it along with the whole transaction; the price stays at 100.00. `THROW` then gives error 50002, with the text you chose. For rules as simple as this, a `CHECK (Price >= 0)` constraint is better than a trigger; a trigger is worth it when the rule consults other rows or tables.
+    instead-of:
+      title: INSTEAD OF
+      text: |
+        An `INSTEAD OF` trigger replaces the statement. This one turns a `DELETE` into a soft delete: instead of removing the row, it marks `Active = 0`.
+      predict:
+        question: After `DELETE FROM Products WHERE Id = 2`, what does the `SELECT` show?
+        options:
+          - Two rows, and product 2 has `Active = 0`.
+          - "A single row: product 2 was deleted."
+          - Two rows, and product 2 still has `Active = 1`, because the `DELETE` did nothing.
+          - It fails, because an `INSTEAD OF` trigger can't be used with `DELETE`.
+        explanation: |
+          The `DELETE` never runs: only the trigger does, and it uses `deleted` to know which rows the `DELETE` pointed to and marks them inactive. The row stays in the table, with `Active = 0`. Whoever wrote the `DELETE` sees no difference, which is exactly why triggers should be well documented.
+    quiz:
+      title: The inserted and deleted tables
+      text: |
+        Inside an `AFTER UPDATE` trigger, SQL Server puts two tables at your disposal.
+      question: In an `AFTER UPDATE` trigger, what does the `deleted` table contain?
+      options:
+        - The rows that were deleted from the table.
+        - The new values of the updated rows.
+        - The previous values of the updated rows.
+        - "Nothing: an `UPDATE` only has `inserted`."
+      explanation: |
+        In an `UPDATE`, SQL Server treats the change as a removal of the old row and an addition of the new one: `deleted` holds what the rows were like **before** the change and `inserted` what they're like **after**. That's what makes comparing values possible, as the auditing trigger in this lesson did.

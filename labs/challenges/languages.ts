@@ -63,7 +63,10 @@ export function sqlLanguage(
     get loaded() {
       return engine.loaded;
     },
-    editor: { language: 'sql', schema: editorSchema(data.dataset.tables) },
+    editor: {
+      language: data.challenge.dialect ?? 'sql',
+      schema: editorSchema(data.dataset.tables),
+    },
     texts: data.ui.results,
     run: (indexes, source, onProgress) =>
       engine.runCases(data.challenge, data.dataset, indexes, source, onProgress),

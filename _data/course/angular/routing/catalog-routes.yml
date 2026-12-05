@@ -1,0 +1,397 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: detail
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <nav>
+                  <a routerLink="/products/1">Lamp</a>
+                  <a routerLink="/products/2">Desk</a>
+                </nav>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+        - name: detail.ts
+          readonly: true
+          starter: |
+            import { Component, computed, input } from '@angular/core';
+
+            export const PRODUCTS = [
+              { id: 1, name: 'Lamp' },
+              { id: 2, name: 'Desk' },
+            ];
+
+            @Component({
+              selector: 'app-detail',
+              template: `<h2>{{ product()?.name }}</h2>`,
+            })
+            export class Detail {
+              id = input.required<string>();
+              product = computed(() => PRODUCTS.find((item) => item.id === Number(this.id())));
+            }
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter } from '@angular/router';
+            import { Detail } from './detail';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [provideRouter([{ path: 'products/:id', component: Detail }])],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Detail } from './detail';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([{ path: 'products/:id', component: Detail }], withComponentInputBinding()),
+              ],
+            };
+      checks:
+        - interact: [{ click: "a:nth-of-type(1)" }]
+        - render: { selector: "h2", text: "Lamp" }
+        - interact: [{ click: "a:nth-of-type(2)" }]
+        - render: { selector: "h2", text: "Desk" }
+      rules:
+        - { kind: uses-call, name: withComponentInputBinding }
+    - id: reviews
+      kind: exercise
+      mode: component
+      url: /products/1
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component } from '@angular/core';
+            import { RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterOutlet],
+              template: `<router-outlet />`,
+            })
+            export class App {}
+        - name: detail.ts
+          readonly: true
+          starter: |
+            import { Component, input } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            @Component({
+              selector: 'app-detail',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <h2>Product {{ id() }}</h2>
+                <a routerLink="reviews">Reviews</a>
+                <router-outlet />
+              `,
+            })
+            export class Detail {
+              id = input.required<string>();
+            }
+
+            @Component({
+              selector: 'app-reviews',
+              template: `<p class="reviews">3 reviews</p>`,
+            })
+            export class Reviews {}
+        - name: app.config.ts
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Detail, Reviews } from './detail';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter([{ path: 'products/:id', component: Detail }], withComponentInputBinding()),
+              ],
+            };
+          solution: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Detail, Reviews } from './detail';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    {
+                      path: 'products/:id',
+                      component: Detail,
+                      children: [{ path: 'reviews', component: Reviews }],
+                    },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - render: { selector: "h2", text: "Product 1" }
+        - render: { selector: ".reviews", count: 0 }
+        - interact: [{ click: "a" }]
+        - render: { selector: ".reviews", text: "3 reviews" }
+        - render: { selector: "h2", text: "Product 1" }
+        - url: /products/1/reviews
+    - id: quiz
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      mode: component
+      url: /products/99
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, computed, input } from '@angular/core';
+            import { RouterLink, RouterOutlet } from '@angular/router';
+
+            export const PRODUCTS = [
+              { id: 1, name: 'Lamp' },
+              { id: 2, name: 'Desk' },
+            ];
+
+            @Component({ selector: 'app-home', template: '<h1>Catalog</h1>' })
+            export class Home {}
+
+            @Component({
+              selector: 'app-detail',
+              template: `<h2>{{ product()?.name }}</h2>`,
+            })
+            export class Detail {
+              id = input.required<string>();
+              product = computed(() => PRODUCTS.find((item) => item.id === Number(this.id())));
+            }
+
+            @Component({
+              selector: 'app-root',
+              imports: [RouterLink, RouterOutlet],
+              template: `
+                <a routerLink="/products/2">Desk</a>
+                <router-outlet />
+              `,
+            })
+            export class App {}
+        - name: guard.ts
+          starter: |
+            import { CanActivateFn } from '@angular/router';
+
+            export const productExists: CanActivateFn = () => true;
+          solution: |
+            import { inject } from '@angular/core';
+            import { CanActivateFn, Router } from '@angular/router';
+            import { PRODUCTS } from './app';
+
+            export const productExists: CanActivateFn = (route) => {
+              const id = Number(route.paramMap.get('id'));
+              return PRODUCTS.some((product) => product.id === id) ? true : inject(Router).parseUrl('/');
+            };
+        - name: app.config.ts
+          readonly: true
+          starter: |
+            import { ApplicationConfig } from '@angular/core';
+            import { provideRouter, withComponentInputBinding } from '@angular/router';
+            import { Detail, Home } from './app';
+            import { productExists } from './guard';
+
+            export const appConfig: ApplicationConfig = {
+              providers: [
+                provideRouter(
+                  [
+                    { path: '', component: Home },
+                    { path: 'products/:id', component: Detail, canActivate: [productExists] },
+                  ],
+                  withComponentInputBinding(),
+                ),
+              ],
+            };
+      checks:
+        - url: /
+        - render: { selector: "h1", text: "Catalog" }
+        - render: { selector: "h2", count: 0 }
+        - interact: [{ click: "a" }]
+        - render: { selector: "h2", text: "Desk" }
+        - url: /products/2
+      rules:
+        - { kind: uses-call, name: parseUrl }
+es:
+  slug: mini-proyecto-rutas-de-un-catalogo
+  title: "Mini-proyecto: rutas de un catálogo"
+  summary: Junta lo del módulo en un catálogo con detalle por parámetro, una ruta hija y un guard.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Las rutas de un catálogo de productos, en tres etapas:
+
+        1. **Detalle por parámetro**: `products/:id`, con el `id` llegando directo al componente.
+        2. **Ruta hija**: las reseñas viven dentro del detalle, en `products/:id/reviews`.
+        3. **Un guard** que manda al inicio cuando el producto no existe.
+
+        La dirección es el estado de la pantalla: quien comparte un enlace comparte también qué producto y qué sección está viendo.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { Router } from '@angular/router';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ tab }}</p>`,
+        })
+        export class App {
+          tab = inject(Router).parseUrl('/products/2?tab=reviews').queryParams['tab'];
+        }
+        ```
+
+        ```text
+        reviews
+        ```
+    detail:
+      title: "Etapa 1: el detalle de un producto"
+      text: |
+        Al abrir un producto, el título sale en blanco: el componente espera un `id` que nadie le manda.
+      instructions: |
+        Activa el enlace de los parámetros de la ruta con las entradas del componente, para que `Detail` reciba `id` sin leer la ruta a mano.
+      hints:
+        - "El enrutador tiene una función de configuración que hace justo eso."
+        - "Se pasa como segundo argumento de `provideRouter`."
+        - "`provideRouter([...], withComponentInputBinding())`"
+      explanation: |
+        Con `withComponentInputBinding()`, un parámetro de la ruta (`:id`) llega a la entrada del componente que se llama igual. El componente solo declara `input.required<string>()` y no conoce al enrutador.
+      failure: El enlace `Lamp` debe mostrar `Lamp` y el de `Desk`, `Desk`.
+    reviews:
+      title: "Etapa 2: una ruta hija"
+      text: |
+        El detalle ya tiene un enlace `Reviews` y un `<router-outlet />`, pero al presionarlo no pasa nada: la ruta `reviews` no existe.
+      instructions: |
+        Agrega a la ruta `products/:id` una hija `reviews` que muestre el componente `Reviews`. El detalle debe seguir visible.
+      hints:
+        - "Una ruta puede traer `children: [ ... ]`."
+        - "Cada hija tiene su `path` y su `component`."
+        - "`children: [{ path: 'reviews', component: Reviews }]`"
+      explanation: |
+        La hija se dibuja en el `<router-outlet />` del padre, así que el título del detalle no desaparece. El enlace `reviews`, sin barra inicial, es relativo: sale de `products/1`.
+      failure: Al presionar `Reviews` debe verse `3 reviews` junto al título, en `/products/1/reviews`.
+    quiz:
+      title: Rutas hijas
+      text: |
+        Una duda típica de las rutas anidadas.
+      question: "¿Dónde se dibuja el componente de una ruta hija?"
+      options:
+        - En el `<router-outlet />` de `App`, reemplazando al padre
+        - En una ventana aparte que abre el enrutador
+        - En el `<router-outlet />` del componente padre
+        - En el lugar donde esté escrito su `routerLink`
+      explanation: |
+        Cada `<router-outlet />` dibuja las rutas de su nivel. Las hijas aparecen en el del componente padre; el del nivel de arriba sigue mostrando al padre.
+    your-turn:
+      title: "Tu turno: el producto que no existe"
+      text: |
+        Abrir `/products/99` deja una página con el título vacío.
+      instructions: |
+        Escribe el guard `productExists`: que deje pasar si el `id` de la ruta está en `PRODUCTS` y, si no, redirija a `/`.
+      hints:
+        - "El guard recibe la ruta; `route.paramMap.get('id')` da el parámetro."
+        - "`PRODUCTS.some(...)` dice si existe; la redirección es `inject(Router).parseUrl('/')`."
+        - "`return existe ? true : inject(Router).parseUrl('/');`"
+      explanation: |
+        ¡Listo! Un guard puede devolver una redirección en lugar de `false`: así el visitante cae en una página que sí existe. Recuerda que el guard cuida la experiencia, no los datos: el servidor debe seguir revisando.
+      failure: "`/products/99` debe terminar en `/` con el título `Catalog`, y el enlace `Desk` debe abrir su detalle."
+en:
+  slug: mini-project-catalog-routes
+  title: "Mini-project: catalog routes"
+  summary: Put the module together in a catalog with a parameter detail page, a child route, and a guard.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        The routes of a product catalog, in three stages:
+
+        1. **A detail page by parameter**: `products/:id`, with the `id` reaching the component directly.
+        2. **A child route**: the reviews live inside the detail, at `products/:id/reviews`.
+        3. **A guard** that sends visitors home when the product doesn't exist.
+
+        The address is the state of the screen: whoever shares a link also shares which product and which section they're looking at.
+
+        ```ts
+        import { Component, inject } from '@angular/core';
+        import { Router } from '@angular/router';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ tab }}</p>`,
+        })
+        export class App {
+          tab = inject(Router).parseUrl('/products/2?tab=reviews').queryParams['tab'];
+        }
+        ```
+
+        ```text
+        reviews
+        ```
+    detail:
+      title: "Stage 1: a product's detail page"
+      text: |
+        Opening a product shows a blank title: the component expects an `id` that nobody sends it.
+      instructions: |
+        Turn on the binding from route parameters to component inputs, so `Detail` receives `id` without reading the route by hand.
+      hints:
+        - "The router has a configuration function that does exactly that."
+        - "It's passed as the second argument of `provideRouter`."
+        - "`provideRouter([...], withComponentInputBinding())`"
+      explanation: |
+        With `withComponentInputBinding()`, a route parameter (`:id`) reaches the component input with the same name. The component only declares `input.required<string>()` and knows nothing about the router.
+      failure: The `Lamp` link should show `Lamp` and the `Desk` link, `Desk`.
+    reviews:
+      title: "Stage 2: a child route"
+      text: |
+        The detail already has a `Reviews` link and a `<router-outlet />`, but pressing it does nothing: the `reviews` route doesn't exist.
+      instructions: |
+        Add to the `products/:id` route a child `reviews` that shows the `Reviews` component. The detail must stay visible.
+      hints:
+        - "A route can carry `children: [ ... ]`."
+        - "Each child has its `path` and its `component`."
+        - "`children: [{ path: 'reviews', component: Reviews }]`"
+      explanation: |
+        The child is drawn in the parent's `<router-outlet />`, so the detail's title doesn't disappear. The `reviews` link, with no leading slash, is relative: it starts from `products/1`.
+      failure: Pressing `Reviews` should show `3 reviews` next to the title, at `/products/1/reviews`.
+    quiz:
+      title: Child routes
+      text: |
+        A common doubt about nested routes.
+      question: "Where is a child route's component drawn?"
+      options:
+        - In the `<router-outlet />` of `App`, replacing the parent
+        - In a separate window that the router opens
+        - In the parent component's `<router-outlet />`
+        - Wherever its `routerLink` happens to be written
+      explanation: |
+        Each `<router-outlet />` draws the routes of its own level. Children appear in the parent component's; the one a level up keeps showing the parent.
+    your-turn:
+      title: "Your turn: the product that doesn't exist"
+      text: |
+        Opening `/products/99` leaves a page with an empty title.
+      instructions: |
+        Write the `productExists` guard: let the visitor in if the route's `id` is in `PRODUCTS` and, if not, redirect to `/`.
+      hints:
+        - "The guard receives the route; `route.paramMap.get('id')` gives the parameter."
+        - "`PRODUCTS.some(...)` tells you whether it exists; the redirect is `inject(Router).parseUrl('/')`."
+        - "`return exists ? true : inject(Router).parseUrl('/');`"
+      explanation: |
+        Done! A guard can return a redirect instead of `false`: that way the visitor lands on a page that does exist. Remember that the guard takes care of the experience, not the data: the server must keep checking.
+      failure: "`/products/99` should end at `/` with the title `Catalog`, and the `Desk` link should open its detail."

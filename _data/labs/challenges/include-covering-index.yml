@@ -1,0 +1,78 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: optimization
+  difficulty: medium
+  tables: [orders]
+  check: index
+  ordered: true
+  query: |
+    SELECT id, ordered_at, total
+    FROM orders
+    WHERE customer_id = 4217
+    ORDER BY ordered_at DESC
+    LIMIT 5;
+  plan:
+    - { kind: index-only, table: orders }
+  starter: |
+    CREATE INDEX orders_customer_ordered_idx ON orders (customer_id, ordered_at)
+      INCLUDE (total);
+  solution: |
+    CREATE INDEX orders_customer_ordered_idx ON orders (customer_id, ordered_at)
+      INCLUDE (total, id);
+  cases:
+    - sample: true
+      generate: [many_orders]
+      explain: true
+
+es:
+  slug: indice-que-cubre-con-include
+  title: El índice que cubre también el id
+  summary: Un Index Only Scan necesita todas las columnas de la consulta, también la llave primaria.
+  statement: >-
+    La pantalla del cliente muestra sus últimos cinco pedidos con la consulta de abajo. El código
+    inicial crea un índice con `INCLUDE (total)` para que PostgreSQL la conteste solo con el índice,
+    pero el plan sigue yendo a la tabla. Corrige el índice. La consulta no se cambia: debe dar lo
+    mismo y su plan debe ser un Index Only Scan.
+  hints:
+    - >-
+      Revisa qué columnas pide la consulta y cuáles trae el índice: falta una.
+    - >-
+      En PostgreSQL, un índice no guarda la llave primaria por su cuenta: si la consulta devuelve
+      `id`, el índice también lo necesita.
+    - >-
+      `CREATE INDEX orders_customer_ordered_idx ON orders (customer_id, ordered_at) INCLUDE (total, id);`
+  explanation: >-
+    Un Index Only Scan necesita que el índice tenga todas las columnas que usa la consulta, también
+    las del `SELECT`, y el código inicial deja fuera `id`. En SQL Server, la llave del índice agrupado
+    viaja dentro de cada índice no agrupado; en PostgreSQL, las tablas no tienen índice agrupado y un
+    índice solo guarda sus columnas y la dirección de la fila en la tabla. Con `INCLUDE (total, id)`
+    el índice trae todo: baja hasta el cliente, recorre sus pedidos de la fecha más nueva a la más
+    vieja (Index Only Scan Backward) y se detiene en el quinto. `ordered_at` va en la llave porque
+    ordena; `total` e `id` solo se devuelven, por eso van en `INCLUDE`.
+
+en:
+  slug: include-covering-index
+  title: An index that also covers the id
+  summary: An Index Only Scan needs every column of the query, the primary key included.
+  statement: >-
+    The customer's screen shows their last five orders with the query below. The starting code
+    creates an index with `INCLUDE (total)` so PostgreSQL can answer it from the index alone, but the
+    plan still goes to the table. Fix the index. The query doesn't change: it must return the same
+    thing and its plan must be an Index Only Scan.
+  hints:
+    - >-
+      Check which columns the query asks for and which ones the index has: one is missing.
+    - >-
+      In PostgreSQL, an index doesn't store the primary key on its own: if the query returns `id`,
+      the index needs it too.
+    - >-
+      `CREATE INDEX orders_customer_ordered_idx ON orders (customer_id, ordered_at) INCLUDE (total, id);`
+  explanation: >-
+    An Index Only Scan needs the index to have every column the query uses, the ones in the `SELECT`
+    too, and the starting code leaves out `id`. In SQL Server, the clustered index key travels inside
+    every nonclustered index; in PostgreSQL, tables have no clustered index, and an index only stores
+    its own columns and the row's address in the table. With `INCLUDE (total, id)` the index has
+    everything: it goes down to the customer, walks their orders from the newest date to the oldest
+    (Index Only Scan Backward), and stops at the fifth. `ordered_at` goes in the key because it sorts;
+    `total` and `id` are only returned, so they go in `INCLUDE`.

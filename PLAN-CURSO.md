@@ -428,7 +428,7 @@ Cada fase se trabaja en su rama (`curso-fase-0`, `curso-fase-1`...), entra a `ma
 - [ ] Certificado de finalización descargable (un PDF generado en el navegador, sin validez verificable).
 - [ ] Funcionar sin conexión después de la primera visita, con un service worker que guarde el motor.
 - [ ] Botón "Abrir en el playground" con el código del paso.
-- [ ] Los cursos de PostgreSQL, SQL Server y Angular, con el mismo formato; cada uno tiene su plan (`PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md`).
+- [x] Los cursos de PostgreSQL, SQL Server y Angular, con el mismo formato; cada uno tiene su plan (`PLAN-CURSO-POSTGRESQL.md`, `PLAN-CURSO-SQLSERVER.md` y `PLAN-CURSO-ANGULAR.md`). (Los tres están publicados. Del de SQL Server, el sitio tiene 28 de sus 76 lecciones hasta que se suba `ajustes-contenido`. Los de React, C++ y Java van en ramas aparte: fase 12 de `PLAN-AJUSTES.md`.)
 - [ ] Pruebas de extremo a extremo con Playwright y revisión automática con axe (es el mismo opcional del plan del laboratorio).
 
 ---

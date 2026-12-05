@@ -1,0 +1,133 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: hard
+  tables: [orders]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT customer_id,
+           min(ordered_at) AS started,
+           max(ordered_at) AS ended,
+           count(*) AS orders
+    FROM orders
+    GROUP BY customer_id, ordered_at::date
+    HAVING count(*) >= 2
+    ORDER BY customer_id, started;
+  solution: |
+    WITH flagged AS (
+      SELECT customer_id, ordered_at,
+             CASE
+               WHEN ordered_at - lag(ordered_at) OVER (PARTITION BY customer_id ORDER BY ordered_at)
+                    <= interval '2 hours' THEN 0
+               ELSE 1
+             END AS starts
+      FROM orders
+    ),
+    numbered AS (
+      SELECT customer_id, ordered_at,
+             sum(starts) OVER (PARTITION BY customer_id ORDER BY ordered_at) AS burst
+      FROM flagged
+    )
+    SELECT customer_id,
+           min(ordered_at) AS started,
+           max(ordered_at) AS ended,
+           count(*) AS orders
+    FROM numbered
+    GROUP BY customer_id, burst
+    HAVING count(*) >= 2
+    ORDER BY customer_id, started;
+  cases:
+    - sample: true
+      tables:
+        orders:
+          columns: [id, customer_id, ordered_at]
+          rows:
+            - [1, 1, "2026-11-10 09:00:00"]
+            - [2, 1, "2026-11-10 10:30:00"]
+            - [3, 1, "2026-11-10 12:00:00"]
+            - [4, 1, "2026-11-10 18:00:00"]
+            - [5, 2, "2026-11-10 23:30:00"]
+            - [6, 2, "2026-11-11 00:45:00"]
+            - [7, 3, "2026-11-12 08:00:00"]
+      expected:
+        columns: [customer_id, started, ended, orders]
+        rows:
+          - [1, "2026-11-10 09:00:00", "2026-11-10 12:00:00", 3]
+          - [2, "2026-11-10 23:30:00", "2026-11-11 00:45:00", 2]
+    - tables:
+        orders:
+          columns: [id, customer_id, ordered_at]
+          rows:
+            - [10, 5, "2026-12-01 08:00:00"]
+            - [11, 5, "2026-12-01 10:00:00"]
+            - [12, 5, "2026-12-01 12:01:00"]
+            - [13, 5, "2026-12-01 13:00:00"]
+            - [14, 6, "2026-12-01 09:00:00"]
+            - [15, 6, "2026-12-01 09:10:00"]
+      expected:
+        columns: [customer_id, started, ended, orders]
+        rows:
+          - [5, "2026-12-01 08:00:00", "2026-12-01 10:00:00", 2]
+          - [5, "2026-12-01 12:01:00", "2026-12-01 13:00:00", 2]
+          - [6, "2026-12-01 09:00:00", "2026-12-01 09:10:00", 2]
+
+es:
+  slug: rafagas-de-pedidos
+  title: Las ráfagas de pedidos
+  summary: Huecos e islas con `lag` y una suma acumulada que numera cada grupo.
+  statement: >-
+    Para detectar compras en ráfaga, agrupa los pedidos de cada cliente así: un pedido hecho a más
+    tardar dos horas después del pedido anterior del mismo cliente es de la misma ráfaga; si pasan más
+    de dos horas, empieza otra. Devuelve las ráfagas de dos pedidos o más: `customer_id`, `started`
+    (el primer `ordered_at`), `ended` (el último) y `orders` (cuántos pedidos), ordenadas por
+    `customer_id` y `started`. Una ráfaga puede cruzar la medianoche.
+  hints:
+    - >-
+      Agrupar por día no sirve: una ráfaga puede cruzar la medianoche y un día puede tener dos.
+      Compara cada pedido con el anterior del mismo cliente.
+    - >-
+      Con `lag`, marca con 1 los pedidos que empiezan una ráfaga (sin anterior, o más de dos horas
+      después del anterior) y con 0 los demás. La suma acumulada de esas marcas numera las ráfagas.
+    - >-
+      `sum(starts) OVER (PARTITION BY customer_id ORDER BY ordered_at) AS burst` en una CTE, y
+      afuera `GROUP BY customer_id, burst HAVING count(*) >= 2`.
+  explanation: >-
+    Es el problema de "huecos e islas". Primero, `lag` compara cada pedido con el anterior del mismo
+    cliente y marca con 1 los que empiezan una ráfaga: el primero del cliente, que no tiene anterior
+    (la resta da `NULL` y cae en el `ELSE`), y el que llega más de dos horas después. Luego, la suma
+    acumulada de esas marcas (`sum(starts) OVER (PARTITION BY customer_id ORDER BY ordered_at)`) le da
+    a cada pedido el número de su ráfaga, porque solo sube cuando empieza una nueva. Con ese número
+    ya se puede agrupar normal. Agrupar por día, como el código inicial, junta ráfagas distintas del
+    mismo día y parte en dos la que cruza la medianoche.
+
+en:
+  slug: order-bursts
+  title: Order bursts
+  summary: Gaps and islands with `lag` and a running sum that numbers each group.
+  statement: >-
+    To spot burst buying, group each customer's orders like this: an order placed no more than two
+    hours after the same customer's previous order belongs to the same burst; if more than two hours
+    go by, another one starts. Return the bursts of two or more orders: `customer_id`, `started` (the
+    first `ordered_at`), `ended` (the last one), and `orders` (how many orders), ordered by
+    `customer_id` and `started`. A burst can cross midnight.
+  hints:
+    - >-
+      Grouping by day doesn't work: a burst can cross midnight and a day can have two. Compare each
+      order with the same customer's previous one.
+    - >-
+      With `lag`, mark with 1 the orders that start a burst (no previous one, or more than two hours
+      after it) and with 0 the rest. The running sum of those marks numbers the bursts.
+    - >-
+      `sum(starts) OVER (PARTITION BY customer_id ORDER BY ordered_at) AS burst` in a CTE, and
+      outside `GROUP BY customer_id, burst HAVING count(*) >= 2`.
+  explanation: >-
+    It's the "gaps and islands" problem. First, `lag` compares each order with the same customer's
+    previous one and marks with 1 the ones that start a burst: the customer's first, which has no
+    previous order (the subtraction gives `NULL` and falls into the `ELSE`), and any that arrives
+    more than two hours later. Then the running sum of those marks
+    (`sum(starts) OVER (PARTITION BY customer_id ORDER BY ordered_at)`) gives each order its burst
+    number, because it only goes up when a new one starts. With that number you can group normally.
+    Grouping by day, like the starting code, lumps together different bursts from the same day and
+    splits the one that crosses midnight in two.

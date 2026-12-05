@@ -1,6 +1,7 @@
 ---
-title: "SQL Server 2025 by Example: Native JSON, Regular Expressions, Vectors, and Fuzzy Matching"
-description: "What's new in T-SQL in SQL Server 2025, the latest release: the json type with indexes, REGEXP functions, vectors with VECTOR_DISTANCE, EDIT_DISTANCE, the || operator, and what's still in preview. Sample queries based on the official documentation."
+title: "SQL Server 2025 by example: native JSON, regular expressions, vectors, and fuzzy matching"
+seo_title: "What's new in SQL Server 2025, with examples"
+description: "What's new in T-SQL in SQL Server 2025: the json type with indexes, REGEXP, vectors, EDIT_DISTANCE, the || operator, and what's in preview."
 lang: en
 locale: en_US
 ref: novedades-sql-server-2025

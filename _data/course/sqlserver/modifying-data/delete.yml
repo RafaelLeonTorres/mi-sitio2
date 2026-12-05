@@ -1,0 +1,275 @@
+shared:
+  minutes: 12
+  steps:
+    - id: delete
+      kind: read
+    - id: remove-cancelled
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders]
+      starter: |
+        DELETE FROM Orders;
+      solution: |
+        DELETE FROM Orders WHERE Status = 'cancelled';
+      check: table
+      verify: SELECT Id, Status FROM Orders ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status]
+              rows: [[1, shipped], [2, cancelled], [3, pending]]
+    - id: old-logins
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Logins]
+      starter: |
+        DELETE FROM Logins WHERE LoginDate = '2026-10-12';
+      solution: |
+        DELETE FROM Logins WHERE LoginDate < '2026-10-13';
+      check: table
+      verify: SELECT CustomerId, LoginDate FROM Logins ORDER BY CustomerId, LoginDate
+      cases:
+        - sample: true
+        - tables:
+            Logins:
+              columns: [CustomerId, LoginDate]
+              rows: [[1, "2026-10-10"], [1, "2026-10-12"], [2, "2026-10-14"]]
+    - id: identity-after-delete
+      kind: captured
+      script: |
+        CREATE TABLE Tickets (
+            Id int IDENTITY(1, 1) PRIMARY KEY,
+            Note nvarchar(20) NOT NULL
+        );
+        INSERT INTO Tickets (Note) VALUES (N'a'), (N'b');
+        DELETE FROM Tickets;
+        INSERT INTO Tickets (Note) VALUES (N'c');
+        SELECT Id, Note FROM Tickets;
+        TRUNCATE TABLE Tickets;
+        INSERT INTO Tickets (Note) VALUES (N'd');
+        SELECT Id, Note FROM Tickets;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Note]
+                rows:
+                  - [3, "c"]
+              - columns: [Id, Note]
+                rows:
+                  - [1, "d"]
+            messages: []
+    - id: empty-table
+      kind: choice
+      answer: 1
+    - id: no-sales
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products, OrderLines]
+      starter: |
+        -- Delete the products that don't appear in any order line.
+      solution: |
+        DELETE FROM Products
+        WHERE NOT EXISTS (SELECT 1 FROM OrderLines AS l WHERE l.ProductId = Products.Id);
+      check: table
+      verify: SELECT Id, Sku FROM Products ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku]
+              rows: [[1, A-1], [2, A-2]]
+            OrderLines:
+              columns: [OrderId, LineNumber, ProductId]
+              rows: [[1, 1, 1]]
+es:
+  slug: delete
+  title: DELETE
+  summary: Borrar las filas que cumplen una condición, qué pasa con IDENTITY y cuándo conviene vaciar la tabla entera.
+  steps:
+    delete:
+      title: Borrar filas
+      text: |
+        `DELETE FROM tabla WHERE condición` borra las filas que cumplen la condición. Como en `UPDATE`, sin `WHERE` se borran **todas**.
+
+        ```sql
+        DELETE FROM Orders WHERE Status = 'cancelled';
+        SELECT Id, Status FROM Orders ORDER BY Id;
+        ```
+
+        ```text
+         Id  | Status
+        -----+---------
+         101 | shipped
+         102 | shipped
+         103 | shipped
+         104 | pending
+         105 | shipped
+        (5 filas)
+        ```
+
+        Borrar es una operación sobre filas: la tabla, sus columnas y sus restricciones se quedan. Y si otra tabla apunta a la fila con una llave foránea, SQL Server no la deja borrar.
+    remove-cancelled:
+      title: Quitar lo cancelado
+      text: |
+        La instrucción de abajo vacía la tabla de pedidos.
+      instructions: |
+        Borra solo los pedidos cancelados (`Status` igual a `cancelled`).
+      hints:
+        - Falta el filtro.
+        - Agrega `WHERE Status = 'cancelled'`.
+        - La instrucción completa es `DELETE FROM Orders WHERE Status = 'cancelled';`.
+      explanation: |
+        El `WHERE` deja en la tabla todos los pedidos que no están cancelados.
+      failure: Solo deben desaparecer los pedidos cancelados.
+    old-logins:
+      title: Limpiar lo viejo
+      text: |
+        Para no guardar accesos de siempre, se borran los anteriores a cierta fecha. El código de abajo borra solo los del 12 de octubre.
+      instructions: |
+        Borra todos los accesos de `Logins` anteriores al 13 de octubre de 2026.
+      hints:
+        - Hay que borrar todo lo que sea más antiguo, no un solo día.
+        - Usa `<` en lugar de `=`.
+        - La instrucción completa es `DELETE FROM Logins WHERE LoginDate < '2026-10-13';`.
+      explanation: |
+        La comparación con `<` alcanza cualquier fecha anterior, no solo una.
+      failure: Deben desaparecer todos los accesos anteriores al 13 de octubre.
+    identity-after-delete:
+      title: Borrar todo no reinicia el contador
+      text: |
+        `Tickets` genera su `Id` con `IDENTITY(1, 1)`. El código inserta dos filas, las borra con `DELETE`, inserta la fila `c`, consulta, y luego vacía la tabla con `TRUNCATE TABLE` y repite.
+      predict:
+        question: ¿Qué `Id` recibe la fila `c`, después del `DELETE`?
+        options:
+          - 1, porque la tabla quedó vacía.
+          - 3, porque el contador de `IDENTITY` sigue donde iba.
+          - Un error, porque el `Id` 1 ya se usó.
+        explanation: |
+          `DELETE` quita filas pero no reinicia el contador: la fila `c` recibe el 3. En cambio, `TRUNCATE TABLE` sí lo reinicia: la fila `d` recibe el 1.
+    empty-table:
+      title: Vaciar una tabla grande
+      text: |
+        Una tabla de carga con millones de filas se vacía cada noche, sin ningún filtro y sin llaves foráneas que apunten a ella.
+      question: ¿Qué instrucción conviene?
+      options:
+        - "`DELETE FROM carga;`, que es la única que existe para borrar."
+        - "`TRUNCATE TABLE carga;`, que libera las páginas de golpe y casi no escribe en el registro de transacciones."
+        - "`DROP TABLE carga;`, que además conserva la estructura."
+        - "`UPDATE carga SET ...;`, con todo en `NULL`."
+      explanation: |
+        `TRUNCATE TABLE` es mucho más rápido que `DELETE` sin `WHERE`, y reinicia el contador de `IDENTITY`. No acepta filtro y no se puede usar si una llave foránea apunta a la tabla. `DROP TABLE` quita también la estructura.
+    no-sales:
+      title: "Tu turno: productos sin ventas"
+      starter: |
+        -- Borra los productos que no aparecen en ningún renglón de pedido.
+      text: |
+        La condición de un `DELETE` puede ser una subconsulta, como en un `SELECT`.
+      instructions: |
+        Borra de `Products` los productos que no aparecen en ningún renglón de `OrderLines`.
+      hints:
+        - Un producto sin ventas es uno para el que no existe un renglón.
+        - Usa `WHERE NOT EXISTS (SELECT 1 FROM OrderLines ...)`.
+        - Relaciona los dos con `WHERE l.ProductId = Products.Id` dentro de la subconsulta.
+      explanation: |
+        En los datos de ejemplo solo el molino manual (`ACC-002`) nunca se vendió.
+      failure: Solo deben desaparecer los productos sin ventas.
+en:
+  slug: delete
+  title: DELETE
+  summary: Delete the rows that meet a condition, what happens with IDENTITY, and when to empty the whole table.
+  steps:
+    delete:
+      title: Deleting rows
+      text: |
+        `DELETE FROM table WHERE condition` deletes the rows that meet the condition. As in `UPDATE`, without `WHERE` **all** of them are deleted.
+
+        ```sql
+        DELETE FROM Orders WHERE Status = 'cancelled';
+        SELECT Id, Status FROM Orders ORDER BY Id;
+        ```
+
+        ```text
+         Id  | Status
+        -----+---------
+         101 | shipped
+         102 | shipped
+         103 | shipped
+         104 | pending
+         105 | shipped
+        (5 rows)
+        ```
+
+        Deleting works on rows: the table, its columns, and its constraints stay. And if another table points to the row with a foreign key, SQL Server doesn't let you delete it.
+    remove-cancelled:
+      title: Removing the cancelled ones
+      text: |
+        The statement below empties the orders table.
+      instructions: |
+        Delete only the cancelled orders (`Status` equal to `cancelled`).
+      hints:
+        - The filter is missing.
+        - Add `WHERE Status = 'cancelled'`.
+        - The whole statement is `DELETE FROM Orders WHERE Status = 'cancelled';`.
+      explanation: |
+        The `WHERE` leaves in the table every order that isn't cancelled.
+      failure: Only the cancelled orders must disappear.
+    old-logins:
+      title: Cleaning up the old ones
+      text: |
+        To avoid keeping sign-ins forever, the ones before a certain date are deleted. The code below deletes only the ones of October 12.
+      instructions: |
+        Delete every sign-in in `Logins` before October 13, 2026.
+      hints:
+        - You need to delete everything that is older, not a single day.
+        - Use `<` instead of `=`.
+        - The whole statement is `DELETE FROM Logins WHERE LoginDate < '2026-10-13';`.
+      explanation: |
+        The comparison with `<` reaches any earlier date, not just one.
+      failure: Every sign-in before October 13 must disappear.
+    identity-after-delete:
+      title: Deleting everything doesn't reset the counter
+      text: |
+        `Tickets` generates its `Id` with `IDENTITY(1, 1)`. The code inserts two rows, deletes them with `DELETE`, inserts row `c`, queries, and then empties the table with `TRUNCATE TABLE` and repeats.
+      predict:
+        question: What `Id` does row `c` get, after the `DELETE`?
+        options:
+          - 1, because the table was left empty.
+          - 3, because the `IDENTITY` counter keeps going from where it was.
+          - An error, because `Id` 1 was already used.
+        explanation: |
+          `DELETE` removes rows but doesn't reset the counter: row `c` gets 3. `TRUNCATE TABLE`, on the other hand, does reset it: row `d` gets 1.
+    empty-table:
+      title: Emptying a large table
+      text: |
+        A load table with millions of rows is emptied every night, with no filter and no foreign keys pointing to it.
+      question: Which statement is the right one?
+      options:
+        - "`DELETE FROM load;`, which is the only one that exists to delete."
+        - "`TRUNCATE TABLE load;`, which frees the pages at once and barely writes to the transaction log."
+        - "`DROP TABLE load;`, which also keeps the structure."
+        - "`UPDATE load SET ...;`, with everything set to `NULL`."
+      explanation: |
+        `TRUNCATE TABLE` is much faster than `DELETE` without `WHERE`, and it resets the `IDENTITY` counter. It doesn't accept a filter and it can't be used if a foreign key points to the table. `DROP TABLE` removes the structure too.
+    no-sales:
+      title: "Your turn: products without sales"
+      starter: |
+        -- Delete the products that don't appear in any order line.
+      text: |
+        The condition of a `DELETE` can be a subquery, as in a `SELECT`.
+      instructions: |
+        Delete from `Products` the products that don't appear in any line of `OrderLines`.
+      hints:
+        - A product without sales is one for which no line exists.
+        - Use `WHERE NOT EXISTS (SELECT 1 FROM OrderLines ...)`.
+        - Relate the two with `WHERE l.ProductId = Products.Id` inside the subquery.
+      explanation: |
+        In the sample data only the hand grinder (`ACC-002`) was never sold.
+      failure: Only the products without sales must disappear.

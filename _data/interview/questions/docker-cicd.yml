@@ -1,0 +1,478 @@
+# Preguntas de Docker y CI/CD (comprobadas con la documentación de Docker, de GitHub Actions, de
+# .NET y de EF Core). La primera opción es la correcta: el simulador revuelve las opciones al
+# mostrarlas. `code` y `lang` no se traducen.
+
+- id: ops-image-container
+  es:
+    q: "¿Qué diferencia hay entre una imagen y un contenedor de Docker?"
+    options:
+      - "La imagen es una plantilla de solo lectura; el contenedor, una instancia en ejecución"
+      - "Son lo mismo: Docker usa los dos nombres según el sistema operativo"
+      - "El contenedor es el archivo que se publica en Docker Hub y la imagen es el proceso que corre"
+      - "La imagen incluye su propio kernel y el contenedor usa el del sistema anfitrión"
+    why: "De una imagen salen tantos contenedores como quieras. Lo que un contenedor escribe queda en su capa de escritura y se pierde al borrarlo, salvo que esté en un volumen."
+  en:
+    q: "What is the difference between a Docker image and a container?"
+    options:
+      - "The image is a read-only template; the container is a running instance"
+      - "They are the same: Docker uses both names depending on the operating system"
+      - "The container is the file published to Docker Hub and the image is the running process"
+      - "The image includes its own kernel and the container uses the host's"
+    why: "You can start as many containers as you want from one image. What a container writes stays in its writable layer and is lost when it is removed, unless it is in a volume."
+
+- id: ops-layer-cache
+  lang: text
+  code: |
+    FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
+    WORKDIR /src
+    COPY . .
+    RUN dotnet restore
+    RUN dotnet publish -c Release -o /app
+  es:
+    q: "Cada cambio en el código hace que este Dockerfile vuelva a descargar todos los paquetes NuGet. ¿Cómo se evita?"
+    options:
+      - "Copiando primero solo los `.csproj` y corriendo `dotnet restore` antes de copiar el resto del código"
+      - "Agregando `--no-cache` a `docker build` para que no use capas viejas"
+      - "Juntando `restore` y `publish` en un solo `RUN` para que sean una sola capa"
+      - "Cambiando la imagen base por `aspnet:11.0`, que ya trae los paquetes de NuGet instalados"
+    why: "Docker reutiliza una capa mientras no cambie lo que la produce. Si la capa del `restore` solo depende de los `.csproj`, un cambio en el código no la invalida y los paquetes no se vuelven a descargar."
+  en:
+    q: "Every code change makes this Dockerfile download all the NuGet packages again. How do you avoid it?"
+    options:
+      - "By copying only the `.csproj` files first and running `dotnet restore` before copying the rest of the code"
+      - "By adding `--no-cache` to `docker build` so it does not use old layers"
+      - "By merging `restore` and `publish` into a single `RUN` so they are one layer"
+      - "By switching the base image to `aspnet:11.0`, which already has the NuGet packages installed"
+    why: "Docker reuses a layer as long as what produces it does not change. If the `restore` layer depends only on the `.csproj` files, a code change does not invalidate it and the packages are not downloaded again."
+
+- id: ops-multi-stage
+  es:
+    q: "¿Qué logra una compilación en varias etapas (multi-stage) en un Dockerfile de .NET?"
+    options:
+      - "Compilar con el SDK y copiar solo lo publicado a una imagen final más chica"
+      - "Compilar para varias arquitecturas de procesador, como x64 y ARM64, en un solo `docker build`"
+      - "Correr la aplicación y sus pruebas en contenedores separados al mismo tiempo"
+      - "Repartir la compilación entre varias máquinas para que termine antes"
+    why: "Cada `FROM` empieza una etapa, y `COPY --from=build` toma archivos de una anterior. La imagen final parte de `mcr.microsoft.com/dotnet/aspnet` y pesa mucho menos que una con el SDK."
+  en:
+    q: "What does a multi-stage build achieve in a .NET Dockerfile?"
+    options:
+      - "Building with the SDK and copying only the published output to a smaller final image"
+      - "Building for several processor architectures, such as x64 and ARM64, in a single `docker build`"
+      - "Running the application and its tests in separate containers at the same time"
+      - "Splitting the build across several machines so it finishes sooner"
+    why: "Each `FROM` starts a stage, and `COPY --from=build` takes files from an earlier one. The final image starts from `mcr.microsoft.com/dotnet/aspnet` and is much smaller than one with the SDK."
+
+- id: ops-dockerignore
+  es:
+    q: "¿Para qué sirve el archivo `.dockerignore`?"
+    options:
+      - "Para excluir archivos del contexto de compilación, como `bin`, `obj` o `.git`"
+      - "Para listar las imágenes que Docker no debe descargar nunca"
+      - "Para indicar qué contenedores se ignoran al correr `docker compose up`"
+      - "Para que Git no suba al repositorio los archivos que genera Docker al compilar"
+    why: "Todo el contexto se envía al motor de Docker antes de compilar. Excluir lo que no hace falta acelera la compilación y evita que un `COPY . .` meta en la imagen secretos o binarios viejos."
+  en:
+    q: "What is the `.dockerignore` file for?"
+    options:
+      - "To exclude files from the build context, such as `bin`, `obj` or `.git`"
+      - "To list the images Docker must never download"
+      - "To say which containers are ignored when running `docker compose up`"
+      - "To keep Git from pushing the files Docker generates to the repository"
+    why: "The whole context is sent to the Docker engine before building. Excluding what is not needed speeds up the build and keeps a `COPY . .` from putting secrets or stale binaries in the image."
+
+- id: ops-entrypoint-cmd
+  es:
+    q: 'Una imagen tiene `ENTRYPOINT ["dotnet", "App.dll"]` y `CMD ["--port", "8080"]`. ¿Qué ejecuta `docker run imagen --port 9000`?'
+    options:
+      - "`dotnet App.dll --port 9000`: los argumentos reemplazan al `CMD`"
+      - "`--port 9000`: los argumentos reemplazan al `ENTRYPOINT`"
+      - "`dotnet App.dll --port 8080 --port 9000`: se suman al `CMD`"
+      - "Falla, porque no se pueden pasar argumentos si la imagen tiene `ENTRYPOINT`"
+    why: "`ENTRYPOINT` fija el ejecutable y `CMD` da argumentos predeterminados, que se reemplazan con lo que escribas después del nombre de la imagen. Para cambiar el ejecutable se usa `--entrypoint`."
+  en:
+    q: 'An image has `ENTRYPOINT ["dotnet", "App.dll"]` and `CMD ["--port", "8080"]`. What does `docker run image --port 9000` run?'
+    options:
+      - "`dotnet App.dll --port 9000`: the arguments replace the `CMD`"
+      - "`--port 9000`: the arguments replace the `ENTRYPOINT`"
+      - "`dotnet App.dll --port 8080 --port 9000`: they are appended to the `CMD`"
+      - "It fails, because you cannot pass arguments when the image has an `ENTRYPOINT`"
+    why: "`ENTRYPOINT` sets the executable and `CMD` provides default arguments, which are replaced by whatever you write after the image name. To change the executable you use `--entrypoint`."
+
+- id: ops-volumes
+  es:
+    q: "Borras el contenedor de PostgreSQL y lo vuelves a crear con la misma imagen. ¿Qué pasa con los datos?"
+    options:
+      - "Se pierden, salvo que el directorio de datos esté en un volumen o en una carpeta montada"
+      - "Se conservan siempre, porque viven en la imagen"
+      - "Se conservan si el contenedor nuevo tiene el mismo nombre que el anterior"
+      - "Docker los respalda solo en la carpeta temporal del sistema anfitrión"
+    why: "Lo que escribe un contenedor queda en su capa de escritura, que se borra con él. Por eso las bases de datos guardan sus archivos en un volumen con nombre, que sobrevive al contenedor."
+  en:
+    q: "You remove the PostgreSQL container and create it again from the same image. What happens to the data?"
+    options:
+      - "It is lost, unless the data directory is in a volume or a mounted folder"
+      - "It is always kept, because it lives in the image"
+      - "It is kept if the new container has the same name as the old one"
+      - "Docker backs it up only in the host's temporary folder"
+    why: "What a container writes stays in its writable layer, which is removed with it. That is why databases keep their files in a named volume, which outlives the container."
+
+- id: ops-compose-healthy
+  es:
+    q: "En Docker Compose, la API tiene `depends_on: [db]` y aun así falla al arrancar porque la base no acepta conexiones. ¿Por qué?"
+    options:
+      - "`depends_on` solo espera a que el contenedor arranque, no a que esté listo"
+      - "Porque `depends_on` solo funciona si los dos servicios usan la misma imagen"
+      - "Porque Compose arranca los servicios en orden alfabético y `api` va antes que `db`"
+      - "Porque `depends_on` solo se respeta con `docker compose up --build`"
+    why: "Sin condición, Compose espera a que el contenedor de la base arranque, no a que acepte conexiones. Con un `healthcheck` (por ejemplo, `pg_isready`) y `condition: service_healthy`, la API espera a que la base responda."
+  en:
+    q: "In Docker Compose, the API has `depends_on: [db]` and still fails at startup because the database is not accepting connections. Why?"
+    options:
+      - "`depends_on` only waits for the container to start, not for it to be ready"
+      - "Because `depends_on` only works if both services use the same image"
+      - "Because Compose starts services in alphabetical order and `api` comes before `db`"
+      - "Because `depends_on` is only honored with `docker compose up --build`"
+    why: "Without a condition, Compose waits for the database container to start, not for it to accept connections. With a `healthcheck` (for example, `pg_isready`) and `condition: service_healthy`, the API waits until the database responds."
+
+- id: ops-compose-localhost
+  es:
+    q: "Dentro del contenedor de la API, la cadena `Host=localhost` no llega a PostgreSQL, que corre en otro servicio de Compose llamado `db`. ¿Por qué?"
+    options:
+      - "Porque `localhost` es el propio contenedor de la API; hay que usar `Host=db`"
+      - "Porque PostgreSQL no acepta conexiones por `localhost` dentro de Docker"
+      - 'Porque falta publicar el puerto con `ports: ["5432:5432"]` en el servicio `db`'
+      - "Porque Compose solo resuelve nombres si los contenedores comparten un volumen"
+    why: "Compose crea una red para el proyecto, donde cada servicio se alcanza por su nombre. Publicar puertos (`ports`) sirve para entrar desde el anfitrión, no para que los contenedores se hablen entre sí."
+  en:
+    q: "Inside the API container, the string `Host=localhost` does not reach PostgreSQL, which runs in another Compose service named `db`. Why?"
+    options:
+      - "Because `localhost` is the API container itself; use the service name, `Host=db`"
+      - "Because PostgreSQL does not accept connections through `localhost` inside Docker"
+      - 'Because the port must be published with `ports: ["5432:5432"]` on the `db` service'
+      - "Because Compose only resolves names if the containers share a volume"
+    why: "Compose creates a network for the project, where each service is reachable by its name. Publishing ports (`ports`) is for reaching a container from the host, not for containers talking to each other."
+
+- id: ops-port-mapping
+  es:
+    q: "¿Qué significa `-p 8000:8080` en `docker run`?"
+    options:
+      - "Que el puerto 8000 del anfitrión llega al 8080 del contenedor"
+      - "Que el puerto 8080 del anfitrión llega al 8000 del contenedor"
+      - "Que el contenedor puede usar cualquier puerto entre el 8000 y el 8080"
+      - "Que la aplicación escucha en los dos puertos dentro del contenedor"
+    why: "El formato es `anfitrión:contenedor`. Abres `http://localhost:8000` y Docker reenvía la conexión al puerto 8080 del contenedor."
+  en:
+    q: "What does `-p 8000:8080` mean in `docker run`?"
+    options:
+      - "Port 8000 on the host reaches port 8080 in the container"
+      - "Port 8080 on the host reaches port 8000 in the container"
+      - "The container can use any port between 8000 and 8080"
+      - "The application listens on both ports inside the container"
+    why: "The format is `host:container`. You open `http://localhost:8000` and Docker forwards the connection to port 8080 in the container."
+
+- id: ops-aspnet-port
+  es:
+    q: "Desde .NET 8, ¿en qué puerto escucha de forma predeterminada una app de ASP.NET Core dentro de las imágenes oficiales?"
+    options:
+      - "En el 8080"
+      - "En el 80"
+      - "En el 5000"
+      - "En el 443"
+    why: "Cambió del 80 al 8080 porque las imágenes traen un usuario sin privilegios, `app`, y en algunos entornos solo root puede usar los puertos menores a 1024. Se configura con `ASPNETCORE_HTTP_PORTS`."
+  en:
+    q: "Since .NET 8, which port does an ASP.NET Core app listen on by default inside the official images?"
+    options:
+      - "8080"
+      - "80"
+      - "5000"
+      - "443"
+    why: "It changed from 80 to 8080 because the images include a non-privileged user, `app`, and in some environments only root can use ports below 1024. You configure it with `ASPNETCORE_HTTP_PORTS`."
+
+- id: ops-build-secrets
+  es:
+    q: "¿Por qué no conviene pasarle una contraseña a `docker build` con `ARG` o `ENV`?"
+    options:
+      - "Porque queda grabada en la imagen o en su historial"
+      - "Porque `ARG` solo acepta números y la compilación falla con texto"
+      - "Porque las variables de `ENV` se borran al terminar la compilación"
+      - "Porque Docker cifra esos valores y la aplicación no puede leerlos"
+    why: "`docker history` y `docker inspect` muestran esos valores. Para los secretos de compilación existen los secretos de BuildKit (`RUN --mount=type=secret`); los de ejecución se pasan al arrancar el contenedor."
+  en:
+    q: "Why shouldn't you pass a password to `docker build` with `ARG` or `ENV`?"
+    options:
+      - "Because it gets baked into the image or its history"
+      - "Because `ARG` only accepts numbers and the build fails with text"
+      - "Because `ENV` variables are cleared when the build finishes"
+      - "Because Docker encrypts those values and the application cannot read them"
+    why: "`docker history` and `docker inspect` show those values. For build secrets there are BuildKit secrets (`RUN --mount=type=secret`); runtime secrets are passed when the container starts."
+
+- id: ops-latest-tag
+  es:
+    q: "¿Qué problema tiene usar `FROM postgres:latest` en un proyecto?"
+    options:
+      - "Que `latest` se mueve: el mismo Dockerfile puede dar otra versión mañana"
+      - "Ninguno: `latest` garantiza la versión estable más segura"
+      - "Que Docker Hub no deja descargar imágenes con la etiqueta `latest` sin iniciar sesión"
+      - "Que `latest` apunta siempre a la versión beta de la imagen"
+    why: "Para compilaciones reproducibles se fija la versión (`postgres:18`) o incluso el digest (`@sha256:…`). Un cambio de versión mayor en una base de datos puede impedir que arranque con los datos que ya tiene."
+  en:
+    q: "What is the problem with using `FROM postgres:latest` in a project?"
+    options:
+      - "`latest` moves: the same Dockerfile can produce another version tomorrow"
+      - "None: `latest` guarantees the safest stable version"
+      - "Docker Hub does not allow pulling images with the `latest` tag without signing in"
+      - "`latest` always points to the beta version of the image"
+    why: "For reproducible builds you pin the version (`postgres:18`) or even the digest (`@sha256:…`). A major version change in a database can keep it from starting with the data it already has."
+
+- id: ops-ci-purpose
+  es:
+    q: "¿Qué busca la integración continua (CI)?"
+    options:
+      - "Integrar los cambios seguido y que cada push compile y corra las pruebas automáticamente"
+      - "Publicar en producción cada commit sin revisión"
+      - "Que cada persona trabaje en su rama durante semanas y se integre al final"
+      - "Reemplazar las revisiones de código por pruebas automáticas"
+    why: "Si cada cambio se integra y se prueba en minutos, los conflictos y los errores aparecen cuando todavía son chicos y es fácil saber qué los causó."
+  en:
+    q: "What is continuous integration (CI) after?"
+    options:
+      - "Integrating changes often, with every push building and running the tests automatically"
+      - "Deploying every commit to production without review"
+      - "Having each person work on a branch for weeks and integrate at the end"
+      - "Replacing code reviews with automated tests"
+    why: "If every change is integrated and tested within minutes, conflicts and bugs show up while they are still small and it is easy to tell what caused them."
+
+- id: ops-delivery-deployment
+  es:
+    q: "¿Qué diferencia hay entre la entrega continua (continuous delivery) y el despliegue continuo (continuous deployment)?"
+    options:
+      - "En la entrega alguien decide cuándo publicar; en el despliegue, sale sola"
+      - "Son sinónimos: los dos publican en producción cada commit que llega a `main`"
+      - "La entrega se aplica al frontend y el despliegue, al backend"
+      - "En la entrega no hay pruebas automáticas; en el despliegue continuo, sí las hay"
+    why: "Las dos dependen de un pipeline confiable. La diferencia es el último paso: una aprobación humana en la entrega continua, ninguna en el despliegue continuo."
+  en:
+    q: "What is the difference between continuous delivery and continuous deployment?"
+    options:
+      - "In delivery someone decides when to release; in deployment it ships on its own"
+      - "They are synonyms: both release to production every commit that reaches `main`"
+      - "Delivery applies to the frontend and deployment to the backend"
+      - "With delivery there are no automated tests; with continuous deployment there are"
+    why: "Both depend on a reliable pipeline. The difference is the last step: a human approval in continuous delivery, none in continuous deployment."
+
+- id: ops-gha-pull-request
+  es:
+    q: "En GitHub Actions, ¿qué disparador corre un workflow en cada pull request?"
+    options:
+      - "`on: pull_request`"
+      - "`on: merge_request`"
+      - "`on: review_request`"
+      - "`on: branch_push`"
+    why: "`pull_request` corre al abrir el pull request y con cada push a su rama. Se puede limitar con `branches`, por ejemplo a los que apuntan a `main`."
+  en:
+    q: "In GitHub Actions, which trigger runs a workflow on every pull request?"
+    options:
+      - "`on: pull_request`"
+      - "`on: merge_request`"
+      - "`on: review_request`"
+      - "`on: branch_push`"
+    why: "`pull_request` runs when the pull request is opened and on every push to its branch. You can limit it with `branches`, for example to the ones that target `main`."
+
+- id: ops-gha-needs
+  es:
+    q: "En un workflow de GitHub Actions, ¿cómo haces que el job `deploy` corra solo después de que `test` termine bien?"
+    options:
+      - "Con `needs: test` en el job `deploy`"
+      - "Poniendo `deploy` después de `test` en el archivo: los jobs corren en orden"
+      - "Con `depends_on: test`, como en Docker Compose"
+      - "Con `if: test` en el primer paso de `deploy`"
+    why: "Los jobs corren en paralelo de forma predeterminada. `needs` crea la dependencia: si `test` falla, `deploy` no corre."
+  en:
+    q: "In a GitHub Actions workflow, how do you make the `deploy` job run only after `test` succeeds?"
+    options:
+      - "With `needs: test` in the `deploy` job"
+      - "By placing `deploy` after `test` in the file: jobs run in order"
+      - "With `depends_on: test`, like in Docker Compose"
+      - "With `if: test` in the first step of `deploy`"
+    why: "Jobs run in parallel by default. `needs` creates the dependency: if `test` fails, `deploy` does not run."
+
+- id: ops-gha-fork-secrets
+  es:
+    q: "Un pull request que viene de un fork dispara un workflow con `on: pull_request`. ¿Qué pasa con los secretos del repositorio?"
+    options:
+      - "No se le pasan, salvo `GITHUB_TOKEN`, con permisos de solo lectura"
+      - "Se le pasan todos, porque el workflow corre en el repositorio original"
+      - "Se le pasan, pero GitHub los muestra en el registro para que el autor los revise"
+      - "Se le pasan solo si el fork es privado"
+    why: "Así, nadie puede abrir un pull request que imprima o envíe tus secretos. Por eso los pasos que los necesitan, como publicar, corren después de unir el cambio."
+  en:
+    q: "A pull request from a fork triggers a workflow with `on: pull_request`. What happens to the repository's secrets?"
+    options:
+      - "They are not passed, except `GITHUB_TOKEN`, with read-only permissions"
+      - "All of them are passed, because the workflow runs in the original repository"
+      - "They are passed, but GitHub shows them in the log so the author can check them"
+      - "They are passed only if the fork is private"
+    why: "That way nobody can open a pull request that prints or sends out your secrets. That is why the steps that need them, such as publishing, run after the change is merged."
+
+- id: ops-gha-cache-key
+  es:
+    q: "Al guardar en caché los paquetes de npm en GitHub Actions, ¿de qué conviene que dependa la llave de la caché?"
+    options:
+      - "Del hash de `package-lock.json`, con `hashFiles('**/package-lock.json')`"
+      - "De la fecha del día, para renovarla cada 24 horas"
+      - "Del número de ejecución del workflow, para que cada una tenga su caché"
+      - "Del nombre de la rama, sin importar las dependencias"
+    why: "Si el archivo de bloqueo no cambia, las dependencias tampoco, y la caché sirve. `actions/setup-node` con `cache: npm` arma esa llave por ti."
+  en:
+    q: "When caching npm packages in GitHub Actions, what should the cache key depend on?"
+    options:
+      - "On the lock file's hash, with `hashFiles('**/package-lock.json')`"
+      - "On the date, to renew it every 24 hours"
+      - "On the workflow's run number, so that each run has its own cache"
+      - "On the branch name, regardless of the dependencies"
+    why: "If the lock file does not change, neither do the dependencies, and the cache is valid. `actions/setup-node` with `cache: npm` builds that key for you."
+
+- id: ops-gha-matrix
+  es:
+    q: "¿Para qué sirve `strategy.matrix` en un job de GitHub Actions?"
+    options:
+      - "Para correr el mismo job con cada combinación de valores"
+      - "Para repartir los pasos de un job entre varios runners"
+      - "Para definir el orden en que corren los jobs del workflow"
+      - "Para guardar variables que comparten todos los workflows del repositorio"
+    why: "Con `os: [ubuntu-latest, windows-latest]` y `node: [22, 24]` salen cuatro jobs en paralelo. `fail-fast` decide si los demás se cancelan cuando uno falla."
+  en:
+    q: "What is `strategy.matrix` for in a GitHub Actions job?"
+    options:
+      - "To run the same job for each combination of values"
+      - "To split a job's steps across several runners"
+      - "To define the order in which the workflow's jobs run"
+      - "To store variables shared by all the repository's workflows"
+    why: "With `os: [ubuntu-latest, windows-latest]` and `node: [22, 24]` you get four jobs in parallel. `fail-fast` decides whether the others are canceled when one fails."
+
+- id: ops-gha-permissions
+  es:
+    q: "¿Para qué se declara `permissions: contents: read` en un workflow?"
+    options:
+      - "Para limitar lo que puede hacer el `GITHUB_TOKEN` del workflow a lo mínimo necesario"
+      - "Para que solo los dueños del repositorio puedan ver el workflow"
+      - "Para impedir que el workflow lea los archivos del repositorio"
+      - "Para que el workflow pueda escribir en otros repositorios de la organización"
+    why: "Es el principio de mínimo privilegio aplicado al token: si un paso queda comprometido (por ejemplo, una acción de terceros), solo puede hacer lo que el token permite."
+  en:
+    q: "Why do you declare `permissions: contents: read` in a workflow?"
+    options:
+      - "To limit what the workflow's `GITHUB_TOKEN` can do to the minimum needed"
+      - "So that only the repository owners can see the workflow"
+      - "To prevent the workflow from reading the repository's files"
+      - "So the workflow can write to other repositories in the organization"
+    why: "It is the principle of least privilege applied to the token: if a step is compromised (for example, a third-party action), it can only do what the token allows."
+
+- id: ops-artifacts
+  es:
+    q: "¿Para qué sirven los artefactos (`actions/upload-artifact`) en GitHub Actions?"
+    options:
+      - "Para conservar los archivos que produce un job y descargarlos o usarlos en otro job"
+      - "Para guardar en caché las dependencias de una ejecución a otra, para que la compilación tarde menos"
+      - "Para publicar el paquete en NuGet o en npm cuando el workflow termina sin errores"
+      - "Para guardar cifrados los secretos del repositorio y pasarlos a los jobs"
+    why: "Los artefactos quedan asociados a la ejecución y se descargan desde su resumen. La caché, en cambio, sirve para acelerar descargas y puede desaparecer en cualquier momento."
+  en:
+    q: "What are artifacts (`actions/upload-artifact`) for in GitHub Actions?"
+    options:
+      - "To keep the files a job produces and download them or use them in another job"
+      - "To cache dependencies from one run to the next, so the build takes less time"
+      - "To publish the package to NuGet or npm when the workflow finishes without errors"
+      - "To store the repository's secrets encrypted and pass them to the jobs"
+    why: "Artifacts are attached to the run and can be downloaded from its summary. The cache, on the other hand, is for speeding up downloads and can disappear at any time."
+
+- id: ops-build-once
+  es:
+    q: "En un pipeline con entornos de pruebas y de producción, ¿qué conviene hacer con la imagen o el paquete que se despliega?"
+    options:
+      - "Compilarlo una sola vez y promover ese mismo artefacto de un entorno al siguiente"
+      - "Compilarlo de nuevo para cada entorno, con su configuración incluida"
+      - "Compilarlo en la máquina del desarrollador y subirlo a mano a cada entorno"
+      - "Compilarlo en producción, para que use las versiones más recientes de las dependencias"
+    why: "Así, lo que llega a producción es exactamente lo que se probó. La configuración de cada entorno se inyecta al desplegar (variables de entorno, secretos), no al compilar."
+  en:
+    q: "In a pipeline with test and production environments, what should you do with the image or package you deploy?"
+    options:
+      - "Build it once and promote that same artifact from one environment to the next"
+      - "Build it again for each environment, with its configuration included"
+      - "Build it on the developer's machine and upload it by hand to each environment"
+      - "Build it in production, so it uses the latest versions of the dependencies"
+    why: "That way, what reaches production is exactly what was tested. Each environment's configuration is injected at deploy time (environment variables, secrets), not at build time."
+
+- id: ops-canary
+  es:
+    q: "¿Qué es un despliegue canario (canary)?"
+    options:
+      - "Mandar la versión nueva a una parte del tráfico y ampliarla si las métricas van bien"
+      - "Tener dos entornos completos e idénticos y cambiar todo el tráfico de uno a otro de golpe"
+      - "Desplegar solo de noche, cuando hay menos usuarios"
+      - "Desplegar primero en las máquinas de los desarrolladores"
+    why: "Si algo falla, lo nota solo una fracción de los usuarios y se revierte rápido. Cambiar todo el tráfico entre dos entornos idénticos es un despliegue azul-verde (blue-green)."
+  en:
+    q: "What is a canary deployment?"
+    options:
+      - "Sending the new version to a small part of the traffic and widening it if the metrics look good"
+      - "Having two complete, identical environments and switching all traffic from one to the other at once"
+      - "Deploying only at night, when there are fewer users"
+      - "Deploying first to the developers' machines"
+    why: "If something fails, only a fraction of users notice and you roll back quickly. Switching all traffic between two identical environments is a blue-green deployment."
+
+- id: ops-migrations-deploy
+  es:
+    q: "¿Cómo recomienda la documentación de EF Core aplicar las migraciones en producción?"
+    options:
+      - "Con un script SQL revisable o un bundle de migraciones desde el pipeline"
+      - "Con `Database.Migrate()` al arrancar cada instancia de la aplicación en producción"
+      - "Con `dotnet ef database update` desde el servidor de producción"
+      - "Con `EnsureCreated()`, que crea solo lo que falta"
+    why: "Aplicarlas al arrancar exige que la app tenga permisos para cambiar el esquema, y varias instancias pueden intentarlo a la vez. `dotnet ef migrations script --idempotent` genera un script revisable, y `dotnet ef migrations bundle`, un ejecutable."
+  en:
+    q: "How does the EF Core documentation recommend applying migrations in production?"
+    options:
+      - "With a reviewable SQL script or a migration bundle from the pipeline"
+      - "With `Database.Migrate()` when each instance of the application starts in production"
+      - "With `dotnet ef database update` from the production server"
+      - "With `EnsureCreated()`, which creates only what is missing"
+    why: "Applying them at startup requires the app to have permission to change the schema, and several instances may try at the same time. `dotnet ef migrations script --idempotent` generates a reviewable script, and `dotnet ef migrations bundle` an executable."
+
+- id: ops-npm-ci
+  es:
+    q: "¿Por qué en CI se usa `npm ci` en lugar de `npm install`?"
+    options:
+      - "Porque instala exactamente lo que dice `package-lock.json`, sin cambiarlo"
+      - "Porque descarga las versiones más recientes que permitan los rangos de `package.json`"
+      - "Porque además corre las pruebas después de instalar"
+      - "Porque instala solo las dependencias de desarrollo"
+    why: "`npm ci` borra `node_modules`, no modifica el archivo de bloqueo y da instalaciones reproducibles. `npm install` puede actualizar el archivo de bloqueo dentro de los rangos permitidos. Si `package.json` y el archivo de bloqueo no coinciden, falla en lugar de corregirlo."
+  en:
+    q: "Why does CI use `npm ci` instead of `npm install`?"
+    options:
+      - "Because it installs exactly what `package-lock.json` says, without changing it"
+      - "Because it downloads the newest versions that the ranges in `package.json` allow"
+      - "Because it also runs the tests after installing"
+      - "Because it installs only the development dependencies"
+    why: "`npm ci` deletes `node_modules`, does not modify the lock file and gives reproducible installs. `npm install` can update the lock file within the allowed ranges. If `package.json` and the lock file do not match, it fails instead of fixing it."
+
+- id: ops-chiseled
+  es:
+    q: "¿Qué caracteriza a las imágenes chiseled de .NET?"
+    options:
+      - "Son mínimas: sin shell ni gestor de paquetes, y corren con un usuario sin privilegios"
+      - "Traen el SDK completo para poder compilar dentro del contenedor"
+      - "Solo funcionan en Windows Server"
+      - "Incluyen herramientas de diagnóstico, como `bash` y `curl`, para depurar en producción"
+    why: "Al quitar lo que la aplicación no necesita, la imagen pesa menos y queda menos que atacar o actualizar. A cambio, no puedes entrar al contenedor con un shell."
+  en:
+    q: "What characterizes .NET chiseled images?"
+    options:
+      - "They are minimal: no shell or package manager, and they run as a non-privileged user"
+      - "They include the full SDK so you can build inside the container"
+      - "They only work on Windows Server"
+      - "They include diagnostic tools, such as `bash` and `curl`, for debugging problems in production"
+    why: "Removing what the application does not need makes the image smaller and leaves less to attack or update. In exchange, you cannot get into the container with a shell."

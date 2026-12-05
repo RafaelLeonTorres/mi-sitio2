@@ -1,0 +1,310 @@
+shared:
+  minutes: 14
+  steps:
+    - id: recursion
+      kind: read
+    - id: levels
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        SELECT Name FROM Employees;
+      solution: |
+        WITH hierarchy AS (
+            SELECT Id, Name, 1 AS Depth FROM Employees WHERE ManagerId IS NULL
+            UNION ALL
+            SELECT e.Id, e.Name, h.Depth + 1
+            FROM Employees AS e
+            JOIN hierarchy AS h ON e.ManagerId = h.Id
+        )
+        SELECT Name, Depth FROM hierarchy;
+      check: rows
+      names: [Name, Depth]
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, ManagerId]
+              rows: [[1, Ana, null], [2, Beto, 1], [3, Cris, 2]]
+    - id: previous-round
+      kind: choice
+      answer: 1
+    - id: team
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Employees]
+      starter: |
+        SELECT Name FROM Employees WHERE ManagerId = 1;
+      solution: |
+        WITH team AS (
+            SELECT Id, Name FROM Employees WHERE ManagerId = 1
+            UNION ALL
+            SELECT e.Id, e.Name
+            FROM Employees AS e
+            JOIN team AS t ON e.ManagerId = t.Id
+        )
+        SELECT Name FROM team;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Employees:
+              columns: [Id, Name, ManagerId]
+              rows: [[1, Ana, null], [2, Beto, 1], [3, Cris, 2], [4, Dani, 3], [5, Eli, null], [6, Fer, 5]]
+    - id: limit
+      kind: captured
+      script: |
+        WITH counter AS (
+            SELECT 1 AS n
+            UNION ALL
+            SELECT n + 1 FROM counter WHERE n < 200
+        )
+        SELECT COUNT(*) AS Total FROM counter;
+        GO
+        WITH counter AS (
+            SELECT 1 AS n
+            UNION ALL
+            SELECT n + 1 FROM counter WHERE n < 200
+        )
+        SELECT COUNT(*) AS Total FROM counter
+        OPTION (MAXRECURSION 200);
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Total]
+                rows: []
+            messages:
+              - { number: 530, level: 16, state: 1, line: 1, text: "The statement terminated. The maximum recursion 100 has been exhausted before statement completion." }
+          - results:
+              - columns: [Total]
+                rows:
+                  - [200]
+            messages: []
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show the numbers (n) from 1 up to the largest order Id.
+      solution: |
+        WITH numbers AS (
+            SELECT 1 AS n, MAX(Id) AS Last FROM Orders
+            UNION ALL
+            SELECT n + 1, Last FROM numbers WHERE n < Last
+        )
+        SELECT n FROM numbers
+        OPTION (MAXRECURSION 200);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id]
+              rows: [[3], [7]]
+es:
+  slug: cte-recursivas
+  title: CTE recursivas
+  summary: Recorrer jerarquías y generar series con una CTE que se llama a sí misma, y el límite de 100 niveles.
+  steps:
+    recursion:
+      title: Una consulta que avanza
+      text: |
+        Una CTE **recursiva** se nombra a sí misma. Tiene dos partes unidas con `UNION ALL`: el **ancla**, que corre una vez, y el **miembro recursivo**, que usa las filas de la vuelta anterior para producir las nuevas, hasta que una vuelta no produce nada.
+
+        ```sql
+        WITH counter AS (
+            SELECT 1 AS n
+            UNION ALL
+            SELECT n + 1 FROM counter WHERE n < 4
+        )
+        SELECT n FROM counter;
+        ```
+
+        ```text
+         n
+        ---
+         1
+         2
+         3
+         4
+        (4 filas)
+        ```
+
+        El ancla da el 1. En cada vuelta, el miembro recursivo toma las filas nuevas (`counter`), les suma 1 y, mientras `n < 4`, las devuelve. Cuando `n` llega a 4, la condición ya no se cumple, no sale ninguna fila y termina.
+
+        En T-SQL **no se escribe `RECURSIVE`**: SQL Server sabe que la CTE es recursiva porque se menciona a sí misma. Y tiene un seguro: si pasa de **100 vueltas**, se detiene con un error. Lo verás más abajo.
+    levels:
+      title: Los niveles de una jerarquía
+      text: |
+        En `Employees`, `ManagerId` apunta al jefe de cada empleado. Quienes no tienen jefe son el nivel 1, quienes dependen de ellos son el 2, y así hacia abajo.
+      differences: |
+        En T-SQL la CTE recursiva se escribe `WITH nombre AS (...)`, sin `RECURSIVE`; el navegador lo agrega por ti. El miembro recursivo no puede llevar subconsultas, `DISTINCT`, `GROUP BY`, `TOP` ni `OUTER JOIN`.
+      instructions: |
+        Muestra el nombre de cada empleado (`Name`) y su nivel (`Depth`) en la jerarquía.
+      hints:
+        - El ancla son los empleados sin jefe (`ManagerId IS NULL`), con nivel 1.
+        - El miembro recursivo une `Employees` con la CTE por `e.ManagerId = h.Id` y suma 1 al nivel.
+        - La consulta completa es `WITH hierarchy AS (SELECT Id, Name, 1 AS Depth FROM Employees WHERE ManagerId IS NULL UNION ALL SELECT e.Id, e.Name, h.Depth + 1 FROM Employees AS e JOIN hierarchy AS h ON e.ManagerId = h.Id) SELECT Name, Depth FROM hierarchy;`.
+      explanation: |
+        Carmen, Raúl y Tomás no tienen jefe y quedan en el nivel 1. Cada vuelta agrega a quienes dependen de los de la vuelta anterior, así que Pablo, Lucía, Elena y Andrea quedan en el nivel 2.
+      failure: Cada empleado con su nivel, aunque la jerarquía tenga más de dos niveles.
+    previous-round:
+      title: Qué ve el miembro recursivo
+      text: |
+        Dentro del miembro recursivo, la CTE aparece en el `FROM` (`FROM counter` o `JOIN hierarchy`).
+      question: ¿Qué filas devuelve esa referencia a la CTE en cada vuelta?
+      options:
+        - Todas las filas acumuladas desde la primera vuelta.
+        - Solo las filas que produjo la vuelta anterior.
+        - Siempre las filas del ancla.
+        - "Ninguna: es un error leer la CTE desde su propia definición."
+      explanation: |
+        La referencia ve solo lo que produjo la vuelta anterior, no todo lo acumulado. Por eso cada fila se procesa una vez, y la recursión termina cuando una vuelta no produce filas. El resultado final es la unión del ancla y de todas las vueltas.
+    team:
+      title: Todo el equipo de alguien
+      text: |
+        La consulta de abajo solo muestra a quienes dependen **directamente** del empleado 1. Con los datos de ejemplo la jerarquía tiene dos niveles, pero la revisión también prueba con datos de más niveles.
+      instructions: |
+        Muestra el nombre de todos los que dependen del empleado 1, directa o indirectamente (sin incluir al empleado 1).
+      hints:
+        - El ancla son los empleados con `ManagerId = 1`.
+        - "El miembro recursivo agrega a quienes dependen de los que ya están: `e.ManagerId = t.Id`."
+        - La consulta completa es `WITH team AS (SELECT Id, Name FROM Employees WHERE ManagerId = 1 UNION ALL SELECT e.Id, e.Name FROM Employees AS e JOIN team AS t ON e.ManagerId = t.Id) SELECT Name FROM team;`.
+      explanation: |
+        La recursión baja por la jerarquía hasta donde haya gente, así que no importa cuántos niveles tenga el equipo. Con una consulta de un solo nivel, los nietos se quedarían fuera.
+      failure: Deben salir los empleados que dependen del 1, directa e indirectamente.
+    limit:
+      title: El límite de 100 niveles
+      text: |
+        SQL Server pone un seguro contra las recursiones que no terminan, como una jerarquía con un ciclo o una condición de parada olvidada: se detiene a los **100 niveles**. Aquí, a propósito, la serie pide 200 vueltas. La primera consulta no lo cambia; la segunda sube el límite con `OPTION (MAXRECURSION 200)`.
+      predict:
+        question: ¿Qué pasa con la primera consulta?
+        options:
+          - Devuelve 200 y no dice nada.
+          - Devuelve 100, las filas que alcanzó a calcular, sin avisar.
+          - Se detiene con el error 530 y no devuelve el conteo.
+          - Se queda corriendo sin terminar.
+        explanation: |
+          Al pasar de las 100 vueltas, SQL Server da el error 530 y descarta el resultado. No devuelve las primeras 100 filas ni se cuelga: se detiene. La segunda consulta, con `MAXRECURSION 200`, sí devuelve 200. `MAXRECURSION 0` quita el límite, pero entonces eres tú quien cuida que la recursión termine. PostgreSQL no tiene este límite: allí, una recursión sin condición de parada corre hasta que algo la corta.
+    your-turn:
+      title: "Tu turno: una serie larga"
+      starter: |
+        -- Muestra los números (n) del 1 hasta el Id de pedido más grande.
+      text: |
+        El pedido más grande de los datos de ejemplo es el 106, así que la serie necesita más de 100 vueltas.
+      instructions: |
+        Muestra los números (`n`) del 1 hasta el `Id` de pedido más grande. Ajusta el límite de recursión para que no se detenga.
+      hints:
+        - "El ancla puede traer, además del 1, el máximo: `SELECT 1 AS n, MAX(Id) AS Last FROM Orders`."
+        - El miembro recursivo suma 1 mientras `n < Last`, y repite `Last`.
+        - Termina la consulta con `OPTION (MAXRECURSION 200)`.
+      explanation: |
+        Para llegar al 106 hacen falta 105 vueltas, más que las 100 que permite SQL Server por omisión. Sin `OPTION (MAXRECURSION 200)` daría el error 530. (El miembro recursivo no puede tener una subconsulta, por eso el máximo viaja en el ancla.)
+      failure: Los números del 1 hasta el `Id` más grande de `Orders`, uno por fila.
+en:
+  slug: recursive-ctes
+  title: Recursive CTEs
+  summary: Walk hierarchies and generate series with a CTE that calls itself, and the 100-level limit.
+  steps:
+    recursion:
+      title: A query that advances
+      text: |
+        A **recursive** CTE names itself. It has two parts joined with `UNION ALL`: the **anchor**, which runs once, and the **recursive member**, which uses the rows from the previous round to produce the new ones, until a round produces nothing.
+
+        ```sql
+        WITH counter AS (
+            SELECT 1 AS n
+            UNION ALL
+            SELECT n + 1 FROM counter WHERE n < 4
+        )
+        SELECT n FROM counter;
+        ```
+
+        ```text
+         n
+        ---
+         1
+         2
+         3
+         4
+        (4 rows)
+        ```
+
+        The anchor gives 1. In each round, the recursive member takes the new rows (`counter`), adds 1 to them and, as long as `n < 4`, returns them. When `n` reaches 4, the condition is no longer met, no row comes out, and it ends.
+
+        In T-SQL you **don't write `RECURSIVE`**: SQL Server knows the CTE is recursive because it mentions itself. And it has a safeguard: if it goes past **100 rounds**, it stops with an error. You'll see it below.
+    levels:
+      title: The levels of a hierarchy
+      text: |
+        In `Employees`, `ManagerId` points to each employee's manager. Those without a manager are level 1, those who report to them are 2, and so on downward.
+      differences: |
+        In T-SQL the recursive CTE is written `WITH name AS (...)`, without `RECURSIVE`; the browser adds it for you. The recursive member can't contain subqueries, `DISTINCT`, `GROUP BY`, `TOP`, or `OUTER JOIN`.
+      instructions: |
+        Show each employee's name (`Name`) and their level (`Depth`) in the hierarchy.
+      hints:
+        - The anchor is the employees without a manager (`ManagerId IS NULL`), with level 1.
+        - The recursive member joins `Employees` with the CTE on `e.ManagerId = h.Id` and adds 1 to the level.
+        - The whole query is `WITH hierarchy AS (SELECT Id, Name, 1 AS Depth FROM Employees WHERE ManagerId IS NULL UNION ALL SELECT e.Id, e.Name, h.Depth + 1 FROM Employees AS e JOIN hierarchy AS h ON e.ManagerId = h.Id) SELECT Name, Depth FROM hierarchy;`.
+      explanation: |
+        Carmen, Raúl, and Tomás have no manager and are level 1. Each round adds those who report to the people of the previous round, so Pablo, Lucía, Elena, and Andrea are level 2.
+      failure: Each employee with their level, even when the hierarchy has more than two levels.
+    previous-round:
+      title: What the recursive member sees
+      text: |
+        Inside the recursive member, the CTE appears in the `FROM` clause (`FROM counter` or `JOIN hierarchy`).
+      question: Which rows does that reference to the CTE return in each round?
+      options:
+        - All the rows accumulated since the first round.
+        - Only the rows the previous round produced.
+        - Always the anchor's rows.
+        - "None: it's an error to read the CTE from its own definition."
+      explanation: |
+        The reference sees only what the previous round produced, not everything accumulated. That's why each row is processed once, and the recursion ends when a round produces no rows. The final result is the union of the anchor and all the rounds.
+    team:
+      title: Someone's whole team
+      text: |
+        The query below only shows those who report **directly** to employee 1. With the sample data the hierarchy has two levels, but the check also tests data with more levels.
+      instructions: |
+        Show the name of everyone who reports to employee 1, directly or indirectly (not including employee 1).
+      hints:
+        - The anchor is the employees with `ManagerId = 1`.
+        - "The recursive member adds those who report to the ones already there: `e.ManagerId = t.Id`."
+        - The whole query is `WITH team AS (SELECT Id, Name FROM Employees WHERE ManagerId = 1 UNION ALL SELECT e.Id, e.Name FROM Employees AS e JOIN team AS t ON e.ManagerId = t.Id) SELECT Name FROM team;`.
+      explanation: |
+        The recursion goes down the hierarchy as far as there are people, so it doesn't matter how many levels the team has. With a one-level query, the grandchildren would be left out.
+      failure: The employees who report to 1, directly and indirectly, must come out.
+    limit:
+      title: The 100-level limit
+      text: |
+        SQL Server has a safeguard against recursions that never end, such as a hierarchy with a cycle or a forgotten stop condition: it stops at **100 levels**. Here, on purpose, the series asks for 200 rounds. The first query doesn't change that; the second raises the limit with `OPTION (MAXRECURSION 200)`.
+      predict:
+        question: What happens with the first query?
+        options:
+          - It returns 200 and says nothing.
+          - It returns 100, the rows it managed to calculate, without warning.
+          - It stops with error 530 and doesn't return the count.
+          - It keeps running without finishing.
+        explanation: |
+          Past 100 rounds, SQL Server raises error 530 and discards the result. It doesn't return the first 100 rows or hang: it stops. The second query, with `MAXRECURSION 200`, does return 200. `MAXRECURSION 0` removes the limit, but then it's up to you to make sure the recursion ends. PostgreSQL has no such limit: there, a recursion without a stop condition runs until something cuts it off.
+    your-turn:
+      title: "Your turn: a long series"
+      starter: |
+        -- Show the numbers (n) from 1 up to the largest order Id.
+      text: |
+        The largest order in the sample data is 106, so the series needs more than 100 rounds.
+      instructions: |
+        Show the numbers (`n`) from 1 up to the largest order `Id`. Adjust the recursion limit so it doesn't stop.
+      hints:
+        - "The anchor can bring the maximum along with the 1: `SELECT 1 AS n, MAX(Id) AS Last FROM Orders`."
+        - The recursive member adds 1 while `n < Last`, and repeats `Last`.
+        - End the query with `OPTION (MAXRECURSION 200)`.
+      explanation: |
+        Reaching 106 takes 105 rounds, more than the 100 SQL Server allows by default. Without `OPTION (MAXRECURSION 200)` it would raise error 530. (The recursive member can't have a subquery, which is why the maximum travels in the anchor.)
+      failure: The numbers from 1 to the largest `Id` in `Orders`, one per row.

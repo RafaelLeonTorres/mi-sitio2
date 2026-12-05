@@ -1,0 +1,445 @@
+shared:
+  minutes: 18
+  steps:
+    - id: intro
+      kind: read
+    - id: debounce
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          products:
+            - { id: 1, name: Desk, category: furniture }
+            - { id: 2, name: Desk lamp, category: lighting }
+            - { id: 3, name: Chair, category: furniture }
+            - { id: 4, name: Notebook, category: stationery }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, debounceTime, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  debounceTime(200),
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+      checks:
+        - interact: [{ type: "input", text: "d" }, { type: "input", text: "de" }, { type: "input", text: "des" }]
+        - { render: { selector: "li", texts: ["Desk", "Desk lamp"] }, within: 2000 }
+        - requests: { url: /api/products, count: 1 }
+      rules:
+        - { kind: uses-call, name: debounceTime }
+    - id: distinct
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          products:
+            - { id: 1, name: Desk, category: furniture }
+            - { id: 2, name: Desk lamp, category: lighting }
+            - { id: 3, name: Chair, category: furniture }
+            - { id: 4, name: Notebook, category: stationery }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, debounceTime, map, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  debounceTime(200),
+                  map((term) => term.trim()),
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  debounceTime(200),
+                  map((term) => term.trim()),
+                  distinctUntilChanged(),
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+      checks:
+        - interact: [{ type: "input", text: "desk" }, { wait: 400 }, { type: "input", text: "desk " }, { wait: 400 }]
+        - { render: { selector: "li", texts: ["Desk", "Desk lamp"] }, within: 2000 }
+        - requests: { url: /api/products, count: 1 }
+      rules:
+        - { kind: uses-call, name: distinctUntilChanged }
+    - id: quiz
+      kind: choice
+      answer: 0
+    - id: your-turn
+      kind: exercise
+      mode: component
+      backend:
+        data:
+          products:
+            - { id: 1, name: Desk, category: furniture }
+            - { id: 2, name: Desk lamp, category: lighting }
+            - { id: 3, name: Chair, category: furniture }
+            - { id: 4, name: Notebook, category: stationery }
+        routes:
+          - { path: /api/products, collection: products }
+      files:
+        - name: app.ts
+          starter: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, debounceTime, distinctUntilChanged, map, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  debounceTime(200),
+                  map((term) => term.trim()),
+                  distinctUntilChanged(),
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+          solution: |
+            import { HttpClient } from '@angular/common/http';
+            import { Component, inject } from '@angular/core';
+            import { toSignal } from '@angular/core/rxjs-interop';
+            import { Subject, debounceTime, distinctUntilChanged, filter, map, switchMap } from 'rxjs';
+
+            interface Product {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-root',
+              template: `
+                <input #box placeholder="Search" (input)="term$.next(box.value)" />
+                <ul>
+                  @for (product of results(); track product.id) {
+                    <li>{{ product.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class App {
+              private http = inject(HttpClient);
+              term$ = new Subject<string>();
+              results = toSignal(
+                this.term$.pipe(
+                  debounceTime(200),
+                  map((term) => term.trim()),
+                  distinctUntilChanged(),
+                  filter((term) => term.length >= 2),
+                  switchMap((term) => this.http.get<Product[]>('/api/products', { params: { q: term } })),
+                ),
+                { initialValue: [] as Product[] },
+              );
+            }
+      checks:
+        - interact: [{ type: "input", text: "d" }, { wait: 400 }, { type: "input", text: "de" }]
+        - { render: { selector: "li", texts: ["Desk", "Desk lamp"] }, within: 2000 }
+        - requests: { url: /api/products, count: 1 }
+      rules:
+        - { kind: uses-call, name: filter }
+es:
+  slug: mini-proyecto-busqueda-en-vivo
+  title: "Mini-proyecto: búsqueda en vivo"
+  summary: Junta lo del módulo en una búsqueda en vivo con debounceTime, distinctUntilChanged, switchMap y toSignal.
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Una búsqueda que responde mientras escribes, sin saturar al servidor, en tres etapas:
+
+        1. **Esperar** a que el visitante deje de teclear, con `debounceTime`.
+        2. **Ignorar** lo que no cambió, con `distinctUntilChanged`.
+        3. **Filtrar** los términos demasiado cortos, con `filter`.
+
+        En medio va `switchMap`, que pide los datos y cancela la petición anterior, y al final `toSignal` convierte el resultado en una señal para la plantilla.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { distinctUntilChanged, of, toArray } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ letters().join(', ') }}</p>`,
+        })
+        export class App {
+          letters = toSignal(of('a', 'a', 'b', 'b', 'a').pipe(distinctUntilChanged(), toArray()), {
+            initialValue: [] as string[],
+          });
+        }
+        ```
+
+        ```text
+        a, b, a
+        ```
+    debounce:
+      title: "Etapa 1: esperar a que termine de escribir"
+      text: |
+        Cada tecla manda una petición: al escribir `des`, salen tres.
+      instructions: |
+        Agrega `debounceTime(200)` antes del `switchMap`, para que solo salga una petición cuando pasen 200 ms sin teclear.
+      hints:
+        - "`debounceTime` se importa de `rxjs` y va dentro de `pipe(...)`."
+        - "Va antes de `switchMap`: primero se espera, luego se pide."
+        - "`debounceTime(200),`"
+      explanation: |
+        `debounceTime` suelta un valor solo cuando pasó ese tiempo sin que llegara otro. Las teclas intermedias se descartan y el servidor recibe una sola petición.
+      failure: Al escribir `d`, `de` y `des` de corrido debe salir una sola petición, con `Desk` y `Desk lamp`.
+    distinct:
+      title: "Etapa 2: no repetir la misma búsqueda"
+      text: |
+        Si el visitante escribe `desk` y luego agrega un espacio, el término sigue siendo el mismo, pero sale otra petición.
+      instructions: |
+        Agrega `distinctUntilChanged()` después del `map` que recorta el término, para ignorar los valores iguales al anterior.
+      hints:
+        - "Compara cada valor con el que dejó pasar antes."
+        - "Va después de `map` (que ya quita el espacio) y antes de `switchMap`."
+        - "`distinctUntilChanged(),`"
+      explanation: |
+        `distinctUntilChanged` solo deja pasar un valor distinto al anterior. Como el `map` ya recortó el espacio, `desk` y `desk ` son iguales y la segunda búsqueda no sale.
+      failure: Escribir `desk` y luego `desk ` debe mandar una sola petición.
+    quiz:
+      title: Por qué switchMap
+      text: |
+        Lo que distingue a `switchMap` de otros operadores de aplanado.
+      question: "¿Por qué una búsqueda en vivo usa `switchMap` y no `mergeMap`?"
+      options:
+        - Cancela la petición pendiente al llegar un término nuevo
+        - Espera a que termine la petición anterior antes de lanzar otra
+        - Junta las respuestas de todos los términos en una sola lista
+        - Reintenta la petición si el servidor responde con un error
+      explanation: |
+        Con `switchMap`, cada término nuevo cancela la petición que seguía en camino: una respuesta lenta del término viejo no puede llegar después y pisar a la del nuevo. `mergeMap` las dejaría correr todas.
+    your-turn:
+      title: "Tu turno: mínimo dos letras"
+      text: |
+        Buscar `d` trae casi todo el catálogo y es una petición que no aporta.
+      instructions: |
+        Agrega `filter` para que solo pasen los términos de dos letras o más.
+      hints:
+        - "`filter` se importa de `rxjs` y recibe una función que devuelve `true` o `false`."
+        - "Puede ir antes o después de `distinctUntilChanged`, pero antes de `switchMap`."
+        - "`filter((term) => term.length >= 2),`"
+      explanation: |
+        ¡Listo! El `d` se quedó en el camino y la única petición fue la de `de`. Cada operador hace una sola cosa, y la tubería los junta: esperar, recortar, no repetir, filtrar y pedir.
+      failure: Escribir `d` no debe mandar nada; al escribir `de`, una sola petición con `Desk` y `Desk lamp`.
+en:
+  slug: mini-project-live-search
+  title: "Mini-project: live search"
+  summary: Put the module together in a live search with debounceTime, distinctUntilChanged, switchMap, and toSignal.
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        A search that answers as you type, without overloading the server, in three stages:
+
+        1. **Wait** for the visitor to stop typing, with `debounceTime`.
+        2. **Ignore** what didn't change, with `distinctUntilChanged`.
+        3. **Filter out** terms that are too short, with `filter`.
+
+        In the middle goes `switchMap`, which requests the data and cancels the previous request, and at the end `toSignal` turns the result into a signal for the template.
+
+        ```ts
+        import { Component } from '@angular/core';
+        import { toSignal } from '@angular/core/rxjs-interop';
+        import { distinctUntilChanged, of, toArray } from 'rxjs';
+
+        @Component({
+          selector: 'app-root',
+          template: `<p>{{ letters().join(', ') }}</p>`,
+        })
+        export class App {
+          letters = toSignal(of('a', 'a', 'b', 'b', 'a').pipe(distinctUntilChanged(), toArray()), {
+            initialValue: [] as string[],
+          });
+        }
+        ```
+
+        ```text
+        a, b, a
+        ```
+    debounce:
+      title: "Stage 1: wait until they finish typing"
+      text: |
+        Every key sends a request: typing `des` sends three.
+      instructions: |
+        Add `debounceTime(200)` before `switchMap`, so only one request goes out once 200 ms pass without typing.
+      hints:
+        - "`debounceTime` is imported from `rxjs` and goes inside `pipe(...)`."
+        - "It goes before `switchMap`: first wait, then ask."
+        - "`debounceTime(200),`"
+      explanation: |
+        `debounceTime` emits a value only after that much time passes without another one arriving. The in-between keystrokes are dropped and the server receives a single request.
+      failure: Typing `d`, `de`, and `des` in a row should send a single request, with `Desk` and `Desk lamp`.
+    distinct:
+      title: "Stage 2: don't repeat the same search"
+      text: |
+        If the visitor types `desk` and then adds a space, the term is still the same, but another request goes out.
+      instructions: |
+        Add `distinctUntilChanged()` after the `map` that trims the term, to ignore values equal to the previous one.
+      hints:
+        - "It compares each value with the one it let through before."
+        - "It goes after `map` (which already removes the space) and before `switchMap`."
+        - "`distinctUntilChanged(),`"
+      explanation: |
+        `distinctUntilChanged` only lets through a value that differs from the previous one. Since `map` already trimmed the space, `desk` and `desk ` are equal and the second search doesn't go out.
+      failure: Typing `desk` and then `desk ` should send a single request.
+    quiz:
+      title: Why switchMap
+      text: |
+        What sets `switchMap` apart from other flattening operators.
+      question: "Why does a live search use `switchMap` and not `mergeMap`?"
+      options:
+        - It cancels the pending request when a new term arrives
+        - It waits for the previous request to finish before sending another
+        - It combines the responses for all terms into a single list
+        - It retries the request if the server answers with an error
+      explanation: |
+        With `switchMap`, each new term cancels the request that was still on its way: a slow response for the old term can't arrive later and overwrite the new one. `mergeMap` would let them all run.
+    your-turn:
+      title: "Your turn: at least two letters"
+      text: |
+        Searching `d` brings back almost the whole catalog and is a request that adds nothing.
+      instructions: |
+        Add `filter` so only terms of two letters or more get through.
+      hints:
+        - "`filter` is imported from `rxjs` and takes a function that returns `true` or `false`."
+        - "It can go before or after `distinctUntilChanged`, but before `switchMap`."
+        - "`filter((term) => term.length >= 2),`"
+      explanation: |
+        Done! The `d` was left on the way and the only request was for `de`. Each operator does one thing, and the pipeline chains them: wait, trim, don't repeat, filter, and ask.
+      failure: Typing `d` should send nothing; typing `de` should send a single request with `Desk` and `Desk lamp`.

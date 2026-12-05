@@ -1,0 +1,363 @@
+shared:
+  minutes: 16
+  steps:
+    - id: what
+      kind: read
+    - id: non-repeatable
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        BEGIN TRANSACTION;
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = 1000.00 WHERE Id = 1;
+        GO
+        -- Session A
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        COMMIT;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1000.00"]
+            messages: []
+    - id: repeatable-read
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+        BEGIN TRANSACTION;
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        GO
+        -- Session B
+        UPDATE dbo.Accounts SET Balance = 1000.00 WHERE Id = 1;
+        GO
+        -- Session A
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+        COMMIT;
+        GO
+        -- Session B
+        SELECT Balance FROM dbo.Accounts WHERE Id = 1;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "B"
+            waited: true
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1500.00"]
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Balance]
+                rows:
+                  - ["1000.00"]
+            messages: []
+    - id: phantom
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+        BEGIN TRANSACTION;
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts WHERE Balance >= 500;
+        GO
+        -- Session B
+        INSERT INTO dbo.Accounts VALUES (4, N'Nora', 900.00);
+        GO
+        -- Session A
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts WHERE Balance >= 500;
+        COMMIT;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [2]
+            messages: []
+          - session: "B"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [3]
+            messages: []
+    - id: serializable
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE dbo.Accounts (Id int PRIMARY KEY, Holder nvarchar(50) NOT NULL, Balance decimal(12, 2) NOT NULL);
+        INSERT INTO dbo.Accounts VALUES (1, N'Ana', 1500.00), (2, N'Luis', 300.00), (3, N'Maria', 800.00);
+        GO
+        -- Session A
+        SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
+        BEGIN TRANSACTION;
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts WHERE Balance >= 500;
+        GO
+        -- Session B
+        INSERT INTO dbo.Accounts VALUES (4, N'Nora', 900.00);
+        GO
+        -- Session A
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts WHERE Balance >= 500;
+        COMMIT;
+        GO
+        -- Session B
+        SELECT COUNT(*) AS Accounts FROM dbo.Accounts WHERE Balance >= 500;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [2]
+            messages: []
+          - session: "B"
+            waited: true
+            results: []
+            messages: []
+          - session: "A"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [2]
+            messages: []
+          - session: "B"
+            results:
+              - columns: [Accounts]
+                rows:
+                  - [3]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: niveles-de-aislamiento
+  title: Niveles de aislamiento
+  summary: Qué lee una transacción cuando otra cambia los mismos datos, según el nivel de aislamiento que elijas.
+  steps:
+    what:
+      title: Cuánto aislar una transacción
+      text: |
+        El **nivel de aislamiento** decide qué puede ver una transacción de lo que hacen las demás, y cuánto tiempo conserva sus bloqueos. Hay tres anomalías que un nivel permite o evita:
+
+        - **Lectura sucia:** leer un cambio que otra transacción todavía no confirma (y que quizá deshaga).
+        - **Lectura no repetible:** leer la misma fila dos veces en una transacción y obtener valores distintos, porque otra confirmó un cambio entre las dos lecturas.
+        - **Fantasma:** repetir una consulta con un filtro y obtener filas nuevas (o menos), porque otra transacción insertó o borró filas que cumplen el filtro.
+
+        Los niveles, de menos a más aislamiento:
+
+        - `READ UNCOMMITTED`: permite las tres anomalías.
+        - `READ COMMITTED`: **el predeterminado**. Evita la lectura sucia; permite las otras dos.
+        - `REPEATABLE READ`: además evita la lectura no repetible.
+        - `SERIALIZABLE`: evita las tres, como si las transacciones corrieran una tras otra.
+
+        (`SNAPSHOT` y el `READ COMMITTED` con versiones de fila son aparte: los ves en la última lección del módulo.)
+
+        Se elige por conexión con `SET TRANSACTION ISOLATION LEVEL ...`, y dura hasta que lo cambias. Más aislamiento significa más bloqueos y más esperas, así que se sube solo hasta donde lo exige la operación. Los pasos siguientes usan la **Sesión A** y la **Sesión B** como en la lección anterior; predice antes de ver cada salida.
+    non-repeatable:
+      title: La misma lectura, dos resultados
+      text: |
+        En `READ COMMITTED`, los bloqueos compartidos de una lectura se sueltan en cuanto termina la lectura, no al final de la transacción. La Sesión A lee el saldo de Ana, la Sesión B lo cambia y confirma (cada instrucción suelta es una transacción propia), y la Sesión A lo lee otra vez sin haber terminado.
+      predict:
+        question: ¿Qué lee la Sesión A la segunda vez?
+        options:
+          - 1500.00, el mismo valor, porque está dentro de la misma transacción.
+          - 1000.00, el valor que la Sesión B confirmó entre las dos lecturas.
+          - "Nada: la Sesión B se queda esperando y no alcanza a cambiar el saldo."
+        explanation: |
+          Lee **1000.00**. La primera lectura soltó su bloqueo compartido enseguida, así que la Sesión B pudo cambiar la fila y confirmar. Eso es una lectura no repetible: dentro de una misma transacción, la misma consulta dio dos valores. Si tu lógica lee un dato, decide y lo vuelve a leer, ese cambio puede hacer que decidas con información vieja.
+    repeatable-read:
+      title: REPEATABLE READ conserva los bloqueos
+      text: |
+        La misma escena, pero la Sesión A sube su aislamiento a `REPEATABLE READ`. En ese nivel, una lectura **conserva** su bloqueo compartido sobre las filas que leyó hasta el final de la transacción.
+      predict:
+        question: ¿Qué pasa con el `UPDATE` de la Sesión B, y qué lee la Sesión A la segunda vez?
+        options:
+          - El `UPDATE` se aplica enseguida, y la Sesión A lee 1000.00.
+          - El `UPDATE` falla con un error, y la Sesión A lee 1500.00.
+          - El `UPDATE` espera hasta que la Sesión A termina, y la Sesión A lee 1500.00 las dos veces.
+        explanation: |
+          El `UPDATE` espera, y la Sesión A lee **1500.00** las dos veces: la lectura es repetible. Cuando A confirma y suelta su bloqueo, el cambio de B se aplica (la última lectura de B ve 1000.00). El precio: B estuvo detenida durante toda la transacción de A. Y un detalle: el bloqueo cubre las filas que A leyó, no las que *todavía no existen*. Eso es lo que muestra el paso siguiente.
+    phantom:
+      title: El fantasma que REPEATABLE READ no ve venir
+      text: |
+        La Sesión A cuenta las cuentas con saldo de 500 o más, en `REPEATABLE READ`. Mientras tanto, la Sesión B **inserta** una cuenta nueva que cumple el filtro. Después, A repite el conteo.
+      predict:
+        question: ¿Cuántas cuentas cuenta la Sesión A la segunda vez?
+        options:
+          - 2, igual que la primera, porque `REPEATABLE READ` lo impide.
+          - 3, porque la fila nueva aparece como un fantasma.
+          - "Ninguna: el `INSERT` de B se queda esperando y A no vuelve a contar."
+        explanation: |
+          Cuenta **3**. `REPEATABLE READ` bloquea las filas que ya leyó (Ana y Maria), pero la fila de Nora no existía: no había nada que bloquear, y B la insertó sin esperar. Ese es un fantasma: el conjunto de filas que cumple el filtro cambió dentro de la transacción.
+    serializable:
+      title: SERIALIZABLE bloquea también lo que falta
+      text: |
+        El mismo escenario con `SERIALIZABLE`. Este nivel bloquea el **rango** de llaves que cubre la consulta, incluso los huecos donde podría aparecer una fila nueva.
+      predict:
+        question: ¿Qué pasa con el `INSERT` de la Sesión B?
+        options:
+          - Se queda esperando hasta que la Sesión A termina, y A cuenta 2 las dos veces.
+          - Se aplica enseguida, y A cuenta 3 la segunda vez.
+          - Falla con un error de llave duplicada.
+        explanation: |
+          El `INSERT` espera hasta que A confirma, y A cuenta **2** las dos veces: no hay fantasmas. Después de terminar A, la inserción de B se aplica y B cuenta 3. `SERIALIZABLE` es el nivel más seguro y el que más bloquea: úsalo en transacciones cortas y solo donde la regla de negocio lo exige (por ejemplo, validar que no se empalmen dos reservaciones).
+    quiz:
+      title: Qué evita cada nivel
+      text: |
+        Relaciona nivel y anomalía.
+      question: ¿Qué anomalía evita `SERIALIZABLE` y no evita `REPEATABLE READ`?
+      options:
+        - La lectura sucia.
+        - La lectura no repetible de una fila ya leída.
+        - "Los fantasmas: filas nuevas que cumplen el filtro de una consulta repetida."
+        - Los interbloqueos.
+      explanation: |
+        Los fantasmas. La lectura sucia ya la evita `READ COMMITTED`, y la lectura no repetible la evita `REPEATABLE READ`. Los interbloqueos no los evita ningún nivel: un nivel más alto, de hecho, suele provocar más (la lección siguiente).
+en:
+  slug: isolation-levels
+  title: Isolation levels
+  summary: What a transaction reads when another one changes the same data, depending on the isolation level you pick.
+  steps:
+    what:
+      title: How much to isolate a transaction
+      text: |
+        The **isolation level** decides what a transaction can see of what the others do, and how long it keeps its locks. There are three anomalies a level allows or prevents:
+
+        - **Dirty read:** reading a change another transaction hasn't confirmed yet (and may roll back).
+        - **Non-repeatable read:** reading the same row twice in a transaction and getting different values, because another one confirmed a change between the two reads.
+        - **Phantom:** repeating a query with a filter and getting new (or fewer) rows, because another transaction inserted or deleted rows that match the filter.
+
+        The levels, from least to most isolation:
+
+        - `READ UNCOMMITTED`: allows all three anomalies.
+        - `READ COMMITTED`: **the default**. Prevents the dirty read; allows the other two.
+        - `REPEATABLE READ`: also prevents the non-repeatable read.
+        - `SERIALIZABLE`: prevents all three, as if the transactions ran one after another.
+
+        (`SNAPSHOT` and `READ COMMITTED` with row versions are a separate matter: you'll see them in the last lesson of the module.)
+
+        You pick it per connection with `SET TRANSACTION ISOLATION LEVEL ...`, and it lasts until you change it. More isolation means more locks and more waiting, so you raise it only as far as the operation demands. The next steps use **Session A** and **Session B** as in the previous lesson; predict before you see each output.
+    non-repeatable:
+      title: The same read, two results
+      text: |
+        In `READ COMMITTED`, the shared locks of a read are released as soon as the read finishes, not at the end of the transaction. Session A reads Ana's balance, Session B changes it and commits (each loose statement is its own transaction), and Session A reads it again without having finished.
+      predict:
+        question: What does Session A read the second time?
+        options:
+          - 1500.00, the same value, because it's inside the same transaction.
+          - 1000.00, the value Session B confirmed between the two reads.
+          - "Nothing: Session B is left waiting and never gets to change the balance."
+        explanation: |
+          It reads **1000.00**. The first read released its shared lock right away, so Session B was able to change the row and commit. That's a non-repeatable read: inside one transaction, the same query gave two values. If your logic reads a value, decides, and reads it again, that change can make you decide with stale information.
+    repeatable-read:
+      title: REPEATABLE READ keeps the locks
+      text: |
+        The same scene, but Session A raises its isolation to `REPEATABLE READ`. At that level, a read **keeps** its shared lock on the rows it read until the end of the transaction.
+      predict:
+        question: What happens to Session B's `UPDATE`, and what does Session A read the second time?
+        options:
+          - The `UPDATE` is applied right away, and Session A reads 1000.00.
+          - The `UPDATE` fails with an error, and Session A reads 1500.00.
+          - The `UPDATE` waits until Session A ends, and Session A reads 1500.00 both times.
+        explanation: |
+          The `UPDATE` waits, and Session A reads **1500.00** both times: the read is repeatable. When A commits and releases its lock, B's change is applied (B's last read sees 1000.00). The price: B was stopped for the whole of A's transaction. And one detail: the lock covers the rows A read, not the ones that *don't exist yet*. That's what the next step shows.
+    phantom:
+      title: The phantom REPEATABLE READ doesn't see coming
+      text: |
+        Session A counts the accounts with a balance of 500 or more, in `REPEATABLE READ`. Meanwhile, Session B **inserts** a new account that matches the filter. Then A repeats the count.
+      predict:
+        question: How many accounts does Session A count the second time?
+        options:
+          - 2, the same as the first time, because `REPEATABLE READ` prevents it.
+          - 3, because the new row shows up as a phantom.
+          - "None: B's `INSERT` is left waiting and A never counts again."
+        explanation: |
+          It counts **3**. `REPEATABLE READ` locks the rows it already read (Ana and Maria), but Nora's row didn't exist: there was nothing to lock, and B inserted it without waiting. That's a phantom: the set of rows matching the filter changed inside the transaction.
+    serializable:
+      title: SERIALIZABLE also locks what's missing
+      text: |
+        The same scenario with `SERIALIZABLE`. This level locks the **range** of keys the query covers, including the gaps where a new row could show up.
+      predict:
+        question: What happens to Session B's `INSERT`?
+        options:
+          - It waits until Session A ends, and A counts 2 both times.
+          - It's applied right away, and A counts 3 the second time.
+          - It fails with a duplicate key error.
+        explanation: |
+          The `INSERT` waits until A commits, and A counts **2** both times: no phantoms. After A finishes, B's insert is applied and B counts 3. `SERIALIZABLE` is the safest level and the one that blocks the most: use it in short transactions and only where the business rule demands it (for example, checking that two reservations don't overlap).
+    quiz:
+      title: What each level prevents
+      text: |
+        Match the level with the anomaly.
+      question: Which anomaly does `SERIALIZABLE` prevent that `REPEATABLE READ` doesn't?
+      options:
+        - The dirty read.
+        - The non-repeatable read of a row already read.
+        - "Phantoms: new rows that match the filter of a repeated query."
+        - Deadlocks.
+      explanation: |
+        Phantoms. The dirty read is already prevented by `READ COMMITTED`, and the non-repeatable read by `REPEATABLE READ`. No level prevents deadlocks: a higher level, in fact, tends to cause more (the next lesson).

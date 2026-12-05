@@ -1,0 +1,408 @@
+shared:
+  minutes: 16
+  steps:
+    - id: intro
+      kind: read
+    - id: template
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { List } from './list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [List],
+              template: `
+                <app-list [items]="items" (picked)="picked.set($event)" />
+                <p class="picked">Picked: {{ picked() }}</p>
+              `,
+            })
+            export class App {
+              items = [
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ];
+              picked = signal(0);
+            }
+        - name: list.ts
+          starter: |
+            import { NgFor, NgIf } from '@angular/common';
+            import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+            export interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-list',
+              imports: [NgFor, NgIf],
+              template: `
+                <p *ngIf="items.length === 0" class="empty">No items</p>
+                <ul>
+                  <li *ngFor="let item of items; trackBy: byId" (click)="picked.emit(item.id)">
+                    {{ item.name }}
+                  </li>
+                </ul>
+              `,
+            })
+            export class List {
+              @Input() items: Item[] = [];
+              @Output() picked = new EventEmitter<number>();
+
+              byId(index: number, item: Item) {
+                return item.id;
+              }
+            }
+          solution: |
+            import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+            export interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-list',
+              template: `
+                @if (items.length === 0) {
+                  <p class="empty">No items</p>
+                }
+                <ul>
+                  @for (item of items; track item.id) {
+                    <li (click)="picked.emit(item.id)">{{ item.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class List {
+              @Input() items: Item[] = [];
+              @Output() picked = new EventEmitter<number>();
+            }
+      checks:
+        - render: { selector: "li", texts: ["Ana", "Luis"] }
+        - render: { selector: ".empty", count: 0 }
+        - interact: [{ click: "li:nth-child(2)" }]
+        - render: { selector: ".picked", text: "Picked: 2" }
+      rules:
+        - { kind: template-avoids, name: "*ngIf" }
+        - { kind: template-avoids, name: "*ngFor" }
+        - { kind: template-uses, name: "@for" }
+        - { kind: avoids-import, name: NgFor }
+    - id: inputs
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { List } from './list';
+
+            @Component({
+              selector: 'app-root',
+              imports: [List],
+              template: `
+                <app-list [items]="items" (picked)="picked.set($event)" />
+                <p class="picked">Picked: {{ picked() }}</p>
+              `,
+            })
+            export class App {
+              items = [
+                { id: 1, name: 'Ana' },
+                { id: 2, name: 'Luis' },
+              ];
+              picked = signal(0);
+            }
+        - name: list.ts
+          starter: |
+            import { Component, EventEmitter, Input, Output } from '@angular/core';
+
+            export interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-list',
+              template: `
+                <ul>
+                  @for (item of items; track item.id) {
+                    <li (click)="picked.emit(item.id)">{{ item.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class List {
+              @Input() items: Item[] = [];
+              @Output() picked = new EventEmitter<number>();
+            }
+          solution: |
+            import { Component, input, output } from '@angular/core';
+
+            export interface Item {
+              id: number;
+              name: string;
+            }
+
+            @Component({
+              selector: 'app-list',
+              template: `
+                <ul>
+                  @for (item of items(); track item.id) {
+                    <li (click)="picked.emit(item.id)">{{ item.name }}</li>
+                  }
+                </ul>
+              `,
+            })
+            export class List {
+              items = input<Item[]>([]);
+              picked = output<number>();
+            }
+      checks:
+        - render: { selector: "li", texts: ["Ana", "Luis"] }
+        - interact: [{ click: "li:nth-child(1)" }]
+        - render: { selector: ".picked", text: "Picked: 1" }
+      rules:
+        - { kind: avoids-decorator, name: Input }
+        - { kind: avoids-decorator, name: Output }
+        - { kind: uses-call, name: input }
+        - { kind: uses-call, name: output }
+    - id: quiz
+      kind: choice
+      answer: 1
+    - id: your-turn
+      kind: exercise
+      mode: component
+      files:
+        - name: app.ts
+          readonly: true
+          starter: |
+            import { Component, signal } from '@angular/core';
+            import { Status } from './status';
+
+            @Component({
+              selector: 'app-root',
+              imports: [Status],
+              template: `
+                <app-status [loading]="loading()" />
+                <button (click)="loading.set(false)">Done</button>
+              `,
+            })
+            export class App {
+              loading = signal(true);
+            }
+        - name: status.ts
+          starter: |
+            import { NgIf } from '@angular/common';
+            import { Component, Input } from '@angular/core';
+
+            @Component({
+              selector: 'app-status',
+              imports: [NgIf],
+              template: `
+                <p *ngIf="loading; else ready" class="state">Loading...</p>
+                <ng-template #ready><p class="state">Ready</p></ng-template>
+              `,
+            })
+            export class Status {
+              @Input() loading = false;
+            }
+          solution: |
+            import { Component, input } from '@angular/core';
+
+            @Component({
+              selector: 'app-status',
+              template: `
+                @if (loading()) {
+                  <p class="state">Loading...</p>
+                } @else {
+                  <p class="state">Ready</p>
+                }
+              `,
+            })
+            export class Status {
+              loading = input(false);
+            }
+      checks:
+        - render: { selector: ".state", text: "Loading..." }
+        - interact: [{ click: "button" }]
+        - render: { selector: ".state", text: "Ready" }
+      rules:
+        - { kind: template-avoids, name: "*ngIf" }
+        - { kind: template-avoids, name: "ng-template" }
+        - { kind: template-uses, name: "@else" }
+        - { kind: avoids-decorator, name: Input }
+        - { kind: avoids-import, name: NgIf }
+es:
+  slug: mini-proyecto-migrar-un-componente
+  title: "Mini-proyecto: migrar un componente"
+  summary: Pasa un componente de *ngIf, *ngFor, @Input y @Output a @if, @for, input() y output().
+  steps:
+    intro:
+      title: Lo que vas a armar
+      text: |
+        Un mismo componente, de la sintaxis anterior a la actual, en tres etapas:
+
+        1. **La plantilla**: `*ngIf` y `*ngFor` pasan a `@if` y `@for`, y `trackBy` se vuelve `track`.
+        2. **La clase**: `@Input()` y `@Output()` pasan a `input()` y `output()`.
+        3. **Un caso con `else`**: `*ngIf="...; else ..."` con su `<ng-template>` pasa a `@if` y `@else`.
+
+        El código anterior sigue funcionando; migrarlo es una decisión de mantenimiento, y se hace de a poco, componente por componente.
+
+        ```ts
+        import { NgIf } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [NgIf],
+          template: `<p *ngIf="open">Open</p>`,
+        })
+        export class App {
+          open = true;
+        }
+        ```
+
+        ```text
+        Open
+        ```
+    template:
+      title: "Etapa 1: la plantilla"
+      text: |
+        El componente `List` usa `*ngIf`, `*ngFor` con `trackBy` y los importa de `@angular/common`.
+      instructions: |
+        Reescribe la plantilla con `@if` y `@for` (con `track item.id`), y quita `NgFor` y `NgIf` de `imports`.
+      hints:
+        - "`*ngIf=\"cond\"` pasa a un bloque `@if (cond) { ... }`."
+        - "`*ngFor=\"let item of items; trackBy: byId\"` pasa a `@for (item of items; track item.id) { ... }`."
+        - "Ya no necesitas el método `byId` ni `imports`."
+      explanation: |
+        Los bloques de control de flujo son parte del lenguaje de plantillas: no se importan. Y `track` es una expresión, no una función, así que `byId` sobra.
+      failure: "La lista debe mostrar `Ana` y `Luis`, y al hacer clic en `Luis`, el texto `Picked: 2`."
+    inputs:
+      title: "Etapa 2: entradas y salidas"
+      text: |
+        La clase sigue con `@Input()` y `@Output()` con `EventEmitter`.
+      instructions: |
+        Cambia `items` por `input<Item[]>([])` y `picked` por `output<number>()`. La plantilla deberá leer `items()`.
+      hints:
+        - "`input` y `output` se importan de `@angular/core`."
+        - "`items = input<Item[]>([])` es una señal: se lee con `items()`."
+        - "`picked = output<number>()` se usa igual: `picked.emit(id)`."
+      explanation: |
+        `input()` da una señal de solo lectura y `output()` un emisor sin `EventEmitter`. El componente que usa `<app-list [items]="..." (picked)="...">` no cambia en nada.
+      failure: "Al hacer clic en `Ana` debe decir `Picked: 1`, y la clase ya no usa `@Input` ni `@Output`."
+    quiz:
+      title: track y trackBy
+      text: |
+        Una diferencia que se nota al migrar.
+      question: "¿Qué cambia de `trackBy` en `*ngFor` a `track` en `@for`?"
+      options:
+        - Que `track` solo se admite con listas de números o de textos simples
+        - Que es obligatorio y recibe una expresión, no una función
+        - Que `track` mantiene la lista ordenada por el `id` en cada cambio
+        - Que `trackBy` ahora se escribe antes de `let item`, no después
+      explanation: |
+        `@for` exige un `track` y lo escribes como una expresión (`track item.id`). Es una buena costumbre que `*ngFor` dejaba opcional: sin ella, cada cambio de la lista rehace todas las filas.
+    your-turn:
+      title: "Tu turno: un `else` con `ng-template`"
+      text: |
+        `Status` muestra `Loading...` con un `*ngIf ... else` que manda a un `<ng-template>`.
+      instructions: |
+        Migra `Status`: un `@if`/`@else` en la plantilla y `input(false)` en lugar de `@Input()`. El estado inicial debe seguir en `Loading...`.
+      hints:
+        - "`@if (loading()) { ... } @else { ... }`"
+        - "El texto `Ready` va en el `@else`; ya no hace falta `<ng-template>`."
+        - "`loading = input(false);` y quita `NgIf` de los imports."
+      explanation: |
+        ¡Listo! `@else` reemplaza al `else` con su plantilla de referencia: el flujo se lee de arriba abajo, sin saltar a otro bloque. Un componente migrado se ve igual en pantalla; lo que cambia es su código.
+      failure: Debe decir `Loading...` y, después de `Done`, `Ready`.
+en:
+  slug: mini-project-migrate-a-component
+  title: "Mini-project: migrate a component"
+  summary: Move a component from *ngIf, *ngFor, @Input, and @Output to @if, @for, input(), and output().
+  steps:
+    intro:
+      title: What you'll build
+      text: |
+        The same component, moved from the earlier syntax to the current one, in three stages:
+
+        1. **The template**: `*ngIf` and `*ngFor` become `@if` and `@for`, and `trackBy` becomes `track`.
+        2. **The class**: `@Input()` and `@Output()` become `input()` and `output()`.
+        3. **A case with `else`**: `*ngIf="...; else ..."` with its `<ng-template>` becomes `@if` and `@else`.
+
+        The earlier code keeps working; migrating it is a maintenance decision, made gradually, one component at a time.
+
+        ```ts
+        import { NgIf } from '@angular/common';
+        import { Component } from '@angular/core';
+
+        @Component({
+          selector: 'app-root',
+          imports: [NgIf],
+          template: `<p *ngIf="open">Open</p>`,
+        })
+        export class App {
+          open = true;
+        }
+        ```
+
+        ```text
+        Open
+        ```
+    template:
+      title: "Stage 1: the template"
+      text: |
+        The `List` component uses `*ngIf`, `*ngFor` with `trackBy`, and imports them from `@angular/common`.
+      instructions: |
+        Rewrite the template with `@if` and `@for` (with `track item.id`), and remove `NgFor` and `NgIf` from `imports`.
+      hints:
+        - "`*ngIf=\"cond\"` becomes a block `@if (cond) { ... }`."
+        - "`*ngFor=\"let item of items; trackBy: byId\"` becomes `@for (item of items; track item.id) { ... }`."
+        - "You no longer need the `byId` method or `imports`."
+      explanation: |
+        Control flow blocks are part of the template language: you don't import them. And `track` is an expression, not a function, so `byId` is no longer needed.
+      failure: "The list should show `Ana` and `Luis`, and clicking `Luis` should show `Picked: 2`."
+    inputs:
+      title: "Stage 2: inputs and outputs"
+      text: |
+        The class still uses `@Input()` and `@Output()` with `EventEmitter`.
+      instructions: |
+        Change `items` to `input<Item[]>([])` and `picked` to `output<number>()`. The template will need to read `items()`.
+      hints:
+        - "`input` and `output` are imported from `@angular/core`."
+        - "`items = input<Item[]>([])` is a signal: you read it with `items()`."
+        - "`picked = output<number>()` is used the same way: `picked.emit(id)`."
+      explanation: |
+        `input()` gives a read-only signal and `output()` an emitter without `EventEmitter`. The component that uses `<app-list [items]="..." (picked)="...">` doesn't change at all.
+      failure: "Clicking `Ana` should say `Picked: 1`, and the class should no longer use `@Input` or `@Output`."
+    quiz:
+      title: track and trackBy
+      text: |
+        A difference you notice when migrating.
+      question: "What changes from `trackBy` in `*ngFor` to `track` in `@for`?"
+      options:
+        - That `track` is only allowed with lists of numbers or simple strings
+        - That it's required and takes an expression, not a function
+        - That `track` keeps the list sorted by `id` after every change
+        - That `trackBy` is now written before `let item`, not after it
+      explanation: |
+        `@for` requires a `track` and you write it as an expression (`track item.id`). It's a good habit that `*ngFor` left optional: without it, every change to the list rebuilds all the rows.
+    your-turn:
+      title: "Your turn: an `else` with `ng-template`"
+      text: |
+        `Status` shows `Loading...` with an `*ngIf ... else` that points to an `<ng-template>`.
+      instructions: |
+        Migrate `Status`: an `@if`/`@else` in the template and `input(false)` instead of `@Input()`. The initial state should still be `Loading...`.
+      hints:
+        - "`@if (loading()) { ... } @else { ... }`"
+        - "The text `Ready` goes in the `@else`; you no longer need `<ng-template>`."
+        - "`loading = input(false);` and remove `NgIf` from the imports."
+      explanation: |
+        Done! `@else` replaces the `else` with its reference template: the flow reads top to bottom, with no jump to another block. A migrated component looks the same on screen; what changes is its code.
+      failure: It should say `Loading...` and, after `Done`, `Ready`.

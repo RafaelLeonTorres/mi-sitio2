@@ -1,16 +1,26 @@
 ---
-title: "How Comprobante works: a CFDI 4.0 builder and validator with .NET 11, Angular 22 and PostgreSQL"
-description: "A walkthrough of a portfolio project: the SAT's files inside the repository, catalogs in PostgreSQL with EF Core, calculations with the Annex 20 limits, the original string and the seal, 129 validation rules with their codes, and a PDF with a QR code."
+title: "How Comprobante works: a CFDI 4.0 builder and validator with .NET 11, Angular 22, and PostgreSQL"
+seo_title: "How Comprobante works: CFDI 4.0 in .NET"
+description: "A CFDI 4.0 builder and validator: the SAT's catalogs in PostgreSQL, the Annex 20 limits, the seal, 129 validation rules, and a PDF with a QR code."
 lang: en
 locale: en_US
 ref: como-funciona-comprobante
 date: 2026-11-22 12:00:00 -0600
 permalink: /en/blog/how-comprobante-works/
+image: /assets/img/blog/comprobante/og-en.png
 tags: [.NET, Angular, PostgreSQL, Docker, CFDI]
 repo: https://github.com/RafaelLeonTorres/comprobante
 ---
 
 [Comprobante](https://github.com/RafaelLeonTorres/comprobante) builds, calculates, seals and validates **CFDI 4.0**, Mexico's electronic invoice, and draws its printed representation as a PDF. In Mexico an invoice only becomes valid when an authorized certification provider (a PAC) *stamps* it, adding a UUID and the tax authority's own seal. That step is what this project leaves out: it never talks to the SAT (the tax authority) or to a PAC, and it seals with the test certificates the SAT itself publishes, so nothing it produces is a valid invoice. The screen, the names of the downloaded files and the PDF's watermark all say so. It's a portfolio project, so instead of listing features, this post explains how it's built and why I made each decision.
+
+<figure class="demo">
+  <video controls muted playsinline preload="none" width="1200" height="750" aria-label="Comprobante demo video" poster="{{ '/assets/video/comprobante.webp' | relative_url }}">
+    <source src="{{ '/assets/video/comprobante.webm' | relative_url }}" type="video/webm">
+    <source src="{{ '/assets/video/comprobante.mp4' | relative_url }}" type="video/mp4">
+  </video>
+  <figcaption>A silent walkthrough (the interface is in Spanish): the example with withholdings and a discount fills in the form and the totals are calculated on their own; the CFDI comes out sealed, with its review and its XML; the PDF dialog offers to add a logo, and the validator checks a CFDI with errors, showing the code, node and line of each finding.</figcaption>
+</figure>
 
 ## What it does
 
@@ -303,7 +313,7 @@ All you need is Docker. From the repository folder, `docker compose up -d --buil
 
 ## What's next
 
-Some things I left out on purpose and that the architecture already supports: the Payments 2.0 complement, a CLI to validate and seal from the terminal, publishing `Comprobante.Core` on NuGet and checking taxpayer IDs with the library from the CURP and RFC validation project, once it's ready. And one real pending item: the screen reader test, which has to be done by a person.
+Some things I left out on purpose and that the architecture already supports: the Payments 2.0 complement, a CLI to validate and seal from the terminal, publishing `Comprobante.Core` on NuGet, and checking taxpayer IDs with [Homoclave]({{ '/en/blog/how-homoclave-works/' | relative_url }}), the CURP and RFC validation library I built afterwards.
 
 The code is at [github.com/RafaelLeonTorres/comprobante](https://github.com/RafaelLeonTorres/comprobante).
 

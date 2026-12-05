@@ -1,0 +1,309 @@
+shared:
+  minutes: 14
+  steps:
+    - id: per-row
+      kind: read
+    - id: above-category
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Products]
+      starter: |
+        SELECT Name, Price FROM Products;
+      solution: |
+        SELECT Name, Price FROM Products AS p
+        WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = p.CategoryId);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, Name, CategoryId, Price]
+              rows: [[1, A-1, Uno, 1, 10], [2, A-2, Dos, 1, 30], [3, A-3, Tres, 2, 5]]
+    - id: latest-order
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId FROM Orders;
+      solution: |
+        SELECT Id, CustomerId FROM Orders AS o
+        WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders WHERE CustomerId = o.CustomerId);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00"]
+                - [2, 1, "2026-02-01 08:00:00"]
+                - [3, 2, "2026-01-15 08:00:00"]
+    - id: how-often
+      kind: choice
+      answer: 1
+    - id: derived
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId;
+      solution: |
+        SELECT AVG(Spent) AS AverageSpent
+        FROM (SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId) AS t;
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Total]
+              rows: [[1, 1, 100], [2, 1, 50], [3, 2, 50]]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show each customer's biggest order: Id, CustomerId and Total.
+      solution: |
+        SELECT Id, CustomerId, Total FROM Orders AS o
+        WHERE Total = (SELECT MAX(Total) FROM Orders WHERE CustomerId = o.CustomerId);
+      check: rows
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, Total]
+              rows: [[1, 1, 10], [2, 1, 30], [3, 2, 5]]
+es:
+  slug: correlacionadas-y-tablas-derivadas
+  title: Correlacionadas y tablas derivadas
+  summary: Subconsultas que miran la fila de afuera y subconsultas que hacen de tabla en el FROM.
+  steps:
+    per-row:
+      title: Una subconsulta que mira la fila de afuera
+      text: |
+        Una subconsulta **correlacionada** usa una columna de la consulta de afuera, así que su resultado cambia con cada fila. Para los productos que cuestan más que el promedio **de su categoría**:
+
+        ```sql
+        SELECT Name, Price
+        FROM Products AS p
+        WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = p.CategoryId)
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Café de Veracruz 1 kg | 329.00
+         Té verde 100 g        |  95.00
+         Molino manual         | 599.00
+        (3 filas)
+        ```
+
+        El alias `p` es lo que permite que la subconsulta nombre la fila de afuera: `p.CategoryId`. Sin la correlación, el promedio sería el de todos los productos, como en la lección anterior.
+
+        La otra forma es la **tabla derivada**: un `SELECT` entre paréntesis en el `FROM`, con un alias, que se usa como si fuera una tabla. Sirve para calcular algo por grupo y luego unirlo:
+
+        ```sql
+        SELECT c.Name, t.Spent
+        FROM Customers AS c
+        JOIN (SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId) AS t
+          ON t.CustomerId = c.Id
+        ORDER BY c.Id;
+        ```
+
+        ```text
+              Name      | Spent
+        ----------------+--------
+         Ana Torres     | 613.00
+         Luis Hernández | 248.00
+         María López    | 449.00
+         Jorge Ramírez  | 658.00
+        (4 filas)
+        ```
+    above-category:
+      title: Por encima de su categoría
+      text: |
+        La consulta de abajo muestra todos los productos. Ahora compara cada uno con el promedio de su propia categoría.
+      instructions: |
+        Muestra el nombre y el precio de los productos que cuestan más que el precio promedio de su categoría.
+      hints:
+        - Ponle un alias a `Products` en la consulta de afuera, por ejemplo `AS p`.
+        - La subconsulta promedia los productos con `CategoryId = p.CategoryId`.
+        - La consulta completa es `SELECT Name, Price FROM Products AS p WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = p.CategoryId);`.
+      explanation: |
+        Para cada producto, la subconsulta promedia solo los de su categoría. Un producto solo en su categoría nunca supera su propio promedio.
+      failure: Solo los productos con un precio mayor que el promedio de su categoría.
+    latest-order:
+      title: El último pedido de cada cliente
+      text: |
+        La misma idea con `MAX`: comparar cada pedido con el más reciente **del mismo cliente**.
+      instructions: |
+        Muestra el `Id` y el `CustomerId` del pedido más reciente de cada cliente.
+      hints:
+        - Ponle un alias a `Orders` en la consulta de afuera, por ejemplo `AS o`.
+        - La subconsulta calcula `MAX(OrderDate)` de los pedidos con `CustomerId = o.CustomerId`.
+        - La consulta completa es `SELECT Id, CustomerId FROM Orders AS o WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders WHERE CustomerId = o.CustomerId);`.
+      explanation: |
+        Cada cliente aporta su pedido más reciente: Ana el 103, Luis el 106, María el 104 y Jorge el 105. Si hubiera un empate en la fecha, saldrían los dos pedidos.
+      failure: Un pedido por cliente, el más reciente.
+    how-often:
+      title: Cuántas veces corre
+      text: |
+        Mira la subconsulta correlacionada del primer ejemplo: depende de `p.CategoryId`, que cambia de un producto a otro.
+      question: ¿Cuántas veces hay que calcularla, lógicamente?
+      options:
+        - Una sola vez para toda la consulta, como la de un promedio global.
+        - Una vez por cada fila de la consulta de afuera, con el valor de esa fila.
+        - Una vez por cada tabla que aparece en la consulta.
+        - "Nunca: el servidor siempre la reemplaza por un `JOIN`."
+      explanation: |
+        Lógicamente es una vez por fila. En la práctica el optimizador de SQL Server suele convertirla en una unión o en un agregado y no la repite, pero tú la escribes y la lees como si corriera por fila.
+    derived:
+      title: Un agregado de un agregado
+      text: |
+        Un agregado no puede recibir otro agregado: `AVG(SUM(Total))` no sirve en un `GROUP BY` normal. La tabla derivada lo resuelve en dos pasos: primero sumas por cliente y luego promedias esas sumas.
+      differences: |
+        SQL Server exige un alias para la tabla derivada (sin `AS t` da el error 102), y no permite `ORDER BY` dentro de ella a menos que lleve `TOP` u `OFFSET`. Otros motores son más flexibles.
+      instructions: |
+        Muestra el gasto promedio por cliente (`AverageSpent`): el promedio de lo que suma cada cliente entre todos sus pedidos.
+      hints:
+        - La tabla derivada suma `Total` por `CustomerId`.
+        - La consulta de afuera promedia esa suma con `AVG(Spent)`.
+        - La consulta completa es `SELECT AVG(Spent) AS AverageSpent FROM (SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId) AS t;`.
+      explanation: |
+        Los cuatro clientes con pedidos suman 613, 248, 449 y 658, y el promedio de esas sumas es 492. El alias `t` es obligatorio.
+      failure: Un solo valor, el promedio de lo que gasta cada cliente.
+    your-turn:
+      title: "Tu turno: el pedido más grande"
+      starter: |
+        -- Muestra el pedido más grande de cada cliente: Id, CustomerId y Total.
+      text: |
+        Es el mismo patrón del último pedido, pero con el total en lugar de la fecha.
+      instructions: |
+        Muestra `Id`, `CustomerId` y `Total` del pedido de mayor `Total` de cada cliente.
+      hints:
+        - Compara `Total` con el máximo de los pedidos del mismo cliente.
+        - La subconsulta es `SELECT MAX(Total) FROM Orders WHERE CustomerId = o.CustomerId`.
+        - La consulta completa es `SELECT Id, CustomerId, Total FROM Orders AS o WHERE Total = (SELECT MAX(Total) FROM Orders WHERE CustomerId = o.CustomerId);`.
+      explanation: |
+        Luis tiene un pedido de 189 y otro cancelado de 59: sale el de 189. Los clientes con un solo pedido salen con ese.
+      failure: Un pedido por cliente, el de mayor total.
+en:
+  slug: correlated-and-derived-tables
+  title: Correlated subqueries and derived tables
+  summary: Subqueries that look at the outer row, and subqueries that act as a table in the FROM clause.
+  steps:
+    per-row:
+      title: A subquery that looks at the outer row
+      text: |
+        A **correlated** subquery uses a column from the outer query, so its result changes with each row. For the products that cost more than the average **of their category**:
+
+        ```sql
+        SELECT Name, Price
+        FROM Products AS p
+        WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = p.CategoryId)
+        ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Café de Veracruz 1 kg | 329.00
+         Té verde 100 g        |  95.00
+         Molino manual         | 599.00
+        (3 rows)
+        ```
+
+        The alias `p` is what lets the subquery name the outer row: `p.CategoryId`. Without the correlation, the average would be that of all the products, as in the previous lesson.
+
+        The other form is the **derived table**: a `SELECT` in parentheses in the `FROM` clause, with an alias, used as if it were a table. It's useful to calculate something per group and then join it:
+
+        ```sql
+        SELECT c.Name, t.Spent
+        FROM Customers AS c
+        JOIN (SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId) AS t
+          ON t.CustomerId = c.Id
+        ORDER BY c.Id;
+        ```
+
+        ```text
+              Name      | Spent
+        ----------------+--------
+         Ana Torres     | 613.00
+         Luis Hernández | 248.00
+         María López    | 449.00
+         Jorge Ramírez  | 658.00
+        (4 rows)
+        ```
+    above-category:
+      title: Above their category
+      text: |
+        The query below shows every product. Now compare each one with the average of its own category.
+      instructions: |
+        Show the name and the price of the products that cost more than the average price of their category.
+      hints:
+        - Give `Products` an alias in the outer query, for example `AS p`.
+        - The subquery averages the products with `CategoryId = p.CategoryId`.
+        - The whole query is `SELECT Name, Price FROM Products AS p WHERE Price > (SELECT AVG(Price) FROM Products WHERE CategoryId = p.CategoryId);`.
+      explanation: |
+        For each product, the subquery averages only those in its category. A product alone in its category never beats its own average.
+      failure: Only the products with a price greater than the average of their category.
+    latest-order:
+      title: Each customer's latest order
+      text: |
+        The same idea with `MAX`: compare each order with the most recent one **of the same customer**.
+      instructions: |
+        Show the `Id` and the `CustomerId` of each customer's most recent order.
+      hints:
+        - Give `Orders` an alias in the outer query, for example `AS o`.
+        - The subquery calculates `MAX(OrderDate)` of the orders with `CustomerId = o.CustomerId`.
+        - The whole query is `SELECT Id, CustomerId FROM Orders AS o WHERE OrderDate = (SELECT MAX(OrderDate) FROM Orders WHERE CustomerId = o.CustomerId);`.
+      explanation: |
+        Each customer contributes their most recent order: Ana's 103, Luis's 106, María's 104, and Jorge's 105. If two orders tied on the date, both would come out.
+      failure: One order per customer, the most recent.
+    how-often:
+      title: How many times it runs
+      text: |
+        Look at the correlated subquery of the first example: it depends on `p.CategoryId`, which changes from one product to the next.
+      question: How many times does it have to be calculated, logically?
+      options:
+        - Only once for the whole query, like a global average.
+        - Once per row of the outer query, with that row's value.
+        - Once per table that appears in the query.
+        - "Never: the server always replaces it with a `JOIN`."
+      explanation: |
+        Logically it's once per row. In practice SQL Server's optimizer usually turns it into a join or an aggregate and doesn't repeat it, but you write it and read it as if it ran per row.
+    derived:
+      title: An aggregate of an aggregate
+      text: |
+        An aggregate can't take another aggregate: `AVG(SUM(Total))` doesn't work in a plain `GROUP BY`. The derived table solves it in two steps: first you add up per customer and then you average those sums.
+      differences: |
+        SQL Server requires an alias for the derived table (without `AS t` it raises error 102), and it doesn't allow `ORDER BY` inside unless it has `TOP` or `OFFSET`. Other engines are more flexible.
+      instructions: |
+        Show the average spend per customer (`AverageSpent`): the average of what each customer adds up across all their orders.
+      hints:
+        - The derived table adds up `Total` per `CustomerId`.
+        - The outer query averages that sum with `AVG(Spent)`.
+        - The whole query is `SELECT AVG(Spent) AS AverageSpent FROM (SELECT CustomerId, SUM(Total) AS Spent FROM Orders GROUP BY CustomerId) AS t;`.
+      explanation: |
+        The four customers with orders add up to 613, 248, 449, and 658, and the average of those sums is 492. The alias `t` is mandatory.
+      failure: A single value, the average of what each customer spends.
+    your-turn:
+      title: "Your turn: the biggest order"
+      starter: |
+        -- Show each customer's biggest order: Id, CustomerId and Total.
+      text: |
+        It's the same pattern as the latest order, but with the total instead of the date.
+      instructions: |
+        Show `Id`, `CustomerId`, and `Total` of each customer's order with the greatest `Total`.
+      hints:
+        - Compare `Total` with the maximum of the same customer's orders.
+        - The subquery is `SELECT MAX(Total) FROM Orders WHERE CustomerId = o.CustomerId`.
+        - The whole query is `SELECT Id, CustomerId, Total FROM Orders AS o WHERE Total = (SELECT MAX(Total) FROM Orders WHERE CustomerId = o.CustomerId);`.
+      explanation: |
+        Luis has an order of 189 and a cancelled one of 59: the 189 one comes out. Customers with a single order come out with that one.
+      failure: One order per customer, the one with the greatest total.

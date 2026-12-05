@@ -4,6 +4,20 @@ layout: default
 {%- assign t = site.data.ui[page.lang] -%}
 {%- assign lang = page.lang -%}
 {%- assign profile = site.data.profile -%}
+{%- assign course = site.data.course.ui[lang] -%}
+{%- comment -%} Años de experiencia: desde career_start (_data/profile.yml) hasta la fecha de la compilación. El workflow
+    vuelve a publicar el sitio el día 1 de cada mes, así que el número cambia solo. {%- endcomment -%}
+{%- assign career = profile.career_start | split: "-" -%}
+{%- assign career_year = career[0] | plus: 0 -%}
+{%- assign career_month = career[1] | plus: 0 -%}
+{%- assign now_year = site.time | date: "%Y" | plus: 0 -%}
+{%- assign now_month = site.time | date: "%m" | plus: 0 -%}
+{%- assign years = now_year | minus: career_year -%}
+{%- if now_month < career_month %}{% assign years = years | minus: 1 %}{% endif -%}
+{%- assign done_projects = site.data.projects | where: "status", "done" -%}
+{%- assign next_projects = site.data.projects | where_exp: "p", "p.status != 'done'" -%}
+{%- assign published_courses = site.data.course.courses | where: "status", "published" -%}
+{%- assign lang_posts = site.posts | where: "lang", lang -%}
 <section class="hero" aria-labelledby="hero-title">
   <div class="wrap hero-grid">
     <div class="hero-text">
@@ -16,9 +30,15 @@ layout: default
       <p class="hero-tagline">{{ t.hero.tagline }}</p>
       <div class="hero-actions">
         <a class="btn btn-primary" href="{{ profile.cv[lang] | relative_url }}" download>{% include icon.html name="download" %}{{ t.hero.cta_cv }}</a>
-        <a class="btn btn-secondary" href="mailto:{{ profile.email }}">{% include icon.html name="mail" %}{{ t.hero.cta_contact }}</a>
+        <a class="btn btn-secondary" href="#projects">{{ t.hero.cta_projects }}</a>
       </div>
+      <ul class="hero-stats" aria-label="{{ t.hero.stats_label }}">
+        <li><a href="#projects"><strong>{{ done_projects | size }}</strong> {{ t.hero.stats.projects }}</a></li>
+        <li><a href="{{ course.course_url | relative_url }}"><strong>{{ published_courses | size }}</strong> {{ t.hero.stats.courses }}</a></li>
+        <li><a href="{{ t.blog_url | relative_url }}"><strong>{{ lang_posts | size }}</strong> {{ t.hero.stats.posts }}</a></li>
+      </ul>
       <ul class="social">
+        <li><a href="mailto:{{ profile.email }}">{% include icon.html name="mail" %}{{ t.hero.cta_contact }}</a></li>
         <li><a href="{{ profile.linkedin }}" target="_blank" rel="me noopener">{% include icon.html name="linkedin" %}LinkedIn</a></li>
         <li><a href="{{ profile.github }}" target="_blank" rel="me noopener">{% include icon.html name="github" %}GitHub</a></li>
       </ul>
@@ -41,7 +61,7 @@ layout: default
     <div class="about-grid">
       <div class="prose">
         {%- for p in t.about.paragraphs %}
-        <p>{{ p }}</p>
+        <p>{{ p | replace: "%years%", years | markdownify | remove: "<p>" | remove: "</p>" | strip }}</p>
         {%- endfor %}
       </div>
       <div class="principles-box">
@@ -60,7 +80,7 @@ layout: default
   <div class="wrap">
     <div class="section-head">
       <h2 id="experience-title">{{ t.experience.title }}</h2>
-      <p>{{ t.experience.intro }}</p>
+      <p>{{ t.experience.intro | replace: "%years%", years }}</p>
     </div>
     <ol class="timeline">
       {%- for job in site.data.experience %}
@@ -119,23 +139,42 @@ layout: default
       <h2 id="projects-title">{{ t.projects.title }}</h2>
       <p>{{ t.projects.intro }}</p>
     </div>
-    <ul class="projects">
-      {%- for pr in site.data.projects %}
-      <li class="project">
-        {%- assign write_up = nil %}
-        {%- if pr.post %}{% assign write_up = site.posts | where: "ref", pr.post | where: "lang", lang | first %}{% endif %}
-        {%- if write_up %}
-        <a class="project-title" href="{{ write_up.url | relative_url }}">{{ pr[lang] }}</a>
-        {%- elsif pr.url %}
-        <a class="project-title" href="{{ pr.url }}" target="_blank" rel="noopener">{{ pr[lang] }}</a>
-        {%- else %}
-        <span class="project-title">{{ pr[lang] }}</span>
-        {%- endif %}
-        {%- if write_up and pr.url %}<a class="project-link" href="{{ pr.url }}" target="_blank" rel="noopener">{% include icon.html name="github" %}{{ t.projects.code }}</a>{% endif %}
-        {%- unless pr.status == "done" %}<span class="soon">{{ t.projects.soon }}</span>{% endunless %}
+    {%- comment -%} Los terminados, como tarjetas (el primero, más grande); los que vienen, en "En camino". {%- endcomment %}
+    <ul class="project-cards">
+      {%- for pr in done_projects %}
+      {%- assign pl = pr[lang] %}
+      {%- assign write_up = nil %}
+      {%- if pr.post %}{% assign write_up = site.posts | where: "ref", pr.post | where: "lang", lang | first %}{% endif %}
+      <li class="project-card{% if forloop.first %} is-featured{% endif %}">
+        <img class="project-shot" src="{{ pr.image | relative_url }}" alt="{{ pl.image_alt }}" width="960" height="600" loading="lazy" decoding="async">
+        <div class="project-body">
+          <h3>{% if write_up %}<a href="{{ write_up.url | relative_url }}">{{ pr.name }}</a>{% else %}{{ pr.name }}{% endif %}</h3>
+          <p>{{ pl.summary }}</p>
+          <ul class="chips" aria-label="{{ t.projects.stack_label }}">
+            {%- for s in pr.stack %}<li>{{ s }}</li>{%- endfor %}
+          </ul>
+          <p class="project-actions">
+            {%- if write_up %}
+            <a class="btn btn-primary" href="{{ write_up.url | relative_url }}">{{ t.projects.read }}<span class="visually-hidden"> {{ t.projects.read_suffix }} {{ pr.name }}</span></a>
+            {%- endif %}
+            {%- if pr.url %}
+            <a class="btn btn-secondary" href="{{ pr.url }}" target="_blank" rel="noopener">{% include icon.html name="github" %}{{ t.projects.code }}<span class="visually-hidden"> {{ t.projects.code_suffix }} {{ pr.name }}</span></a>
+            {%- endif %}
+          </p>
+        </div>
       </li>
       {%- endfor %}
     </ul>
+    {%- if next_projects.size > 0 %}
+    <div class="projects-next">
+      <h3>{{ t.projects.next }}</h3>
+      <ul>
+        {%- for pr in next_projects %}
+        <li>{{ pr[lang].name }}</li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endif %}
   </div>
 </section>
 
@@ -164,7 +203,6 @@ layout: default
 </section>
 
 {%- comment -%} Los cursos (_data/course/courses.yml): los publicados llevan a su temario y los que vienen dicen "Próximamente". No carga el JavaScript del curso. {%- endcomment -%}
-{%- assign course = site.data.course.ui[lang] %}
 <section id="course" class="section section-band" aria-labelledby="course-title">
   <div class="wrap">
     <div class="section-head">

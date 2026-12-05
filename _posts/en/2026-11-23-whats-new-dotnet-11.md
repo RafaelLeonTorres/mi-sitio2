@@ -1,6 +1,7 @@
 ---
-title: "What's New in .NET 11 and C# 15, with Examples: Unions, Closed Hierarchies, and Runtime Async"
-description: "What's new in .NET 11, the latest release: unions and closed hierarchies in C# 15, runtime async, Zstandard, FullJoin in LINQ, async validation, and what to check before upgrading. The examples were compiled with the 11 SDK."
+title: "What's new in .NET 11 and C# 15, with examples: unions, closed hierarchies, and runtime async"
+seo_title: "What's new in .NET 11 and C# 15, with examples"
+description: "What's new in .NET 11 and C# 15 with compiled examples: unions, closed hierarchies, runtime async, Zstandard, FullJoin, and upgrade checks."
 lang: en
 locale: en_US
 ref: novedades-dotnet-11

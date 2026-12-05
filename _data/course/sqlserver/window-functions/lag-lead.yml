@@ -1,0 +1,298 @@
+shared:
+  minutes: 12
+  steps:
+    - id: neighbors
+      kind: read
+    - id: previous
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId, Total FROM Orders;
+      solution: |
+        SELECT Id, CustomerId, Total,
+               LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS PreviousTotal
+        FROM Orders;
+      check: rows
+      names: [Id, CustomerId, Total, PreviousTotal]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate, Total]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00", 10]
+                - [2, 1, "2026-02-01 08:00:00", 30]
+                - [3, 2, "2026-01-15 08:00:00", 5]
+    - id: next
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id, CustomerId FROM Orders;
+      solution: |
+        SELECT Id, CustomerId,
+               LEAD(Id) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS NextOrderId
+        FROM Orders;
+      check: rows
+      names: [Id, CustomerId, NextOrderId]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00"]
+                - [2, 1, "2026-02-01 08:00:00"]
+                - [3, 2, "2026-01-15 08:00:00"]
+    - id: first-row
+      kind: choice
+      answer: 1
+    - id: default-value
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        SELECT Id,
+               Total - LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS Change
+        FROM Orders;
+      solution: |
+        SELECT Id,
+               Total - LAG(Total, 1, 0) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS Change
+        FROM Orders;
+      check: rows
+      names: [Id, Change]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate, Total]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00", 10]
+                - [2, 1, "2026-02-01 08:00:00", 30]
+                - [3, 2, "2026-01-15 08:00:00", 5]
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: query
+      tables: [Orders]
+      starter: |
+        -- Show each order's Id and DaysSince: the days since the same customer's previous order.
+      solution: |
+        SELECT Id,
+               DATEDIFF(day, LAG(OrderDate) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id), OrderDate) AS DaysSince
+        FROM Orders;
+      check: rows
+      names: [Id, DaysSince]
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, CustomerId, OrderDate]
+              rows:
+                - [1, 1, "2026-01-01 08:00:00"]
+                - [2, 1, "2026-01-11 20:00:00"]
+                - [3, 1, "2026-02-01 00:00:00"]
+es:
+  slug: lag-y-lead
+  title: LAG y LEAD
+  summary: Mirar la fila anterior o la siguiente de una partición para comparar y calcular diferencias.
+  steps:
+    neighbors:
+      title: La fila de al lado
+      text: |
+        `LAG(columna)` trae el valor de la fila **anterior**, según el orden de la ventana, y `LEAD(columna)` el de la **siguiente**. Sirven para comparar cada fila con su vecina sin hacer una autounión:
+
+        ```sql
+        SELECT Id, CustomerId, Total,
+               LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate) AS PreviousTotal
+        FROM Orders
+        ORDER BY CustomerId, OrderDate;
+        ```
+
+        ```text
+         Id  | CustomerId | Total  | PreviousTotal
+        -----+------------+--------+---------------
+         101 |          1 | 518.00 |          NULL
+         103 |          1 |  95.00 |        518.00
+         102 |          2 | 189.00 |          NULL
+         106 |          2 |  59.00 |        189.00
+         104 |          3 | 449.00 |          NULL
+         105 |          4 | 658.00 |          NULL
+        (6 filas)
+        ```
+
+        Dentro de cada cliente, los pedidos se ordenan por fecha y cada uno ve el total del anterior. El primero de cada cliente no tiene anterior, y por eso sale `NULL`.
+
+        La forma completa es `LAG(columna, cuántas_filas, valor_si_no_hay)`: el segundo argumento dice cuántas filas hacia atrás mirar (1 por omisión) y el tercero, qué devolver en lugar de `NULL`. `LEAD` funciona igual hacia adelante. `ORDER BY` es obligatorio dentro de `OVER`: sin orden, "anterior" no significa nada.
+    previous:
+      title: El total del pedido anterior
+      text: |
+        La consulta de abajo muestra el total de cada pedido. Agrega el del pedido anterior del mismo cliente.
+      differences: |
+        En SQL Server, `LAG` y `LEAD` exigen `ORDER BY` dentro de `OVER` (error 4112 si falta); PostgreSQL deja omitirlo. SQL Server 2022 agrega `IGNORE NULLS` para saltarse los `NULL` al mirar la fila anterior; eso no corre aquí.
+      instructions: |
+        Muestra `Id`, `CustomerId`, `Total` y el total del pedido anterior del mismo cliente (`PreviousTotal`), en orden de fecha.
+      hints:
+        - Usa `LAG(Total)` con una cláusula `OVER`.
+        - Parte por `CustomerId` y ordena por `OrderDate`.
+        - La consulta completa es `SELECT Id, CustomerId, Total, LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS PreviousTotal FROM Orders;`.
+      explanation: |
+        El primer pedido de cada cliente tiene `PreviousTotal` en `NULL`. El `Id` después de `OrderDate` desempata si dos pedidos tienen la misma fecha.
+      failure: Cada pedido con el total del pedido anterior de su cliente, o `NULL` si es el primero.
+    next:
+      title: El pedido que sigue
+      text: |
+        `LEAD` mira hacia adelante: para cada pedido, el siguiente del mismo cliente.
+      instructions: |
+        Muestra `Id`, `CustomerId` y el `Id` del siguiente pedido del mismo cliente (`NextOrderId`).
+      hints:
+        - Usa `LEAD(Id)` con una cláusula `OVER`.
+        - "La partición y el orden son los mismos de la anterior: por cliente y por fecha."
+        - La consulta completa es `SELECT Id, CustomerId, LEAD(Id) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS NextOrderId FROM Orders;`.
+      explanation: |
+        El 101 de Ana apunta al 103 y el 102 de Luis, al 106. El último pedido de cada cliente no tiene siguiente y queda en `NULL`.
+      failure: Cada pedido con el `Id` del siguiente de su cliente, o `NULL` si es el último.
+    first-row:
+      title: La primera fila
+      text: |
+        Una función que mira hacia atrás no encuentra nada en la primera fila de cada partición.
+      question: ¿Qué devuelve `LAG(Total)` en el primer pedido de un cliente?
+      options:
+        - "0."
+        - NULL.
+        - Un error.
+        - El total del propio pedido.
+      explanation: |
+        Devuelve `NULL`, salvo que le des un tercer argumento: `LAG(Total, 1, 0)` devuelve 0. Al restar, una resta con `NULL` da `NULL`, y eso es lo que arregla el siguiente ejercicio.
+    default-value:
+      title: Un valor cuando no hay anterior
+      text: |
+        La consulta de abajo calcula cuánto cambió el total respecto al pedido anterior. En el primer pedido de cada cliente queda `NULL`.
+      instructions: |
+        Haz que, cuando no hay pedido anterior, el cambio (`Change`) se calcule contra 0 en lugar de quedar `NULL`.
+      hints:
+        - Usa el tercer argumento de `LAG`.
+        - El segundo argumento es 1 (una fila atrás) y el tercero, el valor por omisión.
+        - Cambia `LAG(Total)` por `LAG(Total, 1, 0)`.
+      explanation: |
+        El primer pedido de cada cliente cambia contra 0, así que `Change` es su propio total. El tipo del valor por omisión tiene que ser compatible con el de la columna.
+      failure: El cambio de cada pedido, sin `NULL` en el primero de cada cliente.
+    your-turn:
+      title: "Tu turno: días desde el pedido anterior"
+      starter: |
+        -- Muestra el Id de cada pedido y DaysSince: los días desde el pedido anterior del mismo cliente.
+      text: |
+        Puedes meter `LAG` dentro de otra función, como `DATEDIFF`.
+      instructions: |
+        Muestra el `Id` de cada pedido y los días que pasaron desde el pedido anterior del mismo cliente (`DaysSince`). El primero de cada cliente queda en `NULL`.
+      hints:
+        - La fecha del pedido anterior es `LAG(OrderDate) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id)`.
+        - Los días entre dos fechas son `DATEDIFF(day, desde, hasta)`.
+        - La consulta completa es `SELECT Id, DATEDIFF(day, LAG(OrderDate) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id), OrderDate) AS DaysSince FROM Orders;`.
+      explanation: |
+        Ana tardó 28 días entre el 101 y el 103, y Luis, 41 entre el 102 y el 106. `DATEDIFF` con `NULL` da `NULL`, así que el primer pedido de cada cliente no necesita un caso aparte.
+      failure: Cada pedido con los días desde el anterior de su cliente.
+en:
+  slug: lag-and-lead
+  title: LAG and LEAD
+  summary: Look at the previous or the next row of a partition to compare and calculate differences.
+  steps:
+    neighbors:
+      title: The neighboring row
+      text: |
+        `LAG(column)` brings the value of the **previous** row, according to the window's order, and `LEAD(column)` that of the **next** one. They compare each row with its neighbor without a self-join:
+
+        ```sql
+        SELECT Id, CustomerId, Total,
+               LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate) AS PreviousTotal
+        FROM Orders
+        ORDER BY CustomerId, OrderDate;
+        ```
+
+        ```text
+         Id  | CustomerId | Total  | PreviousTotal
+        -----+------------+--------+---------------
+         101 |          1 | 518.00 |          NULL
+         103 |          1 |  95.00 |        518.00
+         102 |          2 | 189.00 |          NULL
+         106 |          2 |  59.00 |        189.00
+         104 |          3 | 449.00 |          NULL
+         105 |          4 | 658.00 |          NULL
+        (6 rows)
+        ```
+
+        Within each customer, the orders are sorted by date and each one sees the previous one's total. The first of each customer has no previous one, which is why it shows `NULL`.
+
+        The full form is `LAG(column, how_many_rows, value_if_none)`: the second argument says how many rows back to look (1 by default) and the third, what to return instead of `NULL`. `LEAD` works the same going forward. `ORDER BY` is mandatory inside `OVER`: without an order, "previous" means nothing.
+    previous:
+      title: The previous order's total
+      text: |
+        The query below shows each order's total. Add the previous order's total for the same customer.
+      differences: |
+        In SQL Server, `LAG` and `LEAD` require `ORDER BY` inside `OVER` (error 4112 if it's missing); PostgreSQL lets you omit it. SQL Server 2022 adds `IGNORE NULLS` to skip the `NULL`s when looking at the previous row; that doesn't run here.
+      instructions: |
+        Show `Id`, `CustomerId`, `Total`, and the total of the same customer's previous order (`PreviousTotal`), in date order.
+      hints:
+        - Use `LAG(Total)` with an `OVER` clause.
+        - Partition by `CustomerId` and order by `OrderDate`.
+        - The whole query is `SELECT Id, CustomerId, Total, LAG(Total) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS PreviousTotal FROM Orders;`.
+      explanation: |
+        Each customer's first order has `PreviousTotal` as `NULL`. The `Id` after `OrderDate` breaks ties if two orders have the same date.
+      failure: Each order with the total of its customer's previous order, or `NULL` if it's the first.
+    next:
+      title: The order that follows
+      text: |
+        `LEAD` looks forward: for each order, the next one from the same customer.
+      instructions: |
+        Show `Id`, `CustomerId`, and the `Id` of the same customer's next order (`NextOrderId`).
+      hints:
+        - Use `LEAD(Id)` with an `OVER` clause.
+        - "The partition and the order are the same as before: by customer and by date."
+        - The whole query is `SELECT Id, CustomerId, LEAD(Id) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id) AS NextOrderId FROM Orders;`.
+      explanation: |
+        Ana's 101 points to the 103 and Luis's 102 to the 106. Each customer's last order has no next one and stays `NULL`.
+      failure: Each order with the `Id` of its customer's next one, or `NULL` if it's the last.
+    first-row:
+      title: The first row
+      text: |
+        A function that looks backward finds nothing in the first row of each partition.
+      question: What does `LAG(Total)` return on a customer's first order?
+      options:
+        - "0."
+        - NULL.
+        - An error.
+        - The order's own total.
+      explanation: |
+        It returns `NULL`, unless you give it a third argument: `LAG(Total, 1, 0)` returns 0. A subtraction with `NULL` gives `NULL`, and that's what the next exercise fixes.
+    default-value:
+      title: A value when there's no previous one
+      text: |
+        The query below calculates how much the total changed from the previous order. On each customer's first order it stays `NULL`.
+      instructions: |
+        Make the change (`Change`) be calculated against 0 instead of staying `NULL` when there is no previous order.
+      hints:
+        - Use the third argument of `LAG`.
+        - The second argument is 1 (one row back) and the third, the default value.
+        - Change `LAG(Total)` to `LAG(Total, 1, 0)`.
+      explanation: |
+        Each customer's first order changes against 0, so `Change` is its own total. The type of the default value has to be compatible with the column's.
+      failure: Each order's change, with no `NULL` on each customer's first one.
+    your-turn:
+      title: "Your turn: days since the previous order"
+      starter: |
+        -- Show each order's Id and DaysSince: the days since the same customer's previous order.
+      text: |
+        You can put `LAG` inside another function, such as `DATEDIFF`.
+      instructions: |
+        Show each order's `Id` and the days that passed since the same customer's previous order (`DaysSince`). Each customer's first one stays `NULL`.
+      hints:
+        - The previous order's date is `LAG(OrderDate) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id)`.
+        - The days between two dates are `DATEDIFF(day, from, to)`.
+        - The whole query is `SELECT Id, DATEDIFF(day, LAG(OrderDate) OVER (PARTITION BY CustomerId ORDER BY OrderDate, Id), OrderDate) AS DaysSince FROM Orders;`.
+      explanation: |
+        Ana waited 28 days between 101 and 103, and Luis, 41 between 102 and 106. `DATEDIFF` with `NULL` gives `NULL`, so each customer's first order doesn't need a special case.
+      failure: Each order with the days since its customer's previous one.

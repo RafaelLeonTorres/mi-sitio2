@@ -1,0 +1,101 @@
+shared:
+  language: sql
+  dialect: postgresql
+  category: queries
+  difficulty: easy
+  tables: [customers]
+  check: rows
+  ordered: true
+  starter: |
+    SELECT id, name, email
+    FROM customers
+    WHERE email LIKE '%@acme.mx'
+    ORDER BY id;
+  solution: |
+    SELECT id, name, email
+    FROM customers
+    WHERE email ILIKE '%@acme.mx'
+    ORDER BY id;
+  cases:
+    - sample: true
+      tables:
+        customers:
+          columns: [id, name, email]
+          rows:
+            - [1, "Ana Torres", "ana.torres@acme.mx"]
+            - [2, "Luis Rios", "LUIS.RIOS@ACME.MX"]
+            - [3, "Marta Gil", "marta@gmail.com"]
+            - [4, "Pedro Paz", "pedro@Acme.Mx"]
+            - [5, "Sofia Cruz", "sofia@acme.mx.ventas.com"]
+      expected:
+        columns: [id, name, email]
+        rows:
+          - [1, "Ana Torres", "ana.torres@acme.mx"]
+          - [2, "Luis Rios", "LUIS.RIOS@ACME.MX"]
+          - [4, "Pedro Paz", "pedro@Acme.Mx"]
+    - tables:
+        customers:
+          columns: [id, name, email]
+          rows:
+            - [10, "Raul Vega", "acme.mx@gmail.com"]
+            - [11, "Elena Rey", "elena@ACME.mx"]
+            - [12, "Nora Luz", "nora@ventas.acme.mx"]
+            - [13, "Olga Paz", "olga@acme.mx"]
+            - [14, "Ivan Sol", "ivan@acme-mx.com"]
+      expected:
+        columns: [id, name, email]
+        rows:
+          - [11, "Elena Rey", "elena@ACME.mx"]
+          - [13, "Olga Paz", "olga@acme.mx"]
+
+es:
+  slug: correos-de-un-dominio
+  title: Los correos de un dominio
+  summary: '`ILIKE` para buscar sin distinguir mayúsculas, que en PostgreSQL `LIKE` sí distingue.'
+  statement: >-
+    Mercadotecnia quiere invitar a los clientes que escriben desde el dominio de la empresa,
+    `acme.mx`. Los correos se capturaron como cada quien los escribió: unos en minúsculas y otros en
+    mayúsculas. Devuelve `id`, `name` y `email` de los clientes cuyo correo termina en `@acme.mx`,
+    sin importar mayúsculas, ordenados por `id`. Un subdominio (`ventas.acme.mx`) o un correo que
+    trae `acme.mx` en otra parte no cuentan.
+  hints:
+    - >-
+      En PostgreSQL, `LIKE` distingue mayúsculas: `'%@acme.mx'` no encuentra `LUIS.RIOS@ACME.MX`.
+    - >-
+      `ILIKE` es el `LIKE` que no distingue mayúsculas. También puedes comparar `lower(email)`.
+    - >-
+      `WHERE email ILIKE '%@acme.mx'`: el `%` va solo al principio, para que el correo termine en el
+      dominio.
+  explanation: >-
+    En SQL Server, con la intercalación de siempre, `LIKE` no distingue mayúsculas; en PostgreSQL sí,
+    porque compara los caracteres tal cual. `ILIKE` es la versión que no las distingue (es de
+    PostgreSQL, no del estándar), y `lower(email) LIKE '%@acme.mx'` hace lo mismo con SQL estándar.
+    El patrón empieza con `%` y termina en el dominio: con otro `%` al final, `sofia@acme.mx.ventas.com`
+    también entraría. Una expresión regular sin distinguir mayúsculas, `email ~* '@acme\.mx$'`, es
+    otra forma de decirlo.
+
+en:
+  slug: email-domain-ilike
+  title: Emails from one domain
+  summary: '`ILIKE` to search without case sensitivity, since `LIKE` is case-sensitive in PostgreSQL.'
+  statement: >-
+    Marketing wants to invite the customers who write from the company's domain, `acme.mx`. The
+    emails were entered however each person typed them: some in lowercase and others in uppercase.
+    Return `id`, `name`, and `email` for the customers whose email ends in `@acme.mx`, ignoring case,
+    ordered by `id`. A subdomain (`ventas.acme.mx`) or an email that has `acme.mx` somewhere else
+    doesn't count.
+  hints:
+    - >-
+      In PostgreSQL, `LIKE` is case-sensitive: `'%@acme.mx'` doesn't find `LUIS.RIOS@ACME.MX`.
+    - >-
+      `ILIKE` is the `LIKE` that ignores case. You can also compare `lower(email)`.
+    - >-
+      `WHERE email ILIKE '%@acme.mx'`: the `%` goes only at the start, so the email ends with the
+      domain.
+  explanation: >-
+    In SQL Server, with the usual collation, `LIKE` ignores case; in PostgreSQL it doesn't, because it
+    compares the characters as they are. `ILIKE` is the version that ignores case (it's PostgreSQL's,
+    not standard SQL), and `lower(email) LIKE '%@acme.mx'` does the same in standard SQL. The pattern
+    starts with `%` and ends with the domain: with another `%` at the end, `sofia@acme.mx.ventas.com`
+    would match too. A case-insensitive regular expression, `email ~* '@acme\.mx$'`, is another way to
+    say it.
