@@ -22,7 +22,7 @@ Cada casilla se marca al terminar.
 
 La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B es contenido nuevo y grande; va después, en su propio pull request. Las ramas de la etapa C se unen después de las dos (fase 12).
 
-**Dónde vamos (4 de diciembre de 2026, 20:35).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. La B también: las fases 7 a 10, y lo que la 11 cambia en el sitio, tienen sus commits en `ajustes-contenido`; en cada proyecto, la 11 tiene el suyo en la rama `postgresql-19`. La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
+**Dónde vamos (4 de diciembre de 2026, 20:45).** Las etapas A y B, hasta el CV en dos hojas (`94bf71b`), ya están en `main`: subiste `ajustes-contenido` y uniste el pull request #61. Falta unir lo de la fase 11: los commits del sitio en `ajustes-contenido` (desde `9ed068a`) y, en cada proyecto, `readme-demo` y `postgresql-19`. La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
 
 ## 2. Decisiones
 
@@ -171,7 +171,7 @@ El 4 de diciembre trabajaron agentes en paralelo, en worktrees (`.claude/worktre
 - [ ] **Curso de React** (`worktree-agent-aa1a588626473f2dd`, `edb60f2`, `12a70d0` y `40445ac`, sin cambios pendientes): el plan, el motor y el módulo 1 (7 lecciones), con el curso en `status: preview`. Siguen los módulos 2 a 14 y el cierre, según `PLAN-CURSO-REACT.md` de esa rama. Choca en `_config.yml`, `_data/course/catalog.yml` y `package.json`.
 - [ ] **Curso de C++** (`worktree-agent-a01704876f67d3df4`, `09a3bb2`): el plan está hecho. El motor (fase 1 de `PLAN-CURSO-CPP.md`) quedó empezado y sin commit: las dependencias en `package.json`, cinco archivos de `labs/course/engines/cpp/` (`toolchain`, `wasi`, `sysroot`, `diagnostics` y `rules`) y `scripts/cpp-sysroot.mjs`. Faltan `program`, `worker`, `engine` y `scripts/cpp-engine.mjs`, el registro del motor y las pruebas.
 - [ ] **Curso de Java** (`worktree-agent-aeb09691c76375720`, `f26c308`): el plan está hecho. El motor (fase 1 de `PLAN-CURSO-JAVA.md`) quedó empezado y sin commit: `labs/course/engines/java/`, `scripts/java-engine*` y su registro en archivos compartidos (`engine.ts`, `types.ts`, `main.ts`, `lesson.html`, `editor-api.ts`, `budget.mjs`, `build-labs.mjs` y `course-pages.mjs`). Son los mismos archivos donde se registra el motor de React: conviene unir React primero y rehacer encima el registro de Java.
-- [ ] **(tú)** Unir las ramas, en este orden: `ajustes-auditoria` y `ajustes-contenido` (etapas A y B); después el índice de cursos, el panel, los retos y React; C++ y Java, cuando su motor tenga commit.
+- [ ] **(tú)** Unir las ramas, en este orden: la fase 11 en `ajustes-contenido` (las etapas A y B ya están en `main`, por el pull request #61); después el índice de cursos, el panel, los retos y React; C++ y Java, cuando su motor tenga commit.
 - [ ] Después de cada unión: `npm run check`, `npm test` y la revisión en el navegador sobre la rama unida. Si fallan pruebas de `engine.test.ts` de Angular por tiempo, repetir ese archivo solo antes de culpar al cambio.
 
 ### Fase 13. Proyectos nuevos (etapa C)
@@ -410,7 +410,7 @@ Cómo funciona y por qué se hizo así: https://rafaelleontorres.github.io/mi-si
 
 ### A.5 Ramas viejas
 
-**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` y `ajustes-contenido` se quedan hasta que se unan sus pull requests, igual que las ramas `worktree-agent-*` (fase 12), que además necesitan `git worktree remove` antes de borrarse.
+**`mi-sitio2`.** Todas estas ya están en `main` (lo revisé con `git branch --merged origin/main`). `ajustes-auditoria` también, por el pull request #61, y nunca se subió: se borra con `git branch -d ajustes-auditoria`. `ajustes-contenido` se queda hasta que se una el pull request de la fase 11, igual que las ramas `worktree-agent-*` (fase 12), que además necesitan `git worktree remove` antes de borrarse.
 
 ```powershell
 git push origin --delete curso-interactivo cv-carta-latex laboratorio-fase-0 laboratorio-fase-1 laboratorio-fase-2 laboratorio-fase-3 laboratorio-fase-4 laboratorio-fase-5 laboratorio-fase-6 proyecto-comprobante proyecto-cronista proyecto-homoclave proyecto-mediateca proyecto-reporteador rediseno-jekyll-2026
