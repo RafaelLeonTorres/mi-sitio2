@@ -1,0 +1,264 @@
+shared:
+  minutes: 12
+  steps:
+    - id: update
+      kind: read
+    - id: raise
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Products]
+      starter: |
+        UPDATE Products SET Price = ROUND(Price * 1.10, 2);
+      solution: |
+        UPDATE Products SET Price = ROUND(Price * 1.10, 2) WHERE CategoryId = 1;
+      check: table
+      verify: SELECT Sku, Price FROM Products ORDER BY Sku
+      cases:
+        - sample: true
+        - tables:
+            Products:
+              columns: [Id, Sku, CategoryId, Price]
+              rows: [[1, A-1, 1, 10], [2, A-2, 2, 20]]
+    - id: ship
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Orders]
+      starter: |
+        UPDATE Orders SET Status = 'shipped' WHERE Id = 104;
+      solution: |
+        UPDATE Orders SET Status = 'shipped', ShippedAt = '2026-10-08 12:00' WHERE Id = 104;
+      check: table
+      verify: SELECT Id, Status, ShippedAt FROM Orders ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Orders:
+              columns: [Id, Status]
+              rows: [[103, pending], [104, pending]]
+    - id: negative-balance
+      kind: captured
+      script: |
+        CREATE TABLE Wallets (
+            Id int PRIMARY KEY,
+            Balance decimal(12, 2) NOT NULL CONSTRAINT CK_Wallets_Balance CHECK (Balance >= 0)
+        );
+        INSERT INTO Wallets (Id, Balance) VALUES (1, 300.00);
+        UPDATE Wallets SET Balance = Balance - 500 WHERE Id = 1;
+        SELECT Id, Balance FROM Wallets;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, Balance]
+                rows:
+                  - [1, "300.00"]
+            messages:
+              - { number: 547, level: 16, state: 0, line: 6, text: "The UPDATE statement conflicted with the CHECK constraint \"CK_Wallets_Balance\". The conflict occurred in database \"CourseDb\", table \"dbo.Wallets\", column 'Balance'." }
+              - { text: "The statement has been terminated." }
+    - id: no-where
+      kind: choice
+      answer: 2
+    - id: your-turn
+      kind: exercise
+      level: executable
+      mode: change
+      tables: [Customers]
+      starter: |
+        -- Change the city of the customers in CDMX to Ciudad de México.
+      solution: |
+        UPDATE Customers SET City = N'Ciudad de México' WHERE City = N'CDMX';
+      check: table
+      verify: SELECT Id, City FROM Customers ORDER BY Id
+      cases:
+        - sample: true
+        - tables:
+            Customers:
+              columns: [Id, City]
+              rows: [[1, CDMX], [2, Puebla], [3, CDMX]]
+es:
+  slug: update
+  title: UPDATE
+  summary: Cambiar valores de las filas que cumplen una condición, de una o varias columnas, y por qué el WHERE importa.
+  steps:
+    update:
+      title: Cambiar filas
+      text: |
+        `UPDATE tabla SET columna = valor WHERE condición` cambia las filas que cumplen la condición. Puedes cambiar varias columnas separándolas con comas, y usar el valor anterior en la cuenta.
+
+        ```sql
+        UPDATE Products SET Price = Price + 10 WHERE CategoryId = 2;
+        SELECT Name, Price FROM Products WHERE CategoryId = 2 ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Té verde 100 g        | 105.00
+         Té de manzanilla 50 g |  69.00
+        (2 filas)
+        ```
+
+        Todo lo que está a la derecha del `=` se calcula con la fila **antes** del cambio.
+    raise:
+      title: Subir precios
+      text: |
+        La instrucción de abajo sube el precio de **todos** los productos.
+      differences: |
+        SQL Server también acepta el operador `Price += 10`. Aquí escribe la forma larga, `Price = Price + 10`.
+      instructions: |
+        Sube 10 % (redondeado a dos decimales) solo el precio de los productos de la categoría 1.
+      hints:
+        - Falta el filtro.
+        - Agrega `WHERE CategoryId = 1`.
+        - La cuenta ya está bien.
+      explanation: |
+        El `WHERE` limita el cambio a la categoría 1: los dos cafés.
+      failure: Solo deben cambiar los precios de la categoría 1.
+    ship:
+      title: Marcar un envío
+      text: |
+        Al enviar un pedido se guardan su estado y la fecha de envío.
+      instructions: |
+        Marca el pedido 104 como `shipped`, con fecha de envío `2026-10-08 12:00`.
+      hints:
+        - Cambia dos columnas en el mismo `SET`.
+        - Sepáralas con una coma.
+        - Agrega `, ShippedAt = '2026-10-08 12:00'`.
+      explanation: |
+        Un `UPDATE` puede cambiar varias columnas a la vez.
+      failure: El pedido 104 debe quedar enviado y con su fecha.
+    negative-balance:
+      title: Una restricción que rechaza el cambio
+      text: |
+        La tabla `Wallets` tiene una restricción `CHECK` que no deja un saldo negativo. La cuenta tiene 300.00 y el `UPDATE` intenta restarle 500.
+      predict:
+        question: ¿Cuánto saldo tiene la cuenta al final?
+        options:
+          - -200.00, porque el `UPDATE` se aplica.
+          - 300.00, porque el `UPDATE` falla y no cambia nada.
+          - 0.00, porque SQL Server lo deja en el mínimo permitido.
+        explanation: |
+          Una restricción que no se cumple cancela la instrucción completa, con el error 547, y la fila queda como estaba.
+    no-where:
+      title: Sin WHERE
+      text: |
+        Alguien ejecuta `UPDATE Orders SET Status = 'cancelled';`.
+      question: ¿Qué pasa?
+      options:
+        - No cambia nada, porque falta el `WHERE`.
+        - Cambia solo la primera fila.
+        - Cancela todos los pedidos de la tabla.
+        - Pide confirmación.
+      explanation: |
+        Sin `WHERE`, `UPDATE` cambia todas las filas, y SQL Server no pregunta. En una base real, prueba primero la condición con un `SELECT` y trabaja dentro de una transacción.
+    your-turn:
+      title: "Tu turno: una ciudad con otro nombre"
+      starter: |
+        -- Cambia la ciudad de los clientes de CDMX a Ciudad de México.
+      text: |
+        Un `UPDATE` también filtra con las condiciones que ya conoces.
+      instructions: |
+        Cambia la ciudad de los clientes que están en `CDMX` por `Ciudad de México`.
+      hints:
+        - Cambia la columna `City` de la tabla `Customers`.
+        - Filtra con `WHERE City = N'CDMX'`.
+        - La instrucción completa es `UPDATE Customers SET City = N'Ciudad de México' WHERE City = N'CDMX';`.
+      explanation: |
+        Solo cambian las filas con `CDMX`: los demás clientes conservan su ciudad.
+      failure: Solo los clientes de CDMX deben cambiar de ciudad.
+en:
+  slug: update
+  title: UPDATE
+  summary: Change the values of the rows that meet a condition, of one or several columns, and why the WHERE matters.
+  steps:
+    update:
+      title: Changing rows
+      text: |
+        `UPDATE table SET column = value WHERE condition` changes the rows that meet the condition. You can change several columns separating them with commas, and use the previous value in the calculation.
+
+        ```sql
+        UPDATE Products SET Price = Price + 10 WHERE CategoryId = 2;
+        SELECT Name, Price FROM Products WHERE CategoryId = 2 ORDER BY Id;
+        ```
+
+        ```text
+                 Name          | Price
+        -----------------------+--------
+         Té verde 100 g        | 105.00
+         Té de manzanilla 50 g |  69.00
+        (2 rows)
+        ```
+
+        Everything to the right of the `=` is calculated with the row **before** the change.
+    raise:
+      title: Raising prices
+      text: |
+        The statement below raises the price of **every** product.
+      differences: |
+        SQL Server also accepts the `Price += 10` operator. Here, write the long form, `Price = Price + 10`.
+      instructions: |
+        Raise by 10% (rounded to two decimals) only the price of category 1 products.
+      hints:
+        - The filter is missing.
+        - Add `WHERE CategoryId = 1`.
+        - The calculation is already right.
+      explanation: |
+        The `WHERE` limits the change to category 1: the two coffees.
+      failure: Only category 1 prices must change.
+    ship:
+      title: Marking a shipment
+      text: |
+        When an order ships, its status and shipping date are saved.
+      instructions: |
+        Mark order 104 as `shipped`, with shipping date `2026-10-08 12:00`.
+      hints:
+        - Change two columns in the same `SET`.
+        - Separate them with a comma.
+        - Add `, ShippedAt = '2026-10-08 12:00'`.
+      explanation: |
+        An `UPDATE` can change several columns at once.
+      failure: Order 104 must end up shipped, with its date.
+    negative-balance:
+      title: A constraint that rejects the change
+      text: |
+        The `Wallets` table has a `CHECK` constraint that doesn't allow a negative balance. The account has 300.00 and the `UPDATE` tries to subtract 500.
+      predict:
+        question: How much balance does the account have at the end?
+        options:
+          - -200.00, because the `UPDATE` is applied.
+          - 300.00, because the `UPDATE` fails and changes nothing.
+          - 0.00, because SQL Server leaves it at the lowest allowed value.
+        explanation: |
+          A constraint that isn't met cancels the whole statement, with error 547, and the row stays as it was.
+    no-where:
+      title: Without WHERE
+      text: |
+        Someone runs `UPDATE Orders SET Status = 'cancelled';`.
+      question: What happens?
+      options:
+        - Nothing changes, because `WHERE` is missing.
+        - Only the first row changes.
+        - Every order in the table is cancelled.
+        - It asks for confirmation.
+      explanation: |
+        Without `WHERE`, `UPDATE` changes every row, and SQL Server doesn't ask. In a real database, test the condition with a `SELECT` first and work inside a transaction.
+    your-turn:
+      title: "Your turn: a city with another name"
+      starter: |
+        -- Change the city of the customers in CDMX to Ciudad de México.
+      text: |
+        An `UPDATE` also filters with the conditions you already know.
+      instructions: |
+        Change the city of the customers in `CDMX` to `Ciudad de México`.
+      hints:
+        - Change the `City` column of the `Customers` table.
+        - Filter with `WHERE City = N'CDMX'`.
+        - The whole statement is `UPDATE Customers SET City = N'Ciudad de México' WHERE City = N'CDMX';`.
+      explanation: |
+        Only the rows with `CDMX` change: the other customers keep their city.
+      failure: Only the customers in CDMX must change city.
