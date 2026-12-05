@@ -1,0 +1,207 @@
+shared:
+  minutes: 12
+  steps:
+    - id: what
+      kind: read
+    - id: temp-scope
+      kind: captured
+      script: |
+        -- Session A
+        CREATE TABLE #Mine (Id int);
+        CREATE TABLE ##CourseShared (Id int);
+        INSERT INTO #Mine VALUES (1);
+        INSERT INTO ##CourseShared VALUES (2);
+        SELECT CASE WHEN OBJECT_ID(N'tempdb..#Mine') IS NULL THEN N'no' ELSE N'yes' END AS SeesMine,
+               CASE WHEN OBJECT_ID(N'tempdb..##CourseShared') IS NULL THEN N'no' ELSE N'yes' END AS SeesShared;
+        GO
+        -- Session B
+        SELECT CASE WHEN OBJECT_ID(N'tempdb..#Mine') IS NULL THEN N'no' ELSE N'yes' END AS SeesMine,
+               CASE WHEN OBJECT_ID(N'tempdb..##CourseShared') IS NULL THEN N'no' ELSE N'yes' END AS SeesShared;
+        GO
+        -- Session B
+        SELECT COUNT(*) AS SharedRows FROM ##CourseShared;
+        SELECT COUNT(*) AS MineRows FROM #Mine;
+        GO
+        -- Session A
+        DROP TABLE ##CourseShared;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - session: "A"
+            results:
+              - columns: [SeesMine, SeesShared]
+                rows:
+                  - ["yes", "yes"]
+            messages: []
+          - session: "B"
+            results:
+              - columns: [SeesMine, SeesShared]
+                rows:
+                  - ["no", "yes"]
+            messages: []
+          - session: "B"
+            results:
+              - columns: [SharedRows]
+                rows:
+                  - [1]
+            messages:
+              - { number: 208, level: 16, state: 0, line: 3, text: "Invalid object name '#Mine'." }
+          - session: "A"
+            results: []
+            messages: []
+    - id: agent-tables
+      kind: captured
+      script: |
+        SELECT name AS TableName
+        FROM msdb.sys.tables
+        WHERE name IN (N'sysjobs', N'sysjobsteps', N'sysjobschedules', N'sysschedules', N'sysjobhistory')
+        ORDER BY name;
+        GO
+        SELECT c.name AS ColumnName
+        FROM msdb.sys.columns AS c
+        WHERE c.object_id = OBJECT_ID(N'msdb.dbo.sysjobs')
+          AND c.name IN (N'name', N'enabled', N'description', N'date_created')
+        ORDER BY c.column_id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [TableName]
+                rows:
+                  - ["sysjobhistory"]
+                  - ["sysjobs"]
+                  - ["sysjobschedules"]
+                  - ["sysjobsteps"]
+                  - ["sysschedules"]
+            messages: []
+          - results:
+              - columns: [ColumnName]
+                rows:
+                  - ["name"]
+                  - ["enabled"]
+                  - ["description"]
+                  - ["date_created"]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: tempdb-y-sql-server-agent
+  title: tempdb y SQL Server Agent
+  summary: Para qué sirve tempdb y cómo programa tareas SQL Server Agent, con un vistazo de solo lectura.
+  steps:
+    what:
+      title: Dos piezas que toda instancia trae
+      text: |
+        **`tempdb`** es una base de datos del sistema que SQL Server usa como cuaderno de trabajo. **Hay una sola por instancia, la comparten todas las bases**, y se **crea de nuevo cada vez que el servidor arranca**: nada que se guarde ahí sobrevive a un reinicio. Se usa para:
+
+        - Las **tablas temporales** (`#Nombre`, de una sesión; `##Nombre`, globales) y las variables de tabla.
+        - Lo que una consulta necesita para ordenar o agrupar cuando no le alcanza la memoria (los *derrames*).
+        - El **almacén de versiones** del versionado de filas (módulo anterior).
+        - Objetos internos de los cursores, los índices que se reconstruyen y otras operaciones.
+
+        Como es compartida, una consulta pesada de una base puede afectar a todas. Quien administra el servidor la coloca en un disco rápido y le da varios archivos de datos del mismo tamaño, para que no se forme una cola de espera por ellos.
+
+        **SQL Server Agent** es el programador de tareas de SQL Server: corre **trabajos** (*jobs*) en el horario que les des. Un trabajo tiene **pasos** (código T-SQL, un comando del sistema, un paquete de integración...), uno o más **horarios**, y puede avisar por correo a un **operador** cuando falla, o responder a una **alerta**. Es la forma normal de programar copias de seguridad, mantenimiento de índices y estadísticas, y `DBCC CHECKDB`. Su definición y su historial viven en la base `msdb`. Ten presente que **Azure SQL Database no tiene Agent** (se usan otros servicios para programar) y que la edición Express tampoco lo trae.
+
+        **Esta lección es de lectura**: no se crean ni se ejecutan trabajos, porque son del servidor y no de una base temporal, y lo que se lea de `msdb` no debe mostrar nada de quien lo corra. Las capturas usan solo metadatos que son iguales en cualquier servidor. **Predice** antes de ver cada salida.
+    temp-scope:
+      title: Quién ve una tabla temporal
+      text: |
+        Dos sesiones y dos tablas temporales: `#Mine`, **local** (la ve solo su sesión), y `##CourseShared`, **global** (la ve cualquiera mientras exista). La Sesión A crea las dos y se fija si las ve con `OBJECT_ID` sobre `tempdb`. Luego la Sesión B hace lo mismo y trata de leer las dos tablas.
+      predict:
+        question: ¿Qué ve la Sesión B?
+        options:
+          - Las dos tablas, porque están en la misma base, `tempdb`.
+          - "Ninguna: las tablas temporales no se comparten entre sesiones de ninguna forma."
+          - La global, pero no la local; al leer la local recibe el error 208.
+          - La local, pero no la global.
+        explanation: |
+          Ve la **global** (`SharedRows` es 1) y **no la local**: al leerla recibe el error 208, "Invalid object name '#Mine'", como si no existiera. Las dos viven en `tempdb`, pero SQL Server le agrega a cada `#tabla` un sufijo para que cada sesión tenga la suya, aunque dos sesiones usen el mismo nombre. Por eso un procedimiento puede crear una `#temporal` sin chocar con otra sesión que ejecute el mismo código. Una tabla global se borra cuando termina la sesión que la creó y nadie más la usa; aquí se borra de forma explícita.
+    agent-tables:
+      title: Dónde guarda Agent sus trabajos
+      text: |
+        Para no tocar los trabajos de nadie, esta consulta solo mira la estructura de `msdb`: qué tablas tienen la definición de los trabajos y sus pasos, sus horarios y su historial, y qué columnas tiene la tabla de los trabajos. No lee ningún trabajo.
+      predict:
+        question: ¿Qué devuelve la primera consulta?
+        options:
+          - Las cinco tablas, en orden alfabético.
+          - "Ninguna: los trabajos se guardan en `master`, no en `msdb`."
+          - Solo `sysjobs`.
+        explanation: |
+          Las **cinco tablas**: `sysjobs` (el trabajo), `sysjobsteps` (sus pasos), `sysjobschedules` y `sysschedules` (cuándo corre y la lista de horarios) y `sysjobhistory` (lo que pasó cada vez). La segunda consulta lista unas columnas de `sysjobs`: su nombre, si está habilitado, su descripción y cuándo se creó. En la práctica no se consultan estas tablas a mano para administrar los trabajos, sino los procedimientos de `msdb` (`sp_start_job`, `sp_add_jobstep`...) o las pantallas de SSMS; leer el historial sí es útil para saber por qué falló un trabajo.
+    quiz:
+      title: Dónde se programa
+      text: |
+        Necesitas que cada noche, a las 2:00, se actualicen las estadísticas de una base.
+      question: ¿Cuál es la forma habitual de hacerlo en una instancia propia?
+      options:
+        - Un trigger en la base `master`.
+        - Un script guardado en `tempdb`, que SQL Server ejecuta por la noche.
+        - Un trabajo de SQL Server Agent, con un paso de T-SQL y un horario.
+        - Un plan guardado en Query Store.
+      explanation: |
+        Un trabajo de SQL Server Agent: el paso lleva el T-SQL (por ejemplo, `UPDATE STATISTICS`), el horario dice que corre a las 2:00, y el historial queda en `msdb`. `tempdb` se vacía en cada reinicio, así que nada guardado ahí sirve; un trigger reacciona a un cambio y no a una hora; y Query Store guarda planes, no tareas.
+en:
+  slug: tempdb-and-sql-server-agent
+  title: tempdb and SQL Server Agent
+  summary: What tempdb is for and how SQL Server Agent schedules tasks, with a read-only look.
+  steps:
+    what:
+      title: Two pieces every instance has
+      text: |
+        **`tempdb`** is a system database SQL Server uses as a scratch pad. **There's only one per instance, shared by all databases**, and it's **created again every time the server starts**: nothing saved there survives a restart. It's used for:
+
+        - **Temporary tables** (`#Name`, for one session; `##Name`, global) and table variables.
+        - What a query needs to sort or group when memory isn't enough (the *spills*).
+        - The **version store** of row versioning (previous module).
+        - Internal objects for cursors, rebuilt indexes, and other operations.
+
+        Since it's shared, a heavy query in one database can affect all of them. Whoever administers the server puts it on a fast disk and gives it several data files of the same size, so a queue for them doesn't form.
+
+        **SQL Server Agent** is SQL Server's task scheduler: it runs **jobs** on the schedule you give them. A job has **steps** (T-SQL code, an operating system command, an integration package...), one or more **schedules**, and it can email an **operator** when it fails, or respond to an **alert**. It's the normal way to schedule backups, index and statistics maintenance, and `DBCC CHECKDB`. Its definition and its history live in the `msdb` database. Keep in mind that **Azure SQL Database has no Agent** (other services are used to schedule) and that the Express edition doesn't include it either.
+
+        **This lesson is reading only**: jobs aren't created or run, because they belong to the server and not to a temporary database, and what's read from `msdb` shouldn't show anything about whoever runs it. The captures use only metadata that's the same on any server. **Predict** before you see each output.
+    temp-scope:
+      title: Who sees a temporary table
+      text: |
+        Two sessions and two temporary tables: `#Mine`, **local** (only its session sees it), and `##CourseShared`, **global** (anyone sees it while it exists). Session A creates both and checks whether it sees them with `OBJECT_ID` on `tempdb`. Then Session B does the same and tries to read both tables.
+      predict:
+        question: What does Session B see?
+        options:
+          - Both tables, because they're in the same database, `tempdb`.
+          - "Neither: temporary tables aren't shared between sessions in any way."
+          - The global one, but not the local one; reading the local one gives error 208.
+          - The local one, but not the global one.
+        explanation: |
+          It sees the **global** one (`SharedRows` is 1) and **not the local** one: reading it gives error 208, "Invalid object name '#Mine'", as if it didn't exist. Both live in `tempdb`, but SQL Server adds a suffix to each `#table` so each session has its own, even if two sessions use the same name. That's why a procedure can create a `#temp` without clashing with another session running the same code. A global table is dropped when the session that created it ends and nobody else is using it; here it's dropped explicitly.
+    agent-tables:
+      title: Where Agent keeps its jobs
+      text: |
+        So as not to touch anyone's jobs, this query only looks at the structure of `msdb`: which tables hold the definition of the jobs and their steps, their schedules, and their history, and which columns the jobs table has. It doesn't read any job.
+      predict:
+        question: What does the first query return?
+        options:
+          - The five tables, in alphabetical order.
+          - "None: jobs are stored in `master`, not in `msdb`."
+          - Only `sysjobs`.
+        explanation: |
+          The **five tables**: `sysjobs` (the job), `sysjobsteps` (its steps), `sysjobschedules` and `sysschedules` (when it runs and the list of schedules), and `sysjobhistory` (what happened each time). The second query lists some columns of `sysjobs`: its name, whether it's enabled, its description, and when it was created. In practice you don't query these tables by hand to administer jobs, but use the `msdb` procedures (`sp_start_job`, `sp_add_jobstep`...) or the SSMS screens; reading the history is useful to find out why a job failed.
+    quiz:
+      title: Where it gets scheduled
+      text: |
+        You need the statistics of a database to be updated every night at 2:00.
+      question: What's the usual way to do it on your own instance?
+      options:
+        - A trigger in the `master` database.
+        - A script saved in `tempdb`, which SQL Server runs overnight.
+        - A SQL Server Agent job, with a T-SQL step and a schedule.
+        - A plan saved in Query Store.
+      explanation: |
+        A SQL Server Agent job: the step holds the T-SQL (for example, `UPDATE STATISTICS`), the schedule says it runs at 2:00, and the history stays in `msdb`. `tempdb` is emptied on every restart, so nothing saved there is any use; a trigger reacts to a change, not to a time; and Query Store keeps plans, not tasks.

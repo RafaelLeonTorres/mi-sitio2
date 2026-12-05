@@ -1,0 +1,279 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: no-permission
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Customers (Id int PRIMARY KEY, Name nvarchar(50) NOT NULL, Email nvarchar(80) NOT NULL);
+        INSERT INTO dbo.Customers VALUES (1, N'Ana', N'ana@example.com'), (2, N'Luis', N'luis@example.com');
+        CREATE USER Reader WITHOUT LOGIN;
+        GO
+        EXECUTE AS USER = 'Reader';
+        SELECT USER_NAME() AS CurrentUser;
+        SELECT Name FROM dbo.Customers;
+        REVERT;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [CurrentUser]
+                rows:
+                  - ["Reader"]
+            messages:
+              - { number: 229, level: 14, state: 5, line: 3, text: "The SELECT permission was denied on the object 'Customers', database 'CourseDb', schema 'dbo'." }
+    - id: view-chain
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Customers (Id int PRIMARY KEY, Name nvarchar(50) NOT NULL, Email nvarchar(80) NOT NULL);
+        INSERT INTO dbo.Customers VALUES (1, N'Ana', N'ana@example.com'), (2, N'Luis', N'luis@example.com');
+        GO
+        CREATE VIEW dbo.CustomerNames AS SELECT Id, Name FROM dbo.Customers;
+        GO
+        CREATE USER Reader WITHOUT LOGIN;
+        GRANT SELECT ON dbo.CustomerNames TO Reader;
+        GO
+        EXECUTE AS USER = 'Reader';
+        SELECT Name FROM dbo.CustomerNames;
+        SELECT Name FROM dbo.Customers;
+        REVERT;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Name]
+                rows:
+                  - ["Ana"]
+                  - ["Luis"]
+            messages:
+              - { number: 229, level: 14, state: 5, line: 3, text: "The SELECT permission was denied on the object 'Customers', database 'CourseDb', schema 'dbo'." }
+    - id: role-deny
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Customers (Id int PRIMARY KEY, Name nvarchar(50) NOT NULL, Email nvarchar(80) NOT NULL);
+        INSERT INTO dbo.Customers VALUES (1, N'Ana', N'ana@example.com'), (2, N'Luis', N'luis@example.com');
+        CREATE USER Reader WITHOUT LOGIN;
+        CREATE ROLE Analysts;
+        ALTER ROLE Analysts ADD MEMBER Reader;
+        GRANT SELECT ON dbo.Customers TO Analysts;
+        GO
+        EXECUTE AS USER = 'Reader';
+        SELECT Name, Email FROM dbo.Customers;
+        REVERT;
+        GO
+        DENY SELECT ON dbo.Customers (Email) TO Reader;
+        GO
+        EXECUTE AS USER = 'Reader';
+        SELECT Name FROM dbo.Customers;
+        SELECT Name, Email FROM dbo.Customers;
+        SELECT * FROM dbo.Customers;
+        REVERT;
+        GO
+        SELECT p.name AS Principal, pe.state_desc AS State, pe.permission_name AS Permission,
+               OBJECT_NAME(pe.major_id) AS ObjectName, COL_NAME(pe.major_id, pe.minor_id) AS ColumnName
+        FROM sys.database_permissions AS pe
+        JOIN sys.database_principals AS p ON p.principal_id = pe.grantee_principal_id
+        WHERE p.name IN (N'Reader', N'Analysts') AND pe.class = 1
+        ORDER BY p.name, pe.state_desc;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [Name, Email]
+                rows:
+                  - ["Ana", "ana@example.com"]
+                  - ["Luis", "luis@example.com"]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [Name]
+                rows:
+                  - ["Ana"]
+                  - ["Luis"]
+            messages:
+              - { number: 230, level: 14, state: 1, line: 3, text: "The SELECT permission was denied on the column 'Email' of the object 'Customers', database 'CourseDb', schema 'dbo'." }
+              - { number: 230, level: 14, state: 1, line: 4, text: "The SELECT permission was denied on the column 'Email' of the object 'Customers', database 'CourseDb', schema 'dbo'." }
+          - results:
+              - columns: [Principal, State, Permission, ObjectName, ColumnName]
+                rows:
+                  - ["Analysts", "GRANT", "SELECT", "Customers", null]
+                  - ["Reader", "DENY", "SELECT", "Customers", "Email"]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 1
+es:
+  slug: inicios-de-sesion-y-permisos
+  title: Inicios de sesión y permisos
+  summary: "Quién puede entrar a SQL Server y qué puede hacer: logins, usuarios, roles, GRANT y DENY."
+  steps:
+    what:
+      title: Quién entra y qué puede hacer
+      text: |
+        La seguridad de SQL Server responde dos preguntas: **quién eres** y **qué puedes hacer**. Las piezas, de afuera hacia adentro:
+
+        - **Inicio de sesión (*login*):** la identidad que entra al **servidor**. Puede ser de Windows o de Microsoft Entra ID (lo recomendado: la contraseña no pasa por tu código) o de SQL Server, con usuario y contraseña.
+        - **Usuario:** la identidad dentro de **una base de datos**. Un login se asigna a un usuario en cada base donde debe entrar. (También hay usuarios sin login, que sirven para pruebas y para permisos que viajan en un módulo.)
+        - **Rol:** un grupo de permisos al que se agregan usuarios. Hay roles de servidor (como `sysadmin`) y de base (`db_datareader`, `db_datawriter`, `db_owner`), y puedes crear los tuyos.
+        - **Permiso:** qué se puede hacer con qué cosa (`SELECT` en una tabla, `EXECUTE` en un procedimiento...). Se **concede** con `GRANT`, se **niega** con `DENY` y se **quita** lo concedido o negado con `REVOKE`.
+
+        La regla que más importa: **`DENY` gana siempre** sobre `GRANT`, de cualquier fuente (el usuario o uno de sus roles). Y el principio de diseño: **mínimo privilegio**. Una aplicación no entra como `sa` ni como `sysadmin`: tiene su propio acceso y solo lo que necesita. Un acceso así se ve en T-SQL como esto (la contraseña es un marcador; nunca se escribe una real en el código ni en un repositorio):
+
+        ```tsql
+        CREATE LOGIN AppReader WITH PASSWORD = '<a-long-generated-password>';
+        CREATE USER AppReader FOR LOGIN AppReader;
+        ALTER ROLE db_datareader ADD MEMBER AppReader;
+        ```
+
+        **Cómo se ve aquí.** Esta lección no crea inicios de sesión en ningún servidor. Los escenarios usan un usuario sin login (`CREATE USER ... WITHOUT LOGIN`) dentro de una base temporal, y `EXECUTE AS USER` para probar qué puede hacer ese usuario; `REVERT` regresa a tu identidad. Cada paso muestra lo que grabó un SQL Server real. Antes de ver la salida, **predice**.
+    no-permission:
+      title: Un usuario sin permisos
+      text: |
+        Se crea un usuario `Reader` y no se le concede nada. Un usuario nuevo solo puede conectarse a la base (`CONNECT`). El script lo prueba con `EXECUTE AS USER`: primero pregunta quién es, y luego intenta leer una tabla.
+      predict:
+        question: ¿Qué pasa con el `SELECT` de `Reader` sobre la tabla?
+        options:
+          - "Devuelve las dos filas: poder conectarse a la base basta para leer."
+          - Falla con el error 208, como si la tabla no existiera.
+          - Falla con el error 229, permiso denegado.
+          - Devuelve cero filas, sin error.
+        explanation: |
+          Falla con el **error 229**: "The SELECT permission was denied on the object 'Customers'". Es una negación por omisión: no hay un `GRANT`, y en SQL Server lo que no se concede, no se puede. La primera consulta sí funcionó (`USER_NAME()` dice `Reader`), así que la suplantación con `EXECUTE AS` está activa. El mensaje habla de `CourseDb`, el nombre fijo con el que se normalizó la base temporal.
+    view-chain:
+      title: Dar acceso a través de una vista
+      text: |
+        Una forma común de exponer solo parte de una tabla es una vista. Aquí `Reader` recibe `SELECT` **solo sobre la vista** `CustomerNames`, que muestra el `Id` y el nombre, pero no el correo. Después intenta leer la vista y la tabla.
+      predict:
+        question: ¿Qué pasa con cada consulta?
+        options:
+          - "Las dos funcionan: la vista da acceso a la tabla de abajo."
+          - La de la vista funciona; la de la tabla falla con el error 229.
+          - "Las dos fallan: sin permiso en la tabla, la vista tampoco sirve."
+          - La de la vista falla y la de la tabla funciona.
+        explanation: |
+          La de la vista funciona y la de la tabla falla con el error 229. Mientras la vista y la tabla tengan el mismo dueño (aquí, el esquema `dbo`), SQL Server no vuelve a revisar los permisos de la tabla al leer a través de la vista: es la **cadena de propiedad**. Así puedes dar acceso a unas columnas o filas sin abrir la tabla entera. Lo mismo vale para los procedimientos almacenados.
+    role-deny:
+      title: Roles, DENY y el error 230
+      text: |
+        Ahora `Reader` es miembro del rol `Analysts`, que tiene `SELECT` sobre toda la tabla. Después se le niega a `Reader` la lectura de la columna `Email`. Fíjate en qué consultas pasan: la que no menciona `Email`, la que lo pide por nombre y `SELECT *`, que también lo incluye.
+
+        Al final, `sys.database_permissions` muestra qué quedó concedido y negado.
+      predict:
+        question: ¿Qué pasa después del `DENY`?
+        options:
+          - "Las tres consultas funcionan: el `GRANT` del rol pesa más que el `DENY` de un usuario."
+          - La que no incluye `Email` funciona; las otras dos fallan con el error 230.
+          - "Las tres fallan: negar una columna bloquea toda la tabla."
+          - Funcionan las que piden `Email` por nombre, pero `SELECT *` falla.
+        explanation: |
+          La consulta que solo pide `Name` funciona. Las otras dos fallan con el **error 230** (permiso denegado sobre una *columna*), y `SELECT *` es una de ellas porque incluye `Email`. Antes del `DENY`, `Reader` leía todo por el rol; después, el `DENY` ganó al `GRANT` del rol. La última consulta lista los permisos con sus nombres: el `GRANT` de `Analysts` sobre la tabla y el `DENY` de `Reader` sobre la columna.
+    quiz:
+      title: Quién gana, GRANT o DENY
+      text: |
+        Un usuario pertenece a dos roles de base.
+      question: Un rol tiene `GRANT SELECT` sobre una tabla y el otro tiene `DENY SELECT` sobre la misma tabla. ¿Puede el usuario leerla?
+      options:
+        - Sí, porque basta que un rol se lo conceda.
+        - No, porque `DENY` gana siempre sobre `GRANT`.
+        - Depende de cuál de los dos roles se creó primero.
+        - Solo si además es miembro de `db_datareader`.
+      explanation: |
+        No: `DENY` gana siempre sobre `GRANT`, sin importar de qué rol venga ni el orden. Por eso conviene usar `DENY` con cuidado, solo para excepciones concretas, y dar los permisos con `GRANT` a roles. (Quien es `sysadmin` no pasa por la revisión de permisos, y por eso nadie más que quien administra el servidor debe serlo.)
+en:
+  slug: logins-and-permissions
+  title: Logins and permissions
+  summary: "Who can get into SQL Server and what they can do: logins, users, roles, GRANT, and DENY."
+  steps:
+    what:
+      title: Who gets in and what they can do
+      text: |
+        SQL Server security answers two questions: **who are you** and **what can you do**. The pieces, from the outside in:
+
+        - **Login:** the identity that gets into the **server**. It can be a Windows or Microsoft Entra ID one (recommended: the password never goes through your code) or a SQL Server one, with a user name and password.
+        - **User:** the identity inside **one database**. A login is mapped to a user in each database it needs to enter. (There are also users without a login, useful for tests and for permissions that travel inside a module.)
+        - **Role:** a group of permissions that users are added to. There are server roles (like `sysadmin`) and database roles (`db_datareader`, `db_datawriter`, `db_owner`), and you can create your own.
+        - **Permission:** what can be done with what (`SELECT` on a table, `EXECUTE` on a procedure...). You **grant** it with `GRANT`, **deny** it with `DENY`, and **remove** what was granted or denied with `REVOKE`.
+
+        The rule that matters most: **`DENY` always wins** over `GRANT`, from any source (the user or one of their roles). And the design principle: **least privilege**. An application doesn't sign in as `sa` or as `sysadmin`: it has its own access and only what it needs. Access like that looks like this in T-SQL (the password is a placeholder; a real one is never written in code or in a repository):
+
+        ```tsql
+        CREATE LOGIN AppReader WITH PASSWORD = '<a-long-generated-password>';
+        CREATE USER AppReader FOR LOGIN AppReader;
+        ALTER ROLE db_datareader ADD MEMBER AppReader;
+        ```
+
+        **How it looks here.** This lesson doesn't create logins on any server. The scenarios use a user without a login (`CREATE USER ... WITHOUT LOGIN`) inside a temporary database, and `EXECUTE AS USER` to test what that user can do; `REVERT` takes you back to your own identity. Each step shows what a real SQL Server recorded. Before you see the output, **predict**.
+    no-permission:
+      title: A user with no permissions
+      text: |
+        A user `Reader` is created and nothing is granted to it. A new user can only connect to the database (`CONNECT`). The script tests it with `EXECUTE AS USER`: first it asks who it is, and then it tries to read a table.
+      predict:
+        question: What happens to `Reader`'s `SELECT` on the table?
+        options:
+          - "It returns both rows: being able to connect to the database is enough to read."
+          - It fails with error 208, as if the table didn't exist.
+          - It fails with error 229, permission denied.
+          - It returns zero rows, with no error.
+        explanation: |
+          It fails with **error 229**: "The SELECT permission was denied on the object 'Customers'". It's a denial by default: there's no `GRANT`, and in SQL Server what isn't granted can't be done. The first query did work (`USER_NAME()` says `Reader`), so the impersonation with `EXECUTE AS` is active. The message talks about `CourseDb`, the fixed name the temporary database was normalized to.
+    view-chain:
+      title: Granting access through a view
+      text: |
+        A common way to expose only part of a table is a view. Here `Reader` gets `SELECT` **only on the view** `CustomerNames`, which shows the `Id` and the name, but not the email. Then it tries to read the view and the table.
+      predict:
+        question: What happens with each query?
+        options:
+          - "Both work: the view gives access to the table underneath."
+          - The view's works; the table's fails with error 229.
+          - "Both fail: without permission on the table, the view doesn't help either."
+          - The view's fails and the table's works.
+        explanation: |
+          The view's works and the table's fails with error 229. As long as the view and the table have the same owner (here, the `dbo` schema), SQL Server doesn't check the table's permissions again when reading through the view: it's the **ownership chain**. That way you can give access to some columns or rows without opening the whole table. The same goes for stored procedures.
+    role-deny:
+      title: Roles, DENY, and error 230
+      text: |
+        Now `Reader` is a member of the `Analysts` role, which has `SELECT` on the whole table. Then `Reader` is denied reading the `Email` column. Notice which queries go through: the one that doesn't mention `Email`, the one that asks for it by name, and `SELECT *`, which includes it too.
+
+        At the end, `sys.database_permissions` shows what's left granted and denied.
+      predict:
+        question: What happens after the `DENY`?
+        options:
+          - "All three queries work: the role's `GRANT` outweighs a user's `DENY`."
+          - The one without `Email` works; the other two fail with error 230.
+          - "All three fail: denying one column blocks the whole table."
+          - The ones that ask for `Email` by name work, but `SELECT *` fails.
+        explanation: |
+          The query that asks only for `Name` works. The other two fail with **error 230** (permission denied on a *column*), and `SELECT *` is one of them because it includes `Email`. Before the `DENY`, `Reader` read everything through the role; afterwards, the `DENY` beat the role's `GRANT`. The last query lists the permissions by name: `Analysts`' `GRANT` on the table and `Reader`'s `DENY` on the column.
+    quiz:
+      title: Who wins, GRANT or DENY
+      text: |
+        A user belongs to two database roles.
+      question: One role has `GRANT SELECT` on a table and the other has `DENY SELECT` on the same table. Can the user read it?
+      options:
+        - Yes, because it's enough that one role grants it.
+        - No, because `DENY` always wins over `GRANT`.
+        - It depends on which of the two roles was created first.
+        - Only if they're also a member of `db_datareader`.
+      explanation: |
+        No: `DENY` always wins over `GRANT`, no matter which role it comes from or the order. That's why `DENY` should be used with care, only for specific exceptions, and permissions should be given with `GRANT` to roles. (A `sysadmin` doesn't go through the permission check, which is why nobody but whoever administers the server should be one.)

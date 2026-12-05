@@ -1,0 +1,286 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: query-store
+      kind: captured
+      script: |
+        ALTER DATABASE CURRENT SET QUERY_STORE = ON (OPERATION_MODE = READ_WRITE, QUERY_CAPTURE_MODE = ALL, INTERVAL_LENGTH_MINUTES = 1440);
+        CREATE TABLE dbo.Orders (Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY, Total decimal(10, 2) NOT NULL);
+        INSERT INTO dbo.Orders VALUES (1, 10.00), (2, 20.00), (3, 30.00);
+        GO
+        CREATE VIEW dbo.TotalRuns AS
+        SELECT qt.query_sql_text AS QueryText, SUM(rs.count_executions) AS Executions
+        FROM sys.query_store_query_text AS qt
+        JOIN sys.query_store_query AS q ON q.query_text_id = qt.query_text_id
+        JOIN sys.query_store_plan AS p ON p.query_id = q.query_id
+        JOIN sys.query_store_runtime_stats AS rs ON rs.plan_id = p.plan_id
+        WHERE qt.query_sql_text LIKE N'%[[]GrandTotal]%'
+        GROUP BY qt.query_sql_text;
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        DECLARE @seen int = 0, @tries int = 0;
+        WHILE @seen < 3 AND @tries < 50
+        BEGIN
+            EXEC sys.sp_query_store_flush_db;
+            SELECT @seen = ISNULL(SUM(Executions), 0) FROM dbo.TotalRuns;
+            SET @tries += 1;
+            IF @seen < 3 WAITFOR DELAY '00:00:00.200';
+        END;
+        GO
+        SELECT QueryText, Executions FROM dbo.TotalRuns;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [QueryText, Executions]
+                rows:
+                  - ["(@1 tinyint)SELECT SUM([Total]) [GrandTotal] FROM [dbo].[Orders] WHERE [Id]>@1", 3]
+            messages: []
+    - id: plan-cache
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Orders (Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY, Total decimal(10, 2) NOT NULL);
+        INSERT INTO dbo.Orders VALUES (1, 10.00), (2, 20.00), (3, 30.00);
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        SELECT SUM(Total) AS GrandTotal FROM dbo.Orders WHERE Id > 0;
+        GO
+        SELECT st.text AS QueryText, qs.execution_count AS Executions
+        FROM sys.dm_exec_query_stats AS qs
+        CROSS APPLY sys.dm_exec_sql_text(qs.sql_handle) AS st
+        CROSS APPLY sys.dm_exec_plan_attributes(qs.plan_handle) AS pa
+        WHERE pa.attribute = N'dbid' AND CONVERT(int, pa.value) = DB_ID()
+          AND st.text LIKE N'%GrandTotal%' AND st.text NOT LIKE N'%dm_exec_query_stats%';
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results:
+              - columns: [GrandTotal]
+                rows:
+                  - ["60.00"]
+            messages: []
+          - results:
+              - columns: [QueryText, Executions]
+                rows:
+                  - ["(@1 tinyint)SELECT SUM([Total]) [GrandTotal] FROM [dbo].[Orders] WHERE [Id]>@1", 3]
+            messages: []
+    - id: index-usage
+      kind: captured
+      script: |
+        CREATE TABLE dbo.Orders (Id int NOT NULL CONSTRAINT PK_Orders PRIMARY KEY, Total decimal(10, 2) NOT NULL);
+        INSERT INTO dbo.Orders VALUES (1, 10.00), (2, 20.00), (3, 30.00);
+        GO
+        DECLARE @total decimal(10, 2), @count int;
+        SELECT @total = SUM(Total) FROM dbo.Orders WHERE Id > 0;
+        SELECT @total = SUM(Total) FROM dbo.Orders WHERE Id > 0;
+        SELECT @total = SUM(Total) FROM dbo.Orders WHERE Id > 0;
+        SELECT @count = COUNT(*) FROM dbo.Orders;
+        UPDATE dbo.Orders SET Total = Total + 1 WHERE Id = 1;
+        GO
+        SELECT i.name AS IndexName, s.user_seeks, s.user_scans, s.user_lookups, s.user_updates
+        FROM sys.dm_db_index_usage_stats AS s
+        JOIN sys.indexes AS i ON i.object_id = s.object_id AND i.index_id = s.index_id
+        WHERE s.database_id = DB_ID() AND s.object_id = OBJECT_ID(N'dbo.Orders');
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages: []
+          - results:
+              - columns: [IndexName, user_seeks, user_scans, user_lookups, user_updates]
+                rows:
+                  - ["PK_Orders", 4, 1, 0, 2]
+            messages: []
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: query-store-y-vistas-de-administracion
+  title: Query Store y vistas de administración
+  summary: Cómo ver qué ejecuta SQL Server y cuánto le cuesta, con Query Store y las vistas de administración (DMV).
+  steps:
+    what:
+      title: Dónde mirar cuando algo va lento
+      text: |
+        SQL Server lleva la cuenta de lo que hace, y la expone en dos lugares:
+
+        - **Vistas de administración dinámica (DMV)**, como `sys.dm_exec_requests` (lo que corre ahora), `sys.dm_exec_query_stats` (estadísticas de los planes en caché), `sys.dm_db_index_usage_stats` (cómo se usan los índices) o `sys.dm_os_wait_stats` (en qué espera el servidor). Son **fotos del momento, en memoria**: se reinician con el servidor, y un plan que sale de la caché se lleva sus estadísticas. Para leerlas hace falta un permiso especial (`VIEW SERVER STATE`, o en SQL Server 2022, `VIEW SERVER PERFORMANCE STATE`).
+        - **Query Store**, que guarda **en la propia base de datos** cada consulta, sus planes y sus estadísticas de ejecución por intervalos de tiempo. Sobrevive a reinicios y permite comparar un hoy contra un ayer: ver qué consulta empeoró después de un cambio y, si hace falta, **forzar** el plan anterior. En una base nueva de SQL Server 2022 viene encendido.
+
+        Se consulta con SQL normal: son vistas del sistema. La regla de oro es leer sin cambiar nada, y recordar que el texto de las consultas puede traer datos personales, así que una vista de administración no es para dársela a cualquiera.
+
+        **Lo que ves aquí.** Las salidas de esta lección vienen de bases temporales y evitan todo lo que identifique la máquina o las sesiones (nombres de servidor, rutas, identificadores de sesión). Cada paso muestra lo que grabó un SQL Server real. **Predice** antes de ver la salida.
+    query-store:
+      title: "Query Store: lo que quedó guardado"
+      text: |
+        El script enciende Query Store en la base temporal, con captura de **todas** las consultas, y ejecuta tres veces la misma consulta, cada una en su propio lote. Query Store escribe en segundo plano, así que el script crea una vista (`dbo.TotalRuns`) que resume lo guardado y espera, forzando `sp_query_store_flush_db`, hasta ver las tres ejecuciones. Al final consulta la vista: el texto de la consulta, y la suma de ejecuciones de sus planes.
+      predict:
+        question: ¿Qué devuelve Query Store para esa consulta?
+        options:
+          - 3 ejecuciones, con el texto tal como lo escribiste.
+          - 3 ejecuciones, pero con el texto reescrito, con un parámetro en lugar del 0.
+          - 1 ejecución, porque guarda una sola entrada por consulta.
+          - "Nada: Query Store solo registra consultas lentas."
+        explanation: |
+          Devuelve **3 ejecuciones** y un texto que no es idéntico al tuyo: SQL Server aplicó **parametrización simple** y cambió el `0` por el parámetro `@1` (de tipo `tinyint`), de modo que `WHERE Id > 0` y `WHERE Id > 5` compartan el mismo plan. Es útil recordarlo al buscar una consulta por su texto: busca por una parte que no cambie, como el alias `GrandTotal`. (Con la captura en `AUTO`, que es la predeterminada, una consulta tan barata y rara podría no guardarse.)
+    plan-cache:
+      title: "sys.dm_exec_query_stats: la caché de planes"
+      text: |
+        La misma consulta, tres ejecuciones, pero ahora se mira la **caché de planes**, sin Query Store, con `sys.dm_exec_query_stats` y el texto de cada plan (`sys.dm_exec_sql_text`). Un filtro con `sys.dm_exec_plan_attributes` deja solo los planes de esta base de datos, porque la vista cubre todo el servidor.
+      predict:
+        question: ¿Qué devuelve?
+        options:
+          - "Una fila con el texto parametrizado y `Executions` en 3: el plan se reutilizó dos veces."
+          - Tres filas, una por ejecución, cada una con `Executions` en 1.
+          - "Ninguna fila: la caché solo guarda planes de procedimientos almacenados."
+        explanation: |
+          Una fila con **3**: SQL Server compiló el plan una vez y lo **reutilizó**, y el contador del plan sube con cada ejecución. Es la información que se usa para encontrar las consultas más repetidas o más costosas. La diferencia con Query Store es la vida de los datos: esto vive en memoria y se pierde si el servidor se reinicia o si el plan sale de la caché; Query Store lo conserva en la base.
+    index-usage:
+      title: "sys.dm_db_index_usage_stats: ¿se usa este índice?"
+      text: |
+        Esta vista cuenta cómo se usó cada índice desde que arrancó el servidor: **seeks** (búsquedas directas por la llave), **scans** (recorridos), **lookups** (regresar a la tabla por columnas que el índice no tiene) y **updates** (veces que hubo que mantenerlo por un cambio). Sirve para encontrar índices que nadie lee y solo cuestan en cada escritura.
+
+        El script hace una carga de 3 filas, tres sumas con un filtro por la llave, un `COUNT(*)` y un `UPDATE` por la llave, y después lee lo que contó el índice de la llave primaria.
+      predict:
+        question: ¿Qué cuenta `PK_Orders`?
+        options:
+          - 4 seeks, 1 scan, 0 lookups y 2 updates.
+          - 3 seeks, 1 scan, 0 lookups y 1 update.
+          - 0 seeks, 5 scans, 0 lookups y 0 updates.
+          - "Todo en 0: la vista se llena solo después de reiniciar el servidor."
+        explanation: |
+          Cuenta **4 seeks, 1 scan, 0 lookups y 2 updates**. Los seeks son las tres sumas con `Id > 0` y la búsqueda de la fila del `UPDATE`; el scan, el `COUNT(*)`; y los dos updates, la carga inicial (una instrucción) y el `UPDATE`. En una base real, un índice con muchos updates y ningún seek ni scan es un candidato a borrarse; pero ojo, la vista se reinicia con el servidor, así que se mira después de un periodo largo de trabajo normal.
+    quiz:
+      title: DMV o Query Store
+      text: |
+        Tu servidor se reinició anoche. Hoy un reporte va lento, y te preguntan si ayer era igual.
+      question: ¿Qué te permite comparar con ayer?
+      options:
+        - "`sys.dm_exec_query_stats`: guarda el historial de cada plan."
+        - "`sys.dm_exec_requests`: muestra lo que corrió en los últimos días."
+        - Query Store, porque guarda en la base de datos las estadísticas por intervalos y sobrevive a reinicios.
+        - "Ninguno: SQL Server no guarda historial de consultas."
+      explanation: |
+        Query Store: las estadísticas están en la base, divididas en intervalos de tiempo, y un reinicio no las borra. Las DMV son memoria: `sys.dm_exec_query_stats` se vació con el reinicio, y `sys.dm_exec_requests` solo muestra lo que está corriendo en este momento.
+en:
+  slug: query-store-and-management-views
+  title: Query Store and management views
+  summary: How to see what SQL Server runs and what it costs, with Query Store and the dynamic management views (DMVs).
+  steps:
+    what:
+      title: Where to look when something is slow
+      text: |
+        SQL Server keeps count of what it does, and exposes it in two places:
+
+        - **Dynamic management views (DMVs)**, like `sys.dm_exec_requests` (what's running now), `sys.dm_exec_query_stats` (statistics of the cached plans), `sys.dm_db_index_usage_stats` (how indexes are used), or `sys.dm_os_wait_stats` (what the server waits on). They're **snapshots of the moment, in memory**: they reset with the server, and a plan that leaves the cache takes its statistics with it. Reading them takes a special permission (`VIEW SERVER STATE`, or in SQL Server 2022, `VIEW SERVER PERFORMANCE STATE`).
+        - **Query Store**, which keeps **in the database itself** each query, its plans, and its execution statistics by time interval. It survives restarts and lets you compare today against yesterday: see which query got worse after a change and, if needed, **force** the previous plan. In a new SQL Server 2022 database it comes turned on.
+
+        You query them with plain SQL: they're system views. The golden rule is to read without changing anything, and to remember that the text of the queries may hold personal data, so a management view isn't something to hand to just anyone.
+
+        **What you see here.** This lesson's outputs come from temporary databases and avoid anything that identifies the machine or the sessions (server names, paths, session identifiers). Each step shows what a real SQL Server recorded. **Predict** before you see the output.
+    query-store:
+      title: "Query Store: what was kept"
+      text: |
+        The script turns Query Store on in the temporary database, capturing **all** queries, and runs the same query three times, each in its own batch. Query Store writes in the background, so the script creates a view (`dbo.TotalRuns`) that summarizes what is stored and waits, forcing `sp_query_store_flush_db`, until it sees the three executions. At the end it queries the view: the text of the query, and the sum of the executions of its plans.
+      predict:
+        question: What does Query Store return for that query?
+        options:
+          - 3 executions, with the text exactly as you wrote it.
+          - 3 executions, but with the text rewritten, with a parameter in place of the 0.
+          - 1 execution, because it keeps a single entry per query.
+          - "Nothing: Query Store only records slow queries."
+        explanation: |
+          It returns **3 executions** and a text that isn't identical to yours: SQL Server applied **simple parameterization** and replaced the `0` with the parameter `@1` (of type `tinyint`), so that `WHERE Id > 0` and `WHERE Id > 5` share the same plan. It's worth remembering when you look for a query by its text: search for a part that doesn't change, like the alias `GrandTotal`. (With the capture in `AUTO`, the default, a query this cheap and this rare might not be stored.)
+    plan-cache:
+      title: "sys.dm_exec_query_stats: the plan cache"
+      text: |
+        The same query, three executions, but now looking at the **plan cache**, without Query Store, with `sys.dm_exec_query_stats` and the text of each plan (`sys.dm_exec_sql_text`). A filter with `sys.dm_exec_plan_attributes` leaves only this database's plans, because the view covers the whole server.
+      predict:
+        question: What does it return?
+        options:
+          - "One row with the parameterized text and `Executions` at 3: the plan was reused twice."
+          - Three rows, one per execution, each with `Executions` at 1.
+          - "No rows: the cache only keeps plans for stored procedures."
+        explanation: |
+          One row with **3**: SQL Server compiled the plan once and **reused** it, and the plan's counter goes up with each execution. It's the information used to find the most repeated or most expensive queries. The difference from Query Store is the life of the data: this lives in memory and is lost if the server restarts or the plan leaves the cache; Query Store keeps it in the database.
+    index-usage:
+      title: "sys.dm_db_index_usage_stats: is this index used?"
+      text: |
+        This view counts how each index was used since the server started: **seeks** (direct lookups by the key), **scans** (walks), **lookups** (going back to the table for columns the index doesn't have), and **updates** (times it had to be maintained because of a change). It helps find indexes nobody reads that only cost on every write.
+
+        The script loads 3 rows, runs three sums filtered by the key, a `COUNT(*)`, and an `UPDATE` by the key, and then reads what the primary key's index counted.
+      predict:
+        question: What does `PK_Orders` count?
+        options:
+          - 4 seeks, 1 scan, 0 lookups, and 2 updates.
+          - 3 seeks, 1 scan, 0 lookups, and 1 update.
+          - 0 seeks, 5 scans, 0 lookups, and 0 updates.
+          - "All 0: the view only fills up after restarting the server."
+        explanation: |
+          It counts **4 seeks, 1 scan, 0 lookups, and 2 updates**. The seeks are the three sums with `Id > 0` and the lookup of the `UPDATE`'s row; the scan, the `COUNT(*)`; and the two updates, the initial load (one statement) and the `UPDATE`. In a real database, an index with many updates and no seeks or scans is a candidate to drop; but careful, the view resets with the server, so you look at it after a long period of normal work.
+    quiz:
+      title: DMV or Query Store
+      text: |
+        Your server restarted last night. Today a report is slow, and you're asked whether it was the same yesterday.
+      question: What lets you compare with yesterday?
+      options:
+        - "`sys.dm_exec_query_stats`: it keeps the history of every plan."
+        - "`sys.dm_exec_requests`: it shows what ran in the last few days."
+        - Query Store, because it keeps the statistics by interval in the database and survives restarts.
+        - "None: SQL Server keeps no history of queries."
+      explanation: |
+        Query Store: the statistics are in the database, split into time intervals, and a restart doesn't erase them. DMVs are memory: `sys.dm_exec_query_stats` was emptied by the restart, and `sys.dm_exec_requests` only shows what's running right now.

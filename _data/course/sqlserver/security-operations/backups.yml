@@ -1,0 +1,188 @@
+shared:
+  minutes: 12
+  steps:
+    - id: what
+      kind: read
+    - id: recovery-model
+      kind: captured
+      script: |
+        ALTER DATABASE CURRENT SET RECOVERY FULL;
+        SELECT recovery_model_desc FROM sys.databases WHERE database_id = DB_ID();
+        GO
+        ALTER DATABASE CURRENT SET RECOVERY SIMPLE;
+        SELECT recovery_model_desc FROM sys.databases WHERE database_id = DB_ID();
+        GO
+        ALTER DATABASE CURRENT SET RECOVERY BULK_LOGGED;
+        SELECT recovery_model_desc FROM sys.databases WHERE database_id = DB_ID();
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [recovery_model_desc]
+                rows:
+                  - ["FULL"]
+            messages: []
+          - results:
+              - columns: [recovery_model_desc]
+                rows:
+                  - ["SIMPLE"]
+            messages: []
+          - results:
+              - columns: [recovery_model_desc]
+                rows:
+                  - ["BULK_LOGGED"]
+            messages: []
+    - id: restore
+      kind: read
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: copias-de-seguridad
+  title: Copias de seguridad
+  summary: Los tipos de copia de SQL Server, el modelo de recuperación y el orden para restaurar, con ejemplos de lectura.
+  steps:
+    what:
+      title: Qué copias existen y para qué sirve cada una
+      text: |
+        Una copia de seguridad (*backup*) es lo único que te regresa los datos después de un disco dañado, un error humano (un `DELETE` sin `WHERE`) o un ataque. SQL Server tiene tres tipos de copia de una base:
+
+        - **Completa (`FULL`):** todos los datos, más el registro necesario para dejar la base consistente. Es el punto de partida de cualquier restauración.
+        - **Diferencial (`DIFFERENTIAL`):** solo lo que cambió desde la última completa. Se restaura encima de ella y es más rápida y pequeña.
+        - **De registro de transacciones (`LOG`):** el registro desde la última copia de registro. Permite restaurar a **un momento exacto** (`STOPAT`), por ejemplo un minuto antes del `DELETE` equivocado.
+
+        Cuánto puedes perder y cuánto tardas en volver son tus objetivos (RPO y RTO), y la frecuencia de las copias sale de ellos: una completa cada noche y copias de registro cada 15 minutos dejan, como máximo, 15 minutos de datos en riesgo.
+
+        Las copias se escriben así. Las rutas son marcadores: la carpeta está en el **servidor**, no en tu computadora, y la cuenta del servicio de SQL Server debe poder escribir ahí.
+
+        ```tsql
+        BACKUP DATABASE Shop TO DISK = N'<backup-folder>\Shop_full.bak' WITH CHECKSUM, COMPRESSION;
+        BACKUP DATABASE Shop TO DISK = N'<backup-folder>\Shop_diff.bak' WITH DIFFERENTIAL, CHECKSUM;
+        BACKUP LOG Shop TO DISK = N'<backup-folder>\Shop_log1.trn' WITH CHECKSUM;
+        ```
+
+        **Por qué esta lección es de lectura.** `BACKUP` y `RESTORE` escriben y leen archivos en el disco del servidor, y dejan registro en la base `msdb` del servidor. Ese tipo de operación no se graba aquí: el curso solo corre en bases temporales que se borran. Lo que sí se puede ver sin tocar nada fuera de ellas es el **modelo de recuperación**, que decide qué copias son posibles.
+    recovery-model:
+      title: El modelo de recuperación
+      text: |
+        Cada base tiene un **modelo de recuperación**, y es el que decide qué se guarda en el registro de transacciones:
+
+        - `SIMPLE`: el registro se libera solo después de cada punto de control. **No hay copias de registro**, y solo puedes restaurar a una copia completa o diferencial: lo que pasó después se pierde.
+        - `FULL`: el registro se conserva hasta que haces una copia de registro. Permite restaurar a cualquier momento. Es lo normal en producción.
+        - `BULK_LOGGED`: como `FULL`, pero registra de forma mínima las cargas masivas, para que sean más rápidas. Permite copias de registro, con menos precisión en el tiempo.
+
+        Este script cambia el modelo de la base temporal tres veces con `ALTER DATABASE` y lo lee en `sys.databases` después de cada cambio.
+      predict:
+        question: ¿Qué muestra `recovery_model_desc` en cada consulta?
+        options:
+          - Siempre `FULL`, porque el modelo no se puede cambiar con la base abierta.
+          - "`FULL`, luego `SIMPLE` y luego `BULK_LOGGED`, en ese orden."
+          - "`SIMPLE`, `FULL` y `BULK_LOGGED`: SQL Server cambia primero el modelo más seguro."
+        explanation: |
+          Muestra `FULL`, `SIMPLE` y `BULK_LOGGED`, justo lo que se pidió en cada `ALTER DATABASE`: el cambio es inmediato y no pide reiniciar nada. Cambiar a `SIMPLE` en una base de producción es una decisión seria: rompe la cadena de copias de registro, y con ella la posibilidad de restaurar a un momento exacto. Si lo haces, la siguiente copia completa vuelve a empezar la cadena.
+    restore:
+      title: Restaurar en el orden correcto
+      text: |
+        Restaurar es seguir la cadena en orden: primero la completa, luego la diferencial más reciente y por último las copias de registro, hasta el momento que quieres. Todas menos la última se restauran con `NORECOVERY`, que deja la base **sin abrir** para poder seguir agregando copias; la última se restaura con `RECOVERY` y la base queda disponible.
+
+        ```tsql
+        RESTORE DATABASE Shop FROM DISK = N'<backup-folder>\Shop_full.bak' WITH NORECOVERY;
+        RESTORE DATABASE Shop FROM DISK = N'<backup-folder>\Shop_diff.bak' WITH NORECOVERY;
+        RESTORE LOG Shop FROM DISK = N'<backup-folder>\Shop_log1.trn'
+            WITH STOPAT = N'2026-12-04T10:15:00', RECOVERY;
+        ```
+
+        Dos hábitos que separan una estrategia de una ilusión:
+
+        - **Probar la restauración.** `RESTORE VERIFYONLY` comprueba que el archivo se pueda leer, pero la única prueba de verdad es restaurar la copia en otro servidor y revisar la base con `DBCC CHECKDB`. Una copia que nunca se restauró es una esperanza.
+        - **La regla 3-2-1:** tres copias de los datos, en dos tipos de medio distintos, y una fuera del lugar (otro centro de datos o la nube). Y cifradas, o con acceso restringido: una copia tiene los mismos datos que la base.
+
+        (En Azure SQL Database las copias son automáticas; en una instancia propia, las programas tú, normalmente con un trabajo de SQL Server Agent, que ves en la última lección.)
+    quiz:
+      title: Qué copia necesitas
+      text: |
+        Un viernes a las 10:20 alguien ejecuta por error un `DELETE` sin `WHERE`. La base está en `FULL`, con una copia completa cada noche y copias de registro cada 15 minutos.
+      question: ¿Cuál es la mejor forma de recuperar los datos con la menor pérdida?
+      options:
+        - Restaurar la copia completa de anoche y aceptar la pérdida de todo el día.
+        - Cambiar el modelo de recuperación a `SIMPLE`, para que SQL Server deshaga el borrado.
+        - Restaurar la completa, las copias de registro hasta un momento antes del `DELETE` con `STOPAT`, y recuperar de ahí lo borrado.
+        - Ejecutar `RESTORE VERIFYONLY` sobre la última copia de registro.
+      explanation: |
+        Restaurar la completa y los registros hasta un momento antes del error, con `STOPAT`: es lo que permite el modelo `FULL` con copias de registro, y pierdes solo unos minutos. En la práctica, se restaura en una base **aparte** y se copian de ahí las filas borradas, para no perder lo que se hizo después en la base viva. `SIMPLE` no deshace nada y justo elimina esta opción, y `VERIFYONLY` solo comprueba que el archivo se pueda leer.
+en:
+  slug: backups
+  title: Backups
+  summary: The kinds of SQL Server backup, the recovery model, and the order to restore in, with reading examples.
+  steps:
+    what:
+      title: Which backups exist and what each one is for
+      text: |
+        A backup is the only thing that brings your data back after a damaged disk, a human error (a `DELETE` without `WHERE`), or an attack. SQL Server has three kinds of database backup:
+
+        - **Full (`FULL`):** all the data, plus the log needed to leave the database consistent. It's the starting point of any restore.
+        - **Differential (`DIFFERENTIAL`):** only what changed since the last full one. It's restored on top of it and is faster and smaller.
+        - **Transaction log (`LOG`):** the log since the last log backup. It lets you restore to **an exact moment** (`STOPAT`), such as one minute before the wrong `DELETE`.
+
+        How much you can lose and how long you take to come back are your objectives (RPO and RTO), and how often you take backups follows from them: a full one every night and log backups every 15 minutes leave, at most, 15 minutes of data at risk.
+
+        Backups are written like this. The paths are placeholders: the folder is on the **server**, not on your computer, and the SQL Server service account must be able to write there.
+
+        ```tsql
+        BACKUP DATABASE Shop TO DISK = N'<backup-folder>\Shop_full.bak' WITH CHECKSUM, COMPRESSION;
+        BACKUP DATABASE Shop TO DISK = N'<backup-folder>\Shop_diff.bak' WITH DIFFERENTIAL, CHECKSUM;
+        BACKUP LOG Shop TO DISK = N'<backup-folder>\Shop_log1.trn' WITH CHECKSUM;
+        ```
+
+        **Why this lesson is reading only.** `BACKUP` and `RESTORE` write and read files on the server's disk, and leave a record in the server's `msdb` database. That kind of operation isn't recorded here: the course only runs on temporary databases that get deleted. What can be seen without touching anything outside them is the **recovery model**, which decides which backups are possible.
+    recovery-model:
+      title: The recovery model
+      text: |
+        Every database has a **recovery model**, and it's what decides what's kept in the transaction log:
+
+        - `SIMPLE`: the log is freed on its own after each checkpoint. **There are no log backups**, and you can only restore to a full or differential backup: what happened afterwards is lost.
+        - `FULL`: the log is kept until you take a log backup. It allows restoring to any moment. It's the normal choice in production.
+        - `BULK_LOGGED`: like `FULL`, but it logs bulk loads minimally, to make them faster. It allows log backups, with less precision in time.
+
+        This script changes the temporary database's model three times with `ALTER DATABASE` and reads it in `sys.databases` after each change.
+      predict:
+        question: What does `recovery_model_desc` show in each query?
+        options:
+          - Always `FULL`, because the model can't be changed while the database is open.
+          - "`FULL`, then `SIMPLE`, and then `BULK_LOGGED`, in that order."
+          - "`SIMPLE`, `FULL`, and `BULK_LOGGED`: SQL Server changes the safest model first."
+        explanation: |
+          It shows `FULL`, `SIMPLE`, and `BULK_LOGGED`, exactly what each `ALTER DATABASE` asked for: the change is immediate and doesn't require restarting anything. Switching to `SIMPLE` in a production database is a serious decision: it breaks the chain of log backups, and with it the ability to restore to an exact moment. If you do, the next full backup starts the chain again.
+    restore:
+      title: Restoring in the right order
+      text: |
+        Restoring is following the chain in order: first the full one, then the most recent differential, and finally the log backups, up to the moment you want. All but the last are restored with `NORECOVERY`, which leaves the database **not open** so you can keep adding backups; the last one is restored with `RECOVERY` and the database becomes available.
+
+        ```tsql
+        RESTORE DATABASE Shop FROM DISK = N'<backup-folder>\Shop_full.bak' WITH NORECOVERY;
+        RESTORE DATABASE Shop FROM DISK = N'<backup-folder>\Shop_diff.bak' WITH NORECOVERY;
+        RESTORE LOG Shop FROM DISK = N'<backup-folder>\Shop_log1.trn'
+            WITH STOPAT = N'2026-12-04T10:15:00', RECOVERY;
+        ```
+
+        Two habits that separate a strategy from an illusion:
+
+        - **Test the restore.** `RESTORE VERIFYONLY` checks that the file can be read, but the only real proof is restoring the backup on another server and checking the database with `DBCC CHECKDB`. A backup that has never been restored is a hope.
+        - **The 3-2-1 rule:** three copies of the data, on two different kinds of media, and one off-site (another data center or the cloud). And encrypted, or with restricted access: a backup holds the same data as the database.
+
+        (In Azure SQL Database the backups are automatic; on your own instance, you schedule them, usually with a SQL Server Agent job, which you'll see in the last lesson.)
+    quiz:
+      title: Which backup you need
+      text: |
+        On a Friday at 10:20 someone runs a `DELETE` without `WHERE` by mistake. The database is in `FULL`, with a full backup every night and log backups every 15 minutes.
+      question: What's the best way to recover the data with the least loss?
+      options:
+        - Restore last night's full backup and accept losing the whole day.
+        - Switch the recovery model to `SIMPLE`, so SQL Server undoes the delete.
+        - Restore the full backup and the log backups up to a moment before the `DELETE` with `STOPAT`, and recover what was deleted from there.
+        - Run `RESTORE VERIFYONLY` on the latest log backup.
+      explanation: |
+        Restore the full backup and the logs up to a moment before the error, with `STOPAT`: it's what the `FULL` model with log backups allows, and you lose only a few minutes. In practice, you restore into a **separate** database and copy the deleted rows from there, so you don't lose what was done afterwards in the live database. `SIMPLE` undoes nothing and in fact removes this option, and `VERIFYONLY` only checks that the file can be read.
