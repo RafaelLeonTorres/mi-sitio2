@@ -22,7 +22,7 @@ Cada casilla se marca al terminar.
 
 La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B es contenido nuevo y grande; va después, en su propio pull request. Las ramas de la etapa C se unen después de las dos (fase 12).
 
-**Dónde vamos (4 de diciembre de 2026, 19:50).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. De la B, las fases 7 a 10 tienen sus commits en `ajustes-contenido`, y la 11 quedó a medias, sin commit, en los cuatro proyectos. En esta carpeta hay además cambios sin commit en el CV (fase 3). La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
+**Dónde vamos (4 de diciembre de 2026, 19:50).** Nada de lo de abajo está subido. La etapa A está completa en `ajustes-auditoria`. De la B, las fases 7 a 10 tienen sus commits en `ajustes-contenido`, y la 11 quedó a medias, sin commit, en los cuatro proyectos. La etapa C se detuvo hacia las 18:16, con trabajo sin commit en varias partes (fases 12 y 13). Lo que depende de ti está marcado con **(tú)**.
 
 ## 2. Decisiones
 
@@ -85,7 +85,7 @@ La etapa A se puede publicar en cuanto esté lista (un pull request). La etapa B
 - [x] Cartas (es/en): la frase sobre el sitio menciona los proyectos y los cursos (el laboratorio y el simulador quedaron en el CV para no alargar la carta).
 - [x] Workflow: compilar los PDF antes de construir el sitio y publicarlos; las cartas genéricas, fuera del sitio y del mapa del sitio; publicación mensual. Los cuatro documentos se compilan en el trabajo `build` (el trabajo `latex` aparte ya no hace falta) y en los pull requests quedan como artefacto `cv-y-cartas`. No se pudo compilar aquí (no hay TeX): revisa el artefacto del pull request, sobre todo si el CV pasó a otra página.
 - [x] README: cómo se publican ahora los PDF.
-- [ ] El CV en dos hojas (al compilarlo aquí salió de 3) y «más de 700 preguntas» de entrevista en lugar de «más de 500». Los cambios están sin commit en `latex/yaac-rl.cls` (márgenes de 1.3 y 1.2 cm, menos espacio entre puestos, y cada grupo de habilidades y cada proyecto en un solo párrafo) y en `habilidades.tex` y `proyectos.tex` (es/en). Compilados el 4 de diciembre con MiKTeX en una carpeta temporal: los dos CV salen en 2 hojas y sin errores. Falta revisarlos a ojo, el commit y, si quieres, actualizar los PDF de la raíz con `latex/compilar.ps1`.
+- [x] El CV en dos hojas (al compilarlo aquí salió de 3) y «más de 700 preguntas» de entrevista en lugar de «más de 500»: en `latex/yaac-rl.cls`, márgenes de 1.3 y 1.2 cm, menos espacio entre puestos, y cada grupo de habilidades y cada proyecto en un solo párrafo. Revisado el 4 de diciembre con MiKTeX: los dos CV salen en 2 hojas, sin cajas desbordadas; la carta sigue en una hoja, porque fija sus propios márgenes, y la versión privada con referencias sale de 3, con las referencias completas en la tercera. Las dos hojas van llenas (el texto llega al 93 % de la segunda en español y al 96 % en inglés): lo que se agregue al CV tiene que salir de otra parte. Los PDF de la raíz no se tocaron, porque el README los deja opcionales: siguen siendo los del 17 de noviembre.
 - [ ] **(tú)** Borrar del repositorio los PDF de las cartas de la raíz si ya no los quieres ahí (`git rm`): el sitio ya no los publica.
 
 ### Fase 4. Cursos: títulos, descripciones y enlaces
@@ -154,7 +154,7 @@ Claude deja todo escrito (anexo A); tú lo aplicas.
 - [ ] Cambiar las imágenes de Docker, Testcontainers y CI de Mediateca, Comprobante, Reporteador y Cronista, correr sus pruebas y actualizar sus artículos. El push de cada repositorio es tuyo.
   - **En curso, sin commit (se detuvo el 4 de diciembre hacia las 18:16).** Cada proyecto tiene una rama `postgresql-19`, creada desde `readme-demo` (las dos apuntan al mismo commit), y las cuatro carpetas están en ella. Ya cambiaron: `postgres:19` en `docker-compose.yml` y en Testcontainers, los comentarios de la CI, el PLAN.md, el README y, en Reporteador y Cronista, el banner.
   - Solo en Mediateca el plan dice que las pruebas (unitarias, de integración y de Angular) pasaron con la 19, y su README trae la sección «Pasar de PostgreSQL 18 a 19» para quien ya tenga datos: la 19 no arranca con el volumen de la 18. En Comprobante, Reporteador y Cronista no hay constancia de que se hayan corrido.
-  - Al retomar: correr las pruebas de los cuatro, un commit en cada `postgresql-19` y actualizar los artículos del sitio, que todavía dicen PostgreSQL 18. En el plan de Cronista, la línea «Dónde vamos (2 de diciembre de 2026)» se había cambiado a la 19; ya se regresó a la 18, porque esas pruebas corrieron con la 18.
+  - Al retomar: correr las pruebas de los cuatro, un commit en cada `postgresql-19` y actualizar los artículos del sitio, que todavía dicen PostgreSQL 18, igual que el CV en Mediateca y Comprobante (`latex/*/proyectos.tex`). En el plan de Cronista, la línea «Dónde vamos (2 de diciembre de 2026)» se había cambiado a la 19; ya se regresó a la 18, porque esas pruebas corrieron con la 18.
   - [ ] **(tú)** Antes de levantar tus contenedores con esta rama: migrar los datos de Mediateca como dice su README. Comprobante, Reporteador y Cronista siembran sus datos de ejemplo en una base vacía; lo que hayas creado a mano en ellos se queda en el volumen de la 18.
   - [ ] **(tú)** Subir cada `postgresql-19` y unirla después de `readme-demo`.
 
@@ -184,7 +184,7 @@ Son los cinco que la portada anuncia "En camino". Cada uno tiene su carpeta junt
 - [ ] **Dictamen**, revisión de pull requests con IA (8088). Las fases 0 y 1 tienen su commit, y de la 2, los clientes de Claude y de GitHub; no hay cambios sin commit y pasan 285 unitarias. La solución completa no compila porque `Dictamen.Api` todavía no tiene `Program.cs` (error CS5001); se arregla con la API. Sigue: el esquema y las migraciones (lo que falta de la fase 2) y la API.
 - [ ] **(tú)** Crear en GitHub los repositorios `anaquel`, `consultorio`, `trama`, `centinela` y `dictamen` cuando quieras publicarlos; el remoto local se llama como el proyecto.
 - [ ] **(tú)** Decidir: la EULA de la imagen de SQL Server en la CI de Centinela, si alguno tiene demo pública y la prueba de Dictamen con una clave real de Anthropic.
-- [ ] Ponerlos en el sitio conforme terminen: su tarjeta sale de "En camino", y entran el artículo, las imágenes para redes y el video del recorrido.
+- [ ] Ponerlos en el sitio conforme terminen: su tarjeta sale de "En camino", y entran el artículo, las imágenes para redes y el video del recorrido. Si van también en el CV, hay que quitar algo a cambio: sus dos hojas van llenas (fase 3).
 
 ## 4. Criterios de aceptación
 
