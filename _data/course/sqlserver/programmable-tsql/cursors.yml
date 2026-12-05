@@ -1,0 +1,265 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: loop
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 189.00), (2, N'Tea', 95.00), (3, N'Grinder', 599.00);
+        DECLARE @Name nvarchar(40), @Price decimal(10, 2);
+        DECLARE product_cursor CURSOR FOR
+            SELECT Name, Price FROM Products ORDER BY Id;
+        OPEN product_cursor;
+        FETCH NEXT FROM product_cursor INTO @Name, @Price;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            PRINT @Name + ': ' + CAST(@Price AS varchar(12));
+            FETCH NEXT FROM product_cursor INTO @Name, @Price;
+        END;
+        CLOSE product_cursor;
+        DEALLOCATE product_cursor;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { text: "Coffee: 189.00" }
+              - { text: "Tea: 95.00" }
+              - { text: "Grinder: 599.00" }
+    - id: set-based
+      kind: captured
+      script: |
+        CREATE TABLE PricesLoop (Id int PRIMARY KEY, Price decimal(10, 2) NOT NULL);
+        CREATE TABLE PricesSet (Id int PRIMARY KEY, Price decimal(10, 2) NOT NULL);
+        INSERT INTO PricesLoop VALUES (1, 189.00), (2, 95.00), (3, 599.00);
+        INSERT INTO PricesSet VALUES (1, 189.00), (2, 95.00), (3, 599.00);
+        DECLARE @Price decimal(10, 2);
+        DECLARE price_cursor CURSOR FOR
+            SELECT Price FROM PricesLoop ORDER BY Id
+            FOR UPDATE OF Price;
+        OPEN price_cursor;
+        FETCH NEXT FROM price_cursor INTO @Price;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            IF @Price < 200
+                UPDATE PricesLoop SET Price = Price * 1.10 WHERE CURRENT OF price_cursor;
+            FETCH NEXT FROM price_cursor INTO @Price;
+        END;
+        CLOSE price_cursor;
+        DEALLOCATE price_cursor;
+        UPDATE PricesSet SET Price = Price * 1.10 WHERE Price < 200;
+        SELECT l.Id, l.Price AS WithCursor, s.Price AS WithUpdate
+        FROM PricesLoop AS l
+        JOIN PricesSet AS s ON s.Id = l.Id
+        ORDER BY l.Id;
+      predict:
+        answer: 0
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Id, WithCursor, WithUpdate]
+                rows:
+                  - [1, "207.90", "207.90"]
+                  - [2, "104.50", "104.50"]
+                  - [3, "599.00", "599.00"]
+            messages: []
+    - id: leak
+      kind: captured
+      script: |
+        DECLARE @n int;
+        DECLARE price_cursor CURSOR FOR SELECT 1 AS N;
+        OPEN price_cursor;
+        FETCH NEXT FROM price_cursor INTO @n;
+        GO
+        DECLARE price_cursor CURSOR FOR SELECT 2 AS N;
+        GO
+        CLOSE price_cursor;
+        DEALLOCATE price_cursor;
+        DECLARE price_cursor CURSOR FOR SELECT 2 AS N;
+        PRINT 'Declared again';
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages: []
+          - results: []
+            messages:
+              - { number: 16915, level: 16, state: 1, line: 1, text: "A cursor with the name 'price_cursor' already exists." }
+          - results: []
+            messages:
+              - { text: "Declared again" }
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: cursores
+  title: Cursores
+  summary: Cómo recorrer filas una por una con un cursor, y por qué casi siempre una sola instrucción es mejor.
+  steps:
+    what:
+      title: Recorrer las filas una por una
+      text: |
+        SQL trabaja con **conjuntos**: un `UPDATE` cambia todas las filas que cumplen el `WHERE` de una sola vez. A veces necesitas lo contrario, procesar **una fila a la vez** (llamar a un procedimiento por cada fila, por ejemplo). Para eso existe el **cursor**.
+
+        ```tsql
+        DECLARE @Name nvarchar(40);
+        DECLARE product_cursor CURSOR FOR     -- 1. define la consulta
+            SELECT Name FROM Products ORDER BY Id;
+        OPEN product_cursor;                  -- 2. la ejecuta
+        FETCH NEXT FROM product_cursor INTO @Name;   -- 3. trae la primera fila
+        WHILE @@FETCH_STATUS = 0              -- 0 = se trajo una fila
+        BEGIN
+            PRINT @Name;                      -- 4. trabaja con la fila
+            FETCH NEXT FROM product_cursor INTO @Name;   -- 5. trae la siguiente
+        END;
+        CLOSE product_cursor;                 -- 6. libera las filas
+        DEALLOCATE product_cursor;            -- 7. libera el cursor
+        ```
+
+        - `FETCH NEXT ... INTO` copia las columnas de la fila actual a variables. `@@FETCH_STATUS` vale 0 si trajo una fila y -1 cuando ya no hay más.
+        - El segundo `FETCH`, el de dentro del ciclo, es la parte que más se olvida.
+        - Un cursor es lento comparado con una instrucción de conjunto, porque trabaja fila por fila. **Antes de usarlo, pregúntate si un solo `UPDATE`, un `JOIN` o una función de ventana hacen lo mismo.** Casi siempre sí.
+
+        Los pasos son capturados: predice qué sale antes de verlo.
+    loop:
+      title: Un cursor completo
+      text: |
+        Este código crea tres productos y recorre sus nombres y precios con un cursor, imprimiendo una línea por producto. Sigue los siete pasos de la receta anterior.
+      predict:
+        question: ¿Qué imprime?
+        options:
+          - "Tres líneas: `Coffee: 189.00`, `Tea: 95.00` y `Grinder: 599.00`, en el orden del `ORDER BY`."
+          - "Una sola línea: `Coffee: 189.00`, porque `FETCH NEXT` trae una fila y ya."
+          - "Cuatro líneas: las tres y una vacía al final, cuando `@@FETCH_STATUS` cambia."
+          - Nada, porque `@@FETCH_STATUS` vale -1 al abrir el cursor.
+        explanation: |
+          El primer `FETCH` trae la fila 1, el ciclo la procesa y trae la siguiente, y así hasta que un `FETCH` ya no encuentra filas y deja `@@FETCH_STATUS` en -1: el `WHILE` no vuelve a entrar. Salen tres líneas, en el orden que fija el `ORDER BY` del cursor.
+    set-based:
+      title: El mismo trabajo, en una instrucción
+      text: |
+        Aquí se sube 10 % el precio de los productos que cuestan menos de 200, de dos formas: en la tabla `PricesLoop`, con un cursor que usa `WHERE CURRENT OF` para actualizar la fila en la que está, y en `PricesSet`, con un solo `UPDATE`. El último `SELECT` las compara.
+      predict:
+        question: ¿Qué muestra la comparación?
+        options:
+          - Lo mismo en las dos columnas, 207.90, 104.50 y 599.00, porque las dos formas hacen el mismo cambio.
+          - El cursor sube los tres precios y el `UPDATE` solo dos.
+          - El `UPDATE` sube los tres y el cursor solo el primero.
+          - Un error, porque `WHERE CURRENT OF` no se puede usar en un `UPDATE`.
+        explanation: |
+          Las dos formas dan el mismo resultado: 189.00 y 95.00 pasan a 207.90 y 104.50, y el de 599.00 no cambia. La diferencia está en el trabajo: el cursor necesitó siete instrucciones, una vuelta por fila y varias líneas para vigilar `@@FETCH_STATUS`; el `UPDATE`, una sola línea y una sola pasada, que además puede aprovechar un índice. Si el resultado es el mismo, usa la instrucción de conjunto.
+    leak:
+      title: El cursor que no se libera
+      text: |
+        Por omisión, un cursor es **global a la conexión**: sigue existiendo aunque termine el lote donde lo declaraste, hasta que lo cierres y lo liberes. Este código lo declara y lo abre, termina el lote sin cerrarlo y declara otro con el mismo nombre en el lote siguiente.
+      predict:
+        question: ¿Qué pasa con el `DECLARE` del segundo lote?
+        options:
+          - "Funciona: cada lote tiene sus propios cursores."
+          - Da el error 16915, porque el cursor `price_cursor` todavía existe.
+          - Da el error 137, porque el cursor no está declarado en este lote.
+          - SQL Server cierra el cursor anterior y declara el nuevo.
+        explanation: |
+          El cursor del primer lote sobrevive al `GO`: sigue abierto y con su nombre, y declarar otro igual da el error 16915. Solo `CLOSE` y `DEALLOCATE` lo eliminan, como se ve en el tercer lote. Por eso la receta termina siempre con las dos instrucciones, y por eso conviene un cursor `LOCAL` (`DECLARE c CURSOR LOCAL FOR ...`), que desaparece al terminar el lote.
+    quiz:
+      title: El FETCH que falta
+      text: |
+        Un descuido en la receta del cursor puede dejar un ciclo sin fin.
+      question: En el ciclo `WHILE @@FETCH_STATUS = 0` se olvida el `FETCH NEXT` que va dentro. ¿Qué pasa?
+      options:
+        - Imprime solo la primera fila y termina.
+        - Da un error al compilar, porque el ciclo no avanza el cursor.
+        - Procesa la primera fila una y otra vez sin terminar, porque `@@FETCH_STATUS` sigue en 0.
+        - Procesa todas las filas igual, porque el cursor avanza solo.
+      explanation: |
+        `@@FETCH_STATUS` solo cambia cuando se ejecuta un `FETCH`. Sin el de dentro del ciclo, la condición sigue siendo cierta con la primera fila, y el ciclo la procesa para siempre. Es el mismo defecto que un `WHILE` sin contador, en versión de cursor.
+en:
+  slug: cursors
+  title: Cursors
+  summary: How to walk through rows one at a time with a cursor, and why a single statement is almost always better.
+  steps:
+    what:
+      title: Walking through rows one at a time
+      text: |
+        SQL works with **sets**: an `UPDATE` changes all the rows that meet the `WHERE` in one go. Sometimes you need the opposite, to process **one row at a time** (calling a procedure for each row, for example). That's what the **cursor** is for.
+
+        ```tsql
+        DECLARE @Name nvarchar(40);
+        DECLARE product_cursor CURSOR FOR     -- 1. defines the query
+            SELECT Name FROM Products ORDER BY Id;
+        OPEN product_cursor;                  -- 2. runs it
+        FETCH NEXT FROM product_cursor INTO @Name;   -- 3. brings the first row
+        WHILE @@FETCH_STATUS = 0              -- 0 = a row was fetched
+        BEGIN
+            PRINT @Name;                      -- 4. work with the row
+            FETCH NEXT FROM product_cursor INTO @Name;   -- 5. bring the next one
+        END;
+        CLOSE product_cursor;                 -- 6. releases the rows
+        DEALLOCATE product_cursor;            -- 7. releases the cursor
+        ```
+
+        - `FETCH NEXT ... INTO` copies the columns of the current row into variables. `@@FETCH_STATUS` is 0 if it fetched a row and -1 when there are no more.
+        - The second `FETCH`, the one inside the loop, is the part people forget most.
+        - A cursor is slow compared with a set-based statement, because it works row by row. **Before using one, ask yourself whether a single `UPDATE`, a `JOIN`, or a window function does the same.** Almost always it does.
+
+        The steps are captured: predict what comes out before you see it.
+    loop:
+      title: A complete cursor
+      text: |
+        This code creates three products and walks through their names and prices with a cursor, printing one line per product. It follows the seven steps from the previous step.
+      predict:
+        question: What does it print?
+        options:
+          - "Three lines: `Coffee: 189.00`, `Tea: 95.00`, and `Grinder: 599.00`, in the `ORDER BY` order."
+          - "A single line: `Coffee: 189.00`, because `FETCH NEXT` brings one row and that's it."
+          - "Four lines: the three and an empty one at the end, when `@@FETCH_STATUS` changes."
+          - Nothing, because `@@FETCH_STATUS` is -1 when the cursor opens.
+        explanation: |
+          The first `FETCH` brings row 1, the loop processes it and brings the next, and so on until a `FETCH` finds no more rows and leaves `@@FETCH_STATUS` at -1: the `WHILE` doesn't enter again. Three lines come out, in the order set by the cursor's `ORDER BY`.
+    set-based:
+      title: The same job, in one statement
+      text: |
+        Here the price of the products that cost less than 200 goes up 10 %, in two ways: in the `PricesLoop` table, with a cursor that uses `WHERE CURRENT OF` to update the row it's on, and in `PricesSet`, with a single `UPDATE`. The last `SELECT` compares them.
+      predict:
+        question: What does the comparison show?
+        options:
+          - The same in both columns, 207.90, 104.50, and 599.00, because both ways make the same change.
+          - The cursor raises all three prices and the `UPDATE` only two.
+          - The `UPDATE` raises all three and the cursor only the first one.
+          - An error, because `WHERE CURRENT OF` can't be used in an `UPDATE`.
+        explanation: |
+          Both ways give the same result: 189.00 and 95.00 become 207.90 and 104.50, and the 599.00 one doesn't change. The difference is in the work: the cursor needed seven statements, a turn per row, and several lines to watch `@@FETCH_STATUS`; the `UPDATE`, one line and one pass, which can also use an index. If the result is the same, use the set-based statement.
+    leak:
+      title: The cursor that isn't released
+      text: |
+        By default, a cursor is **global to the connection**: it keeps existing after the batch where you declared it ends, until you close it and release it. This code declares it and opens it, ends the batch without closing it, and declares another one with the same name in the next batch.
+      predict:
+        question: What happens with the `DECLARE` in the second batch?
+        options:
+          - "It works: each batch has its own cursors."
+          - It fails with error 16915, because the cursor `price_cursor` still exists.
+          - It fails with error 137, because the cursor isn't declared in this batch.
+          - SQL Server closes the previous cursor and declares the new one.
+        explanation: |
+          The cursor from the first batch survives the `GO`: it's still open and still has its name, and declaring another one like it gives error 16915. Only `CLOSE` and `DEALLOCATE` remove it, as the third batch shows. That's why the recipe always ends with the two statements, and why a `LOCAL` cursor (`DECLARE c CURSOR LOCAL FOR ...`), which disappears when the batch ends, is a good idea.
+    quiz:
+      title: The missing FETCH
+      text: |
+        A slip in the cursor recipe can leave a loop with no end.
+      question: In the `WHILE @@FETCH_STATUS = 0` loop, the `FETCH NEXT` that goes inside is forgotten. What happens?
+      options:
+        - It prints only the first row and ends.
+        - It fails at compile time, because the loop doesn't advance the cursor.
+        - It processes the first row over and over without ending, because `@@FETCH_STATUS` stays at 0.
+        - It processes all the rows anyway, because the cursor advances by itself.
+      explanation: |
+        `@@FETCH_STATUS` only changes when a `FETCH` runs. Without the one inside the loop, the condition stays true with the first row, and the loop processes it forever. It's the same defect as a `WHILE` without a counter, in cursor form.

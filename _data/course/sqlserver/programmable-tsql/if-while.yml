@@ -1,0 +1,289 @@
+shared:
+  minutes: 14
+  steps:
+    - id: what
+      kind: read
+    - id: branch
+      kind: captured
+      script: |
+        CREATE TABLE Tickets (Id int PRIMARY KEY, Status nvarchar(10) NOT NULL);
+        INSERT INTO Tickets VALUES (1, N'open'), (2, N'closed'), (3, N'open');
+        DECLARE @Open int = (SELECT COUNT(*) FROM Tickets WHERE Status = N'open');
+        IF @Open = 0
+            PRINT 'Nothing to do';
+        ELSE IF @Open < 5
+            PRINT 'A few open tickets';
+        ELSE
+            PRINT 'A long queue';
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { text: "A few open tickets" }
+    - id: trap
+      kind: captured
+      script: |
+        DECLARE @Stock int = 0;
+        IF @Stock > 0
+            PRINT 'Selling...';
+            PRINT 'Done.';
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { text: "Done." }
+    - id: loop
+      kind: captured
+      script: |
+        DECLARE @i int = 1, @Sum int = 0;
+        WHILE @i <= 5
+        BEGIN
+            SET @Sum += @i;
+            SET @i += 1;
+        END;
+        SELECT @Sum AS Total, @i AS NextI;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [Total, NextI]
+                rows:
+                  - [15, 6]
+            messages: []
+    - id: control
+      kind: captured
+      script: |
+        DECLARE @i int = 0;
+        WHILE @i < 10
+        BEGIN
+            SET @i += 1;
+            IF @i % 2 = 0 CONTINUE;
+            IF @i > 7 BREAK;
+            PRINT 'Odd: ' + CAST(@i AS varchar(10));
+        END;
+        PRINT 'Stopped at ' + CAST(@i AS varchar(10));
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results: []
+            messages:
+              - { text: "Odd: 1" }
+              - { text: "Odd: 3" }
+              - { text: "Odd: 5" }
+              - { text: "Odd: 7" }
+              - { text: "Stopped at 9" }
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: if-y-while
+  title: IF y WHILE
+  summary: Cómo decidir y repetir en T-SQL con IF, ELSE, BEGIN...END, WHILE, BREAK y CONTINUE.
+  steps:
+    what:
+      title: Decidir y repetir
+      text: |
+        Un lote de T-SQL se ejecuta de arriba hacia abajo, pero puedes cambiar ese camino con **control de flujo**:
+
+        ```tsql
+        IF @Stock > 0
+            PRINT 'Available';           -- una sola instrucción
+        ELSE
+        BEGIN                            -- varias: van entre BEGIN y END
+            PRINT 'Out of stock';
+            PRINT 'Ask the supplier';
+        END;
+
+        IF EXISTS (SELECT 1 FROM Tickets WHERE Status = N'open')
+            PRINT 'There is work to do';
+
+        WHILE @i <= 5
+        BEGIN
+            SET @i += 1;
+        END;
+        ```
+
+        - `IF condición instrucción [ELSE instrucción]` decide qué instrucción corre. Después del `IF` y del `ELSE` va **una sola** instrucción; para varias se agrupan con `BEGIN ... END`.
+        - `IF EXISTS (consulta)` es la forma habitual de preguntar "¿hay filas?".
+        - `WHILE condición` repite su instrucción mientras la condición sea verdadera. Dentro, `BREAK` sale del ciclo y `CONTINUE` salta a la siguiente vuelta.
+        - No hay `FOR`: se arma con `WHILE` y un contador.
+        - No confundas `IF` con `CASE`: `CASE` es una **expresión** que devuelve un valor dentro de una consulta; `IF` es una **instrucción** que decide qué se ejecuta.
+
+        Los pasos son capturados: el código necesita un SQL Server de verdad. Predice qué mensajes y resultados salen.
+    branch:
+      title: IF, ELSE IF y ELSE
+      text: |
+        Este código cuenta los tickets abiertos con una subconsulta, guarda el número en una variable y decide qué mensaje imprimir. Los `ELSE IF` se revisan en orden y solo corre la primera rama cuya condición se cumple.
+      predict:
+        question: ¿Qué imprime?
+        options:
+          - "`Nothing to do`"
+          - "`A few open tickets`"
+          - "`A long queue`"
+          - Nada, porque ninguna condición se cumple.
+        explanation: |
+          Hay dos tickets abiertos, así que `@Open` vale 2: no es 0, y es menor que 5. Se ejecuta la segunda rama y las demás se saltan. Fíjate en que `PRINT` es la instrucción que corre; el `IF` solo decide.
+    trap:
+      title: El IF sin BEGIN...END
+      text: |
+        Este es el error más común con `IF`. El código tiene dos `PRINT` seguidos debajo del `IF`, con la misma sangría. Pero la sangría no cuenta para SQL Server.
+      predict:
+        question: Con `@Stock = 0`, la condición es falsa. ¿Qué imprime?
+        options:
+          - Nada, porque la condición es falsa.
+          - "`Selling...` y después `Done.`"
+          - "Solo `Done.`"
+          - Un error, porque faltan `BEGIN` y `END`.
+        explanation: |
+          El `IF` controla **solo la primera instrucción** que le sigue. El segundo `PRINT` queda fuera, corre siempre y se imprime `Done.` aunque no haya existencias. La sangría engaña al ojo, no al servidor: cuando una rama lleva más de una instrucción, agrúpalas con `BEGIN ... END`, aunque sea una sola, para que el siguiente que edite el código no caiga en la trampa.
+    loop:
+      title: Repetir con WHILE
+      text: |
+        Este ciclo suma los números del 1 al 5. Cada vuelta suma `@i` al acumulado y avanza el contador; cuando `@i <= 5` deja de cumplirse, el ciclo termina.
+      predict:
+        question: ¿Cuánto vale `@i` cuando termina el ciclo?
+        options:
+          - "`5`, el último número que se sumó."
+          - "`6`, el primero que ya no cumple la condición."
+          - "`15`, el resultado de la suma."
+          - "`1`, porque `@i` se reinicia en cada vuelta."
+        explanation: |
+          `@i` sigue creciendo hasta que deja de cumplir `@i <= 5`. Eso ocurre cuando llega a 6, y entonces el ciclo termina, así que `@i` queda en 6 y el acumulado en 15. La variable del contador siempre se queda un paso más allá del último valor que el ciclo procesó.
+    control:
+      title: BREAK y CONTINUE
+      text: |
+        `CONTINUE` salta lo que queda de la vuelta y empieza la siguiente; `BREAK` sale del ciclo completo. Este código recorre los números del 1 al 10, se salta los pares y se detiene cuando pasa de 7.
+      predict:
+        question: ¿Qué imprime la última línea, `Stopped at ...`?
+        options:
+          - "`Stopped at 7`"
+          - "`Stopped at 8`"
+          - "`Stopped at 9`"
+          - "`Stopped at 10`"
+        explanation: |
+          Se imprimen `Odd: 1`, `3`, `5` y `7`. El 8 es par: `CONTINUE` salta a la siguiente vuelta antes de llegar al `BREAK`. El 9 es impar y mayor que 7, así que el `BREAK` sale del ciclo con `@i` en 9, y ese es el valor que imprime el último mensaje.
+    quiz:
+      title: El ciclo que no termina
+      text: |
+        Un `WHILE` es tan seguro como su condición.
+      question: Un `WHILE @i <= 3` se queda sin la instrucción `SET @i += 1`. ¿Qué pasa?
+      options:
+        - Termina después de la primera vuelta, porque SQL Server detecta que `@i` no cambia.
+        - Da un error al compilar, porque el ciclo no modifica la variable de su condición.
+        - No termina nunca, porque la condición sigue siendo verdadera.
+        - SQL Server lo corta solo después de 100 vueltas.
+      explanation: |
+        SQL Server no revisa si la condición puede cambiar: ejecuta lo que le escribes. Un ciclo sin avance se queda corriendo hasta que lo cancelas (el límite de 100 vueltas es de las CTE recursivas, no de `WHILE`). Antes de ejecutar, comprueba qué instrucción hace que la condición deje de cumplirse.
+en:
+  slug: if-and-while
+  title: IF and WHILE
+  summary: How to decide and repeat in T-SQL with IF, ELSE, BEGIN...END, WHILE, BREAK, and CONTINUE.
+  steps:
+    what:
+      title: Deciding and repeating
+      text: |
+        A T-SQL batch runs from top to bottom, but you can change that path with **flow control**:
+
+        ```tsql
+        IF @Stock > 0
+            PRINT 'Available';           -- a single statement
+        ELSE
+        BEGIN                            -- several: they go between BEGIN and END
+            PRINT 'Out of stock';
+            PRINT 'Ask the supplier';
+        END;
+
+        IF EXISTS (SELECT 1 FROM Tickets WHERE Status = N'open')
+            PRINT 'There is work to do';
+
+        WHILE @i <= 5
+        BEGIN
+            SET @i += 1;
+        END;
+        ```
+
+        - `IF condition statement [ELSE statement]` decides which statement runs. After the `IF` and the `ELSE` goes **a single** statement; for several, group them with `BEGIN ... END`.
+        - `IF EXISTS (query)` is the usual way to ask "are there any rows?".
+        - `WHILE condition` repeats its statement while the condition is true. Inside, `BREAK` leaves the loop and `CONTINUE` jumps to the next turn.
+        - There's no `FOR`: you build it with `WHILE` and a counter.
+        - Don't confuse `IF` with `CASE`: `CASE` is an **expression** that returns a value inside a query; `IF` is a **statement** that decides what runs.
+
+        The steps are captured: the code needs a real SQL Server. Predict which messages and results come out.
+    branch:
+      title: IF, ELSE IF, and ELSE
+      text: |
+        This code counts the open tickets with a subquery, keeps the number in a variable, and decides which message to print. The `ELSE IF` branches are checked in order and only the first branch whose condition is met runs.
+      predict:
+        question: What does it print?
+        options:
+          - "`Nothing to do`"
+          - "`A few open tickets`"
+          - "`A long queue`"
+          - Nothing, because no condition is met.
+        explanation: |
+          There are two open tickets, so `@Open` is 2: it isn't 0, and it's less than 5. The second branch runs and the others are skipped. Notice that `PRINT` is the statement that runs; the `IF` only decides.
+    trap:
+      title: The IF without BEGIN...END
+      text: |
+        This is the most common mistake with `IF`. The code has two `PRINT` statements one after the other under the `IF`, with the same indentation. But indentation doesn't count for SQL Server.
+      predict:
+        question: With `@Stock = 0` the condition is false. What does it print?
+        options:
+          - Nothing, because the condition is false.
+          - "`Selling...` and then `Done.`"
+          - "Only `Done.`"
+          - An error, because `BEGIN` and `END` are missing.
+        explanation: |
+          The `IF` controls **only the first statement** that follows it. The second `PRINT` is outside, always runs, and `Done.` is printed even when there's no stock. Indentation fools the eye, not the server: when a branch has more than one statement, group them with `BEGIN ... END`, even for a single one, so the next person to edit the code doesn't fall into the trap.
+    loop:
+      title: Repeating with WHILE
+      text: |
+        This loop adds up the numbers from 1 to 5. Each turn adds `@i` to the total and advances the counter; when `@i <= 5` is no longer true, the loop ends.
+      predict:
+        question: What is `@i` when the loop ends?
+        options:
+          - "`5`, the last number that was added."
+          - "`6`, the first one that no longer meets the condition."
+          - "`15`, the result of the sum."
+          - "`1`, because `@i` is reset on every turn."
+        explanation: |
+          `@i` keeps growing until it stops meeting `@i <= 5`. That happens when it reaches 6, and then the loop ends, so `@i` stays at 6 and the total at 15. The counter variable always ends one step beyond the last value the loop processed.
+    control:
+      title: BREAK and CONTINUE
+      text: |
+        `CONTINUE` skips what's left of the turn and starts the next one; `BREAK` leaves the whole loop. This code walks through the numbers from 1 to 10, skips the even ones, and stops when it goes past 7.
+      predict:
+        question: What does the last line, `Stopped at ...`, print?
+        options:
+          - "`Stopped at 7`"
+          - "`Stopped at 8`"
+          - "`Stopped at 9`"
+          - "`Stopped at 10`"
+        explanation: |
+          `Odd: 1`, `3`, `5`, and `7` are printed. 8 is even: `CONTINUE` jumps to the next turn before reaching the `BREAK`. 9 is odd and greater than 7, so the `BREAK` leaves the loop with `@i` at 9, and that's the value the last message prints.
+    quiz:
+      title: The loop that never ends
+      text: |
+        A `WHILE` is only as safe as its condition.
+      question: A `WHILE @i <= 3` loses its `SET @i += 1` statement. What happens?
+      options:
+        - It ends after the first turn, because SQL Server detects that `@i` doesn't change.
+        - It fails at compile time, because the loop doesn't modify the variable in its condition.
+        - It never ends, because the condition stays true.
+        - SQL Server stops it by itself after 100 turns.
+      explanation: |
+        SQL Server doesn't check whether the condition can change: it runs what you write. A loop without progress keeps running until you cancel it (the limit of 100 levels belongs to recursive CTEs, not to `WHILE`). Before you run it, check which statement makes the condition stop being true.

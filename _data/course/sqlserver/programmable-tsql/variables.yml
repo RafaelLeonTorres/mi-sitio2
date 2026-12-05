@@ -1,0 +1,234 @@
+shared:
+  minutes: 12
+  steps:
+    - id: what
+      kind: read
+    - id: declare
+      kind: captured
+      script: |
+        DECLARE @Name nvarchar(50) = N'Ana';
+        DECLARE @Total int;
+        SELECT @Total AS BeforeSet;
+        SET @Total = 3 + 4;
+        SELECT @Name AS Name, @Total AS Total;
+        PRINT 'Total: ' + CAST(@Total AS varchar(10));
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [BeforeSet]
+                rows:
+                  - [null]
+              - columns: [Name, Total]
+                rows:
+                  - ["Ana", 7]
+            messages:
+              - { text: "Total: 7" }
+    - id: select-set
+      kind: captured
+      script: |
+        CREATE TABLE Products (Id int PRIMARY KEY, Name nvarchar(40) NOT NULL, Price decimal(10, 2) NOT NULL);
+        INSERT INTO Products VALUES (1, N'Coffee', 189.00), (2, N'Tea', 95.00), (3, N'Grinder', 599.00);
+        DECLARE @Name nvarchar(40);
+        SELECT @Name = Name FROM Products ORDER BY Price;
+        SELECT @Name AS AfterSelect;
+        SET @Name = (SELECT Name FROM Products WHERE Price > 100);
+        SELECT @Name AS AfterSet;
+      predict:
+        answer: 1
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [AfterSelect]
+                rows:
+                  - ["Grinder"]
+              - columns: [AfterSet]
+                rows:
+                  - ["Grinder"]
+            messages:
+              - { number: 512, level: 16, state: 1, line: 6, text: "Subquery returned more than 1 value. This is not permitted when the subquery follows =, !=, <, <= , >, >= or when the subquery is used as an expression." }
+    - id: batch
+      kind: captured
+      script: |
+        DECLARE @Limit int = 100;
+        SELECT @Limit AS InFirstBatch;
+        GO
+        SELECT @Limit AS InSecondBatch;
+      predict:
+        answer: 2
+      captured:
+        server: "16.0.1000.6"
+        date: "2026-12-04"
+        batches:
+          - results:
+              - columns: [InFirstBatch]
+                rows:
+                  - [100]
+            messages: []
+          - results: []
+            messages:
+              - { number: 137, level: 15, state: 2, line: 1, text: "Must declare the scalar variable \"@Limit\"." }
+    - id: quiz
+      kind: choice
+      answer: 2
+es:
+  slug: variables
+  title: Variables
+  summary: Cómo guardar un valor con DECLARE y SET, qué vale una variable sin asignar y hasta dónde llega.
+  steps:
+    what:
+      title: Guardar un valor para usarlo después
+      text: |
+        Hasta ahora cada consulta se bastaba sola. En T-SQL también puedes escribir pequeños programas, y lo primero que necesitan es dónde guardar un valor: una **variable**.
+
+        Una variable se **declara** con su nombre, que siempre empieza con `@`, y su tipo; se le da un valor con `SET` o con `SELECT`:
+
+        ```tsql
+        DECLARE @Limit int = 100;         -- declarar y dar valor inicial
+        DECLARE @Name nvarchar(50);       -- declarar sin valor
+        SET @Name = N'Ana';               -- asignar con SET
+        SELECT @Limit = @Limit * 2;       -- asignar con SELECT
+        SET @Limit += 1;                  -- operadores compuestos: +=, -=, *=, /=
+        ```
+
+        Lo que debes saber antes de usarlas:
+
+        - Una variable guarda **un solo valor**, de un tipo que decides tú. Para guardar varias filas existen las variables de tabla, que verás en el módulo de diseño de tablas.
+        - Una variable vive solo en el **lote** donde se declara. Un lote es lo que SSMS manda al servidor de una vez; la instrucción `GO` lo termina.
+        - Los nombres con dos arrobas, como `@@ROWCOUNT` o `@@TRANCOUNT`, no son variables tuyas: son funciones del sistema que se llaman así.
+
+        Esta lección es capturada: **el código no corre en tu navegador**, porque necesita un SQL Server de verdad. Predice cada salida antes de verla.
+    declare:
+      title: Declarar, asignar y mostrar
+      text: |
+        Este código declara dos variables, lee una de ellas antes de asignarla, la asigna con `SET` y muestra los valores con `SELECT` y con `PRINT`. (`PRINT` manda un texto a la pestaña de mensajes, no al resultado.)
+      predict:
+        question: ¿Qué devuelve el primer `SELECT`, el que lee `@Total` antes del `SET`?
+        options:
+          - "`0`, porque un `int` sin valor empieza en cero."
+          - Un error, porque la variable todavía no tiene valor.
+          - "`NULL`, porque una variable sin asignar no tiene valor."
+          - Una fila vacía, sin columnas.
+        explanation: |
+          Una variable declarada sin valor inicial vale `NULL`, no cero ni vacío, y leerla no es un error. Después del `SET`, `@Total` vale 7 y el segundo `SELECT` lo muestra junto a `@Name`. Fíjate en que el `PRINT` aparece en la pestaña de mensajes: los textos de `PRINT` y los resultados de un `SELECT` viajan por caminos distintos.
+    select-set:
+      title: SELECT y SET no hacen lo mismo
+      text: |
+        Para asignar desde una tabla puedes usar `SELECT @variable = columna` o `SET @variable = (subconsulta)`. Con una sola fila dan lo mismo, pero con varias filas se comportan distinto. Aquí hay tres productos y los dos intentos de asignar el nombre.
+      predict:
+        question: Con tres filas, ¿qué vale `@Name` después de `SELECT @Name = Name FROM Products ORDER BY Price`?
+        options:
+          - "`Tea`, la primera fila: `SELECT` se detiene en cuanto asigna."
+          - "`Grinder`, la última fila: `SELECT` asigna una vez por cada fila."
+          - "`NULL`, porque no puede elegir entre varias filas."
+          - Un error, porque la consulta devuelve más de una fila.
+        explanation: |
+          `SELECT @Name = Name` recorre todas las filas y asigna en cada una, así que se queda con el valor de la **última**: `Grinder`. No avisa de nada, y por eso conviene que la consulta devuelva una sola fila o que el `ORDER BY` deje claro cuál es la última. En cambio, `SET @Name = (subconsulta)` exige un solo valor: con dos filas falla con el error 512 y la variable conserva el valor que tenía.
+    batch:
+      title: Una variable no cruza el GO
+      text: |
+        Una variable vive hasta que termina su lote. `GO` no es una instrucción de T-SQL, sino una orden de SSMS y de otras herramientas que dice "manda lo escrito hasta aquí y empieza un lote nuevo". Este código usa la variable en los dos lados de un `GO`.
+      predict:
+        question: ¿Qué pasa con el segundo `SELECT`?
+        options:
+          - "Devuelve 100: las variables duran toda la sesión."
+          - "Devuelve `NULL`: la variable sigue existiendo, pero vacía."
+          - Da el error 137, porque en ese lote la variable no está declarada.
+          - Da un error de sintaxis, porque `GO` no se puede usar con variables.
+        explanation: |
+          Cada lote se compila y se ejecuta por separado, así que la variable desapareció con el primero. El segundo lote da el error 137: «Must declare the scalar variable "@Limit"». Si necesitas un valor en varios lotes, guárdalo en una tabla o declara la variable otra vez.
+    quiz:
+      title: Operar con una variable sin valor
+      text: |
+        Una variable sin asignar vale `NULL`, y `NULL` contagia las operaciones.
+      question: ¿Qué devuelve `DECLARE @Total int; SET @Total = @Total + 1; SELECT @Total;`?
+      options:
+        - "`1`, porque `NULL` cuenta como cero al sumar."
+        - "`0`, porque la suma no se puede hacer."
+        - "`NULL`, porque cualquier operación aritmética con `NULL` da `NULL`."
+        - Un error de tipos.
+      explanation: |
+        Sumar a `NULL` da `NULL`: no es cero ni es un error. Por eso un contador debe empezar con un valor (`DECLARE @Total int = 0;`) o protegerse con `ISNULL(@Total, 0)`.
+en:
+  slug: variables
+  title: Variables
+  summary: How to store a value with DECLARE and SET, what an unassigned variable holds, and how far it reaches.
+  steps:
+    what:
+      title: Keeping a value for later
+      text: |
+        So far each query stood on its own. In T-SQL you can also write small programs, and the first thing they need is somewhere to keep a value: a **variable**.
+
+        A variable is **declared** with its name, which always starts with `@`, and its type; it gets a value with `SET` or with `SELECT`:
+
+        ```tsql
+        DECLARE @Limit int = 100;         -- declare and give an initial value
+        DECLARE @Name nvarchar(50);       -- declare without a value
+        SET @Name = N'Ana';               -- assign with SET
+        SELECT @Limit = @Limit * 2;       -- assign with SELECT
+        SET @Limit += 1;                  -- compound operators: +=, -=, *=, /=
+        ```
+
+        What you should know before using them:
+
+        - A variable holds **a single value**, of a type you choose. To keep several rows there are table variables, which you'll see in the table design module.
+        - A variable lives only in the **batch** where it's declared. A batch is what SSMS sends to the server in one go; the `GO` command ends it.
+        - Names with two at signs, like `@@ROWCOUNT` or `@@TRANCOUNT`, aren't variables of yours: they're system functions that happen to be called that way.
+
+        This lesson is captured: **the code doesn't run in your browser**, because it needs a real SQL Server. Predict each output before you see it.
+    declare:
+      title: Declare, assign, and show
+      text: |
+        This code declares two variables, reads one of them before assigning it, assigns it with `SET`, and shows the values with `SELECT` and with `PRINT`. (`PRINT` sends text to the messages tab, not to the results.)
+      predict:
+        question: What does the first `SELECT` return, the one that reads `@Total` before the `SET`?
+        options:
+          - "`0`, because an `int` with no value starts at zero."
+          - An error, because the variable doesn't have a value yet.
+          - "`NULL`, because an unassigned variable has no value."
+          - An empty row, with no columns.
+        explanation: |
+          A variable declared without an initial value holds `NULL`, not zero or empty, and reading it isn't an error. After the `SET`, `@Total` is 7 and the second `SELECT` shows it next to `@Name`. Notice that the `PRINT` shows up in the messages tab: the text from `PRINT` and the results of a `SELECT` travel by different paths.
+    select-set:
+      title: SELECT and SET don't do the same thing
+      text: |
+        To assign from a table you can use `SELECT @variable = column` or `SET @variable = (subquery)`. With a single row they do the same, but with several rows they behave differently. Here there are three products and both attempts to assign the name.
+      predict:
+        question: With three rows, what does `@Name` hold after `SELECT @Name = Name FROM Products ORDER BY Price`?
+        options:
+          - "`Tea`, the first row: `SELECT` stops as soon as it assigns."
+          - "`Grinder`, the last row: `SELECT` assigns once for every row."
+          - "`NULL`, because it can't choose among several rows."
+          - An error, because the query returns more than one row.
+        explanation: |
+          `SELECT @Name = Name` walks through every row and assigns on each one, so it keeps the value of the **last** one: `Grinder`. It doesn't warn you, which is why the query should return a single row, or the `ORDER BY` should make clear which one is last. `SET @Name = (subquery)`, on the other hand, demands a single value: with two rows it fails with error 512 and the variable keeps the value it had.
+    batch:
+      title: A variable doesn't cross the GO
+      text: |
+        A variable lives until its batch ends. `GO` isn't a T-SQL statement but a command of SSMS and other tools that means "send what's written so far and start a new batch". This code uses the variable on both sides of a `GO`.
+      predict:
+        question: What happens with the second `SELECT`?
+        options:
+          - "It returns 100: variables last for the whole session."
+          - "It returns `NULL`: the variable still exists, but empty."
+          - It fails with error 137, because the variable isn't declared in that batch.
+          - It fails with a syntax error, because `GO` can't be used with variables.
+        explanation: |
+          Each batch is compiled and run on its own, so the variable disappeared with the first one. The second batch fails with error 137: "Must declare the scalar variable "@Limit"". If you need a value in several batches, keep it in a table or declare the variable again.
+    quiz:
+      title: Doing math with an empty variable
+      text: |
+        An unassigned variable holds `NULL`, and `NULL` is contagious in operations.
+      question: What does `DECLARE @Total int; SET @Total = @Total + 1; SELECT @Total;` return?
+      options:
+        - "`1`, because `NULL` counts as zero when adding."
+        - "`0`, because the addition can't be done."
+        - "`NULL`, because any arithmetic with `NULL` gives `NULL`."
+        - A type error.
+      explanation: |
+        Adding to `NULL` gives `NULL`: it isn't zero and it isn't an error. That's why a counter should start with a value (`DECLARE @Total int = 0;`) or be protected with `ISNULL(@Total, 0)`.
