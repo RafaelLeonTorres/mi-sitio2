@@ -802,6 +802,17 @@
 .sql-scenario { scroll-margin-top: calc(var(--header-h) + 5rem); }
 .sql-scenario + .sql-scenario { margin-top: 3.5rem; }
 [data-enhanced] .sql-scenario + .sql-scenario { margin-top: 0; }
+/* Con JavaScript el laboratorio se reordena al cargar el módulo: el aviso sin JS desaparece y, en
+   su lugar, aparecen las pestañas y los controles. Para que la página no salte, el aviso sin JS no
+   ocupa espacio, las pestañas y los escenarios reservan el suyo ocultos, y si el módulo nunca llega
+   los escenarios se muestran solos a los 3 segundos. */
+.js .sql-app:not([data-enhanced]) .sql-nojs { display: none; }
+.js .sql-app:not([data-enhanced]) .sql-tabs[hidden] { display: flex !important; visibility: hidden; }
+.js .sql-app:not([data-enhanced]) .sql-scenario {
+  visibility: hidden;
+  animation: sql-reveal 0s 3s forwards;
+}
+@keyframes sql-reveal { to { visibility: visible; } }
 .sql-question {
   margin: 1.5rem 0 0.5rem;
   font-size: clamp(1.3rem, 2.6vw, 1.6rem);
@@ -1014,6 +1025,10 @@
 /* Catálogo */
 .ch-filters { display: flex; flex-wrap: wrap; gap: 1rem 1.75rem; margin-bottom: 1.25rem; }
 .ch-filters[hidden], .ch-summary[hidden] { display: none; }
+/* Igual que el laboratorio SQL: con JavaScript los filtros y el resumen aparecen al cargar el
+   módulo, así que reservan su espacio ocultos y la lista no se mueve. */
+.js .ch-filters[hidden],
+.js .ch-summary[hidden] { display: flex !important; visibility: hidden; }
 .ch-summary {
   display: flex;
   flex-wrap: wrap;
@@ -1303,11 +1318,18 @@
 @container (min-width: 34rem) {
   .ch-compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.ch-compare h3,
+.ch-input h3,
+.ch-plan h3,
+.ch-notes h3,
+.ch-statement-result h3,
 .ch-compare h4,
 .ch-input h4,
 .ch-plan h4,
 .ch-notes h4,
 .ch-statement-result h4 { margin: 0 0 0.35rem; color: var(--ink-2); font-size: 0.85rem; font-weight: 800; }
+/* Los subtítulos de cada caso y del playground, que como h3 el navegador agranda. */
+.ch-subhead { font-size: 1em; }
 .ch-plan-text {
   margin: 0;
   padding: 0.75rem 0.9rem;

@@ -225,12 +225,14 @@ function panelContent(tab: TabId, exchange: Exchange, context: ResponseContext):
       const { body } = exchange.response;
       if (body === null) return [h('p', { class: 'api-empty' }, [client.no_body])];
       return [
-        codeBlock(context, (code) => highlightInto(code, 'json', JSON.stringify(body, null, 2))),
+        codeBlock(tab, context, (code) =>
+          highlightInto(code, 'json', JSON.stringify(body, null, 2)),
+        ),
       ];
     }
     case 'headers':
       return [
-        codeBlock(context, (code) => {
+        codeBlock(tab, context, (code) => {
           const [first = '', ...rest] = headersText(exchange).split('\n');
           code.append(h('span', { class: 'tok-k' }, [first]));
           for (const line of rest) {
@@ -272,7 +274,7 @@ function panelContent(tab: TabId, exchange: Exchange, context: ResponseContext):
         h('p', { class: 'api-caption' }, [
           fill(client.correlation, { value: exchange.correlationId }),
         ]),
-        codeBlock(context, (code) => {
+        codeBlock(tab, context, (code) => {
           exchange.log.forEach((line, index) => {
             if (index > 0) code.append('\n');
             code.append(
@@ -284,17 +286,23 @@ function panelContent(tab: TabId, exchange: Exchange, context: ResponseContext):
         }),
       ];
     case 'curl':
-      return [codeBlock(context, (code) => highlightCurl(code, toCurl(exchange.request, ORIGIN)))];
+      return [
+        codeBlock(tab, context, (code) => highlightCurl(code, toCurl(exchange.request, ORIGIN))),
+      ];
   }
 }
 
-/** Un bloque de código con su botón Copiar. */
-function codeBlock(context: ResponseContext, write: (code: HTMLElement) => void): HTMLElement {
+/** El bloque de código de la pestaña, con su botón Copiar; el aria-label dice la pestaña. */
+function codeBlock(
+  tab: TabId,
+  context: ResponseContext,
+  write: (code: HTMLElement) => void,
+): HTMLElement {
   const code = h('code');
   write(code);
   const pre = h('pre', {}, [code]);
   const holder = h('div', { class: 'lab-code' }, [pre]);
-  addCopyButton(pre, context.kit, context.clipboard);
+  addCopyButton(pre, context.kit, context.clipboard, context.client.tabs[tab]);
   return holder;
 }
 

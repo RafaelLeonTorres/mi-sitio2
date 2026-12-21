@@ -9,38 +9,6 @@ shared:
     - kind: uses-type
       type: System.Threading.Channels.Channel
       name: Channel
-  prelude: |
-    public static class Billing
-    {
-        private static readonly object Gate = new();
-        private static int active;
-
-        /// <summary>Cuántas llamadas hubo a la vez, como mucho, desde el último Reset.</summary>
-        public static int MaxActive { get; private set; }
-
-        public static void Reset()
-        {
-            active = 0;
-            MaxActive = 0;
-        }
-
-        // Como un servicio externo: tarda un poco y responde el total con el 16 % de impuesto.
-        public static async Task<int> TotalWithTaxAsync(int amount)
-        {
-            var now = Interlocked.Increment(ref active);
-            lock (Gate)
-                MaxActive = Math.Max(MaxActive, now);
-            try
-            {
-                await Task.Delay(1);
-                return amount * 116 / 100;
-            }
-            finally
-            {
-                Interlocked.Decrement(ref active);
-            }
-        }
-    }
   harness: |
     public static class Check
     {
@@ -54,53 +22,6 @@ shared:
                 Concurrent = Billing.MaxActive > 1,
                 WithinLimit = Billing.MaxActive <= workers,
             };
-        }
-    }
-  starter: |
-    using System.Threading.Channels;
-
-    public static class Pipeline
-    {
-        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
-        {
-            // Uno por uno: el resultado es correcto, pero los trabajadores no se usan.
-            var totals = new List<int>();
-            foreach (var amount in amounts)
-                totals.Add(await Billing.TotalWithTaxAsync(amount));
-            return totals;
-        }
-    }
-  solution: |
-    using System.Threading.Channels;
-
-    public static class Pipeline
-    {
-        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
-        {
-            ArgumentOutOfRangeException.ThrowIfLessThan(workers, 1);
-            // Acotado: si los trabajadores se atrasan, el productor espera en lugar de llenar la memoria.
-            var channel = Channel.CreateBounded<int>(new BoundedChannelOptions(workers)
-            {
-                SingleWriter = true,
-            });
-            var consumers = Enumerable.Range(0, workers)
-                .Select(_ => ConsumeAsync(channel.Reader))
-                .ToArray();
-            foreach (var amount in amounts)
-                await channel.Writer.WriteAsync(amount);
-            // Sin esto, los trabajadores esperan para siempre el siguiente monto.
-            channel.Writer.Complete();
-            var parts = await Task.WhenAll(consumers);
-            return parts.SelectMany(part => part).ToList();
-        }
-
-        // Cada trabajador junta sus propios totales: no comparten una lista entre hilos.
-        private static async Task<List<int>> ConsumeAsync(ChannelReader<int> reader)
-        {
-            var totals = new List<int>();
-            await foreach (var amount in reader.ReadAllAsync())
-                totals.Add(await Billing.TotalWithTaxAsync(amount));
-            return totals;
         }
     }
   cases:
@@ -155,6 +76,85 @@ es:
     trabajadores agreguen a una sola `List<T>`, que no es segura entre hilos. Lanzar todo con
     `Task.WhenAll(amounts.Select(...))` sería más corto, pero sin límite: con miles de montos, el
     servicio recibiría miles de llamadas a la vez.
+  prelude: |
+    public static class Billing
+    {
+        private static readonly object Gate = new();
+        private static int active;
+
+        /// <summary>Cuántas llamadas hubo a la vez, como mucho, desde el último Reset.</summary>
+        public static int MaxActive { get; private set; }
+
+        public static void Reset()
+        {
+            active = 0;
+            MaxActive = 0;
+        }
+
+        // Como un servicio externo: tarda un poco y responde el total con el 16 % de impuesto.
+        public static async Task<int> TotalWithTaxAsync(int amount)
+        {
+            var now = Interlocked.Increment(ref active);
+            lock (Gate)
+                MaxActive = Math.Max(MaxActive, now);
+            try
+            {
+                await Task.Delay(1);
+                return amount * 116 / 100;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref active);
+            }
+        }
+    }
+  starter: |
+    using System.Threading.Channels;
+
+    public static class Pipeline
+    {
+        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
+        {
+            // Uno por uno: el resultado es correcto, pero los trabajadores no se usan.
+            var totals = new List<int>();
+            foreach (var amount in amounts)
+                totals.Add(await Billing.TotalWithTaxAsync(amount));
+            return totals;
+        }
+    }
+  solution: |
+    using System.Threading.Channels;
+
+    public static class Pipeline
+    {
+        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(workers, 1);
+            // Acotado: si los trabajadores se atrasan, el productor espera en lugar de llenar la memoria.
+            var channel = Channel.CreateBounded<int>(new BoundedChannelOptions(workers)
+            {
+                SingleWriter = true,
+            });
+            var consumers = Enumerable.Range(0, workers)
+                .Select(_ => ConsumeAsync(channel.Reader))
+                .ToArray();
+            foreach (var amount in amounts)
+                await channel.Writer.WriteAsync(amount);
+            // Sin esto, los trabajadores esperan para siempre el siguiente monto.
+            channel.Writer.Complete();
+            var parts = await Task.WhenAll(consumers);
+            return parts.SelectMany(part => part).ToList();
+        }
+
+        // Cada trabajador junta sus propios totales: no comparten una lista entre hilos.
+        private static async Task<List<int>> ConsumeAsync(ChannelReader<int> reader)
+        {
+            var totals = new List<int>();
+            await foreach (var amount in reader.ReadAllAsync())
+                totals.Add(await Billing.TotalWithTaxAsync(amount));
+            return totals;
+        }
+    }
 
 en:
   slug: channel-pipeline
@@ -187,3 +187,82 @@ en:
     workers add to a single `List<T>`, which isn't thread-safe. Firing everything off with
     `Task.WhenAll(amounts.Select(...))` would be shorter, but unlimited: with thousands of amounts,
     the service would get thousands of calls at once.
+  prelude: |
+    public static class Billing
+    {
+        private static readonly object Gate = new();
+        private static int active;
+
+        /// <summary>How many calls there were at once, at most, since the last Reset.</summary>
+        public static int MaxActive { get; private set; }
+
+        public static void Reset()
+        {
+            active = 0;
+            MaxActive = 0;
+        }
+
+        // Like an external service: it takes a bit and responds with the total plus 16 % tax.
+        public static async Task<int> TotalWithTaxAsync(int amount)
+        {
+            var now = Interlocked.Increment(ref active);
+            lock (Gate)
+                MaxActive = Math.Max(MaxActive, now);
+            try
+            {
+                await Task.Delay(1);
+                return amount * 116 / 100;
+            }
+            finally
+            {
+                Interlocked.Decrement(ref active);
+            }
+        }
+    }
+  starter: |
+    using System.Threading.Channels;
+
+    public static class Pipeline
+    {
+        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
+        {
+            // One by one: the result is correct, but the workers aren't used.
+            var totals = new List<int>();
+            foreach (var amount in amounts)
+                totals.Add(await Billing.TotalWithTaxAsync(amount));
+            return totals;
+        }
+    }
+  solution: |
+    using System.Threading.Channels;
+
+    public static class Pipeline
+    {
+        public static async Task<List<int>> ProcessAsync(int[] amounts, int workers)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(workers, 1);
+            // Bounded: if the workers fall behind, the producer waits instead of filling memory.
+            var channel = Channel.CreateBounded<int>(new BoundedChannelOptions(workers)
+            {
+                SingleWriter = true,
+            });
+            var consumers = Enumerable.Range(0, workers)
+                .Select(_ => ConsumeAsync(channel.Reader))
+                .ToArray();
+            foreach (var amount in amounts)
+                await channel.Writer.WriteAsync(amount);
+            // Without this, the workers wait forever for the next amount.
+            channel.Writer.Complete();
+            var parts = await Task.WhenAll(consumers);
+            return parts.SelectMany(part => part).ToList();
+        }
+
+        // Each worker gathers its own totals: they don't share a list between threads.
+        private static async Task<List<int>> ConsumeAsync(ChannelReader<int> reader)
+        {
+            var totals = new List<int>();
+            await foreach (var amount in reader.ReadAllAsync())
+                totals.Add(await Billing.TotalWithTaxAsync(amount));
+            return totals;
+        }
+    }

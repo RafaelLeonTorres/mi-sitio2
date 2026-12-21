@@ -9,37 +9,6 @@ shared:
     - kind: uses-type
       type: 'System.Collections.Generic.PriorityQueue`2'
       name: PriorityQueue<TElement, TPriority>
-  starter: |
-    public static class Solution
-    {
-        public static int[] TopK(int[] numbers, int k)
-        {
-            // Correcto, pero ordena todo el arreglo para quedarse con k.
-            return numbers.OrderByDescending(number => number).Take(k).ToArray();
-        }
-    }
-  solution: |
-    public static class Solution
-    {
-        public static int[] TopK(int[] numbers, int k)
-        {
-            ArgumentOutOfRangeException.ThrowIfNegative(k);
-            if (k == 0)
-                return [];
-            // Un montículo de los k más grandes vistos; arriba queda el más chico de ellos.
-            var heap = new PriorityQueue<int, int>(k + 1);
-            foreach (var number in numbers)
-            {
-                heap.Enqueue(number, number);
-                if (heap.Count > k)
-                    heap.Dequeue();
-            }
-            var result = new int[heap.Count];
-            for (var i = result.Length - 1; i >= 0; i--)
-                result[i] = heap.Dequeue();
-            return result;
-        }
-    }
   cases:
     - sample: true
       args: [[5, 1, 9, 3, 7], 3]
@@ -86,6 +55,37 @@ es:
     máximos: su tope es el más chico de los `k` mejores, el que debe salir cuando llega uno mayor.
     `PriorityQueue` llegó en .NET 6; antes había que escribirlo o usar un `SortedSet`, que no acepta
     repetidos.
+  starter: |
+    public static class Solution
+    {
+        public static int[] TopK(int[] numbers, int k)
+        {
+            // Correcto, pero ordena todo el arreglo para quedarse con k.
+            return numbers.OrderByDescending(number => number).Take(k).ToArray();
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static int[] TopK(int[] numbers, int k)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(k);
+            if (k == 0)
+                return [];
+            // Un montículo de los k más grandes vistos; arriba queda el más chico de ellos.
+            var heap = new PriorityQueue<int, int>(k + 1);
+            foreach (var number in numbers)
+            {
+                heap.Enqueue(number, number);
+                if (heap.Count > k)
+                    heap.Dequeue();
+            }
+            var result = new int[heap.Count];
+            for (var i = result.Length - 1; i >= 0; i--)
+                result[i] = heap.Dequeue();
+            return result;
+        }
+    }
 
 en:
   slug: top-k-largest
@@ -113,3 +113,34 @@ en:
     counterintuitive part is using a min-heap to find the maximums: its top is the smallest of the
     `k` best, the one that must go when a larger one arrives. `PriorityQueue` arrived in .NET 6;
     before that you had to write one or use a `SortedSet`, which doesn't accept repeats.
+  starter: |
+    public static class Solution
+    {
+        public static int[] TopK(int[] numbers, int k)
+        {
+            // Correct, but it sorts the whole array just to keep k.
+            return numbers.OrderByDescending(number => number).Take(k).ToArray();
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static int[] TopK(int[] numbers, int k)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(k);
+            if (k == 0)
+                return [];
+            // A heap of the k largest seen so far; the smallest of them stays on top.
+            var heap = new PriorityQueue<int, int>(k + 1);
+            foreach (var number in numbers)
+            {
+                heap.Enqueue(number, number);
+                if (heap.Count > k)
+                    heap.Dequeue();
+            }
+            var result = new int[heap.Count];
+            for (var i = result.Length - 1; i >= 0; i--)
+                result[i] = heap.Dequeue();
+            return result;
+        }
+    }

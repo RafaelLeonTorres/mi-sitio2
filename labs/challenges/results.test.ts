@@ -145,7 +145,7 @@ describe('renderPlayground', () => {
       context,
     );
     const items = [...element.querySelectorAll('.ch-statement-result')];
-    expect(items.map((item) => item.querySelector('h4')?.textContent)).toEqual([
+    expect(items.map((item) => item.querySelector('h3')?.textContent)).toEqual([
       'Sentencia 1, línea 1',
       'Sentencia 2, línea 2',
       'Sentencia 3, línea 3',

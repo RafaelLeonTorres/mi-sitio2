@@ -1,11 +1,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+{%- comment -%} La clase `js` avisa al CSS de que los scripts van a mejorar la página. `lang-suggest`
+    muestra el aviso de idioma desde el primer pintado, con la misma regla que main.js aplica después. {%- endcomment -%}
 <script>
   (function () {
+    document.documentElement.classList.add('js');
     try {
       var tema = localStorage.getItem('tema');
       if (tema === 'light' || tema === 'dark') document.documentElement.setAttribute('data-theme', tema);
+      if (!localStorage.getItem('idioma')) {
+        var browserLang = (navigator.languages && navigator.languages[0]) || navigator.language || 'es';
+        if (!/^es\b/i.test(browserLang)) document.documentElement.classList.add('lang-suggest');
+      }
     } catch (e) {}
   })();
 </script>

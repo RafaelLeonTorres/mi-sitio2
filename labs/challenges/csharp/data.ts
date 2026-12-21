@@ -1,6 +1,7 @@
 // Los retos de C# tal como vienen de _data/labs/challenges/<id>.yml (la parte `shared`): qué método
-// se llama, los casos en JSON, el código inicial y la solución. También arma la petición que va al
-// motor (dotnet/challenges/Core) y escribe los valores de los casos.
+// se llama, los casos en JSON, el código inicial y la solución. El código puede venir por idioma
+// aparte (CsCode) y se junta con lo de `shared`. También arma la petición que va al motor
+// (dotnet/challenges/Core) y escribe los valores de los casos.
 
 import type { CsCaseInput, CsEntry, CsRule, CsRunRequest } from './protocol';
 
@@ -35,6 +36,30 @@ export interface CsChallenge {
   readonly starter: string;
   readonly solution: string;
   readonly cases: readonly CsCase[];
+}
+
+/**
+ * El código de un reto, ya resuelto al idioma de la página. La página manda `shared` tal cual y,
+ * aparte, estos cuatro campos: un reto puede traer el código propio de cada idioma y, si no lo
+ * trae, vale el de `shared`.
+ */
+export interface CsCode {
+  readonly starter: string;
+  readonly solution: string;
+  /** Ni el idioma lo trae ni `shared`: `null`. */
+  readonly prelude: string | null;
+  readonly harness: string | null;
+}
+
+/** Junta lo que manda la página: `shared` con el código del idioma de la página encima. */
+export function withCode(challenge: CsChallenge, code: CsCode): CsChallenge {
+  return {
+    ...challenge,
+    starter: code.starter,
+    solution: code.solution,
+    ...(code.prelude ? { prelude: code.prelude } : {}),
+    ...(code.harness ? { harness: code.harness } : {}),
+  };
 }
 
 /** La petición para correr `source` contra los casos `indexes`. */

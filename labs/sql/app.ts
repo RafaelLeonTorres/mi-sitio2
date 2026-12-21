@@ -634,7 +634,7 @@ function linqBlock(section: HTMLElement, key: string, context: Context): HTMLEle
   if (!source) return null;
   const copy = source.cloneNode(true) as HTMLElement;
   const pre = copy.querySelector<HTMLElement>('pre');
-  if (pre) addCopyButton(pre, context.kit, context.clipboard);
+  if (pre) addCopyButton(pre, context.kit, context.clipboard, context.client.linq);
   return copy;
 }
 
@@ -644,7 +644,12 @@ function sqlBlock(run: QueryRun, context: Context): HTMLElement {
   highlightInto(code, 'sql', script(run));
   const pre = h('pre', {}, [code]);
   const block = h('div', { class: 'lab-code' }, [pre]);
-  addCopyButton(pre, context.kit, context.clipboard);
+  addCopyButton(
+    pre,
+    context.kit,
+    context.clipboard,
+    run.linq ? context.client.sql_generated : context.client.sql,
+  );
   return block;
 }
 

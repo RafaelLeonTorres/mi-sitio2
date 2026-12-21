@@ -12,6 +12,47 @@ shared:
     - kind: avoids-type
       type: 'System.Collections.Generic.Queue`1'
       name: Queue<T>
+  cases:
+    - sample: true
+      args: [["enqueue 1", "enqueue 2", "dequeue", "enqueue 3", "dequeue", "dequeue"]]
+      expected: ["1", "2", "3"]
+    - sample: true
+      args: [["dequeue"]]
+      expected: ["error"]
+    - args: [["enqueue 5", "peek", "count", "dequeue", "count"]]
+      expected: ["5", "1", "5", "0"]
+    - args: [["enqueue 1", "enqueue 2", "enqueue 3", "dequeue", "enqueue 4", "dequeue", "dequeue", "dequeue", "dequeue"]]
+      expected: ["1", "2", "3", "4", "error"]
+    - args: [["count", "peek"]]
+      expected: ["0", "error"]
+    - args: [["enqueue 10", "enqueue 20", "peek", "enqueue 30", "dequeue", "peek", "count"]]
+      expected: ["10", "10", "20", "2"]
+
+es:
+  slug: cola-con-dos-pilas
+  title: Una cola hecha con dos pilas
+  summary: Primero en entrar, primero en salir, usando solo pilas.
+  statement: >-
+    Completa `StackQueue<T>`, una cola (el primero que entra es el primero que sale) que guarda sus
+    elementos solo en pilas `Stack<T>`, sin `Queue<T>`. `Dequeue` saca y devuelve el más antiguo,
+    `Peek` lo devuelve sin sacarlo y `Count` dice cuántos hay. Con la cola vacía, `Dequeue` y `Peek`
+    lanzan `InvalidOperationException`. El código inicial usa una sola pila y saca el más nuevo.
+  hints:
+    - >-
+      Al pasar todos los elementos de una pila a otra, quedan en el orden inverso: el más antiguo
+      queda arriba.
+    - >-
+      Usa dos pilas: una donde entran los nuevos y otra de donde salen. Pasa los de la primera a la
+      segunda solo cuando la segunda esté vacía.
+    - >-
+      `Stack<T>.Pop` y `Peek` ya lanzan `InvalidOperationException` cuando la pila está vacía.
+  explanation: >-
+    La pila de salida tiene los elementos al revés que la de entrada, así que su tope es el más
+    antiguo. El truco está en pasar elementos solo cuando la de salida se vacía: si se pasaran en cada
+    `Dequeue`, el orden se mezclaría. Así cada elemento entra a una pila, cambia de pila y sale una
+    sola vez, y aunque un `Dequeue` a veces mueve muchos elementos, el costo amortizado de cada
+    operación es O(1). Es una pregunta clásica porque obliga a razonar sobre invariantes y costo
+    amortizado; en código real se usa `Queue<T>`, que es un arreglo circular.
   harness: |
     public static class Check
     {
@@ -95,47 +136,6 @@ shared:
                 outbox.Push(inbox.Pop());
         }
     }
-  cases:
-    - sample: true
-      args: [["enqueue 1", "enqueue 2", "dequeue", "enqueue 3", "dequeue", "dequeue"]]
-      expected: ["1", "2", "3"]
-    - sample: true
-      args: [["dequeue"]]
-      expected: ["error"]
-    - args: [["enqueue 5", "peek", "count", "dequeue", "count"]]
-      expected: ["5", "1", "5", "0"]
-    - args: [["enqueue 1", "enqueue 2", "enqueue 3", "dequeue", "enqueue 4", "dequeue", "dequeue", "dequeue", "dequeue"]]
-      expected: ["1", "2", "3", "4", "error"]
-    - args: [["count", "peek"]]
-      expected: ["0", "error"]
-    - args: [["enqueue 10", "enqueue 20", "peek", "enqueue 30", "dequeue", "peek", "count"]]
-      expected: ["10", "10", "20", "2"]
-
-es:
-  slug: cola-con-dos-pilas
-  title: Una cola hecha con dos pilas
-  summary: Primero en entrar, primero en salir, usando solo pilas.
-  statement: >-
-    Completa `StackQueue<T>`, una cola (el primero que entra es el primero que sale) que guarda sus
-    elementos solo en pilas `Stack<T>`, sin `Queue<T>`. `Dequeue` saca y devuelve el más antiguo,
-    `Peek` lo devuelve sin sacarlo y `Count` dice cuántos hay. Con la cola vacía, `Dequeue` y `Peek`
-    lanzan `InvalidOperationException`. El código inicial usa una sola pila y saca el más nuevo.
-  hints:
-    - >-
-      Al pasar todos los elementos de una pila a otra, quedan en el orden inverso: el más antiguo
-      queda arriba.
-    - >-
-      Usa dos pilas: una donde entran los nuevos y otra de donde salen. Pasa los de la primera a la
-      segunda solo cuando la segunda esté vacía.
-    - >-
-      `Stack<T>.Pop` y `Peek` ya lanzan `InvalidOperationException` cuando la pila está vacía.
-  explanation: >-
-    La pila de salida tiene los elementos al revés que la de entrada, así que su tope es el más
-    antiguo. El truco está en pasar elementos solo cuando la de salida se vacía: si se pasaran en cada
-    `Dequeue`, el orden se mezclaría. Así cada elemento entra a una pila, cambia de pila y sale una
-    sola vez, y aunque un `Dequeue` a veces mueve muchos elementos, el costo amortizado de cada
-    operación es O(1). Es una pregunta clásica porque obliga a razonar sobre invariantes y costo
-    amortizado; en código real se usa `Queue<T>`, que es un arreglo circular.
 
 en:
   slug: queue-with-stacks
@@ -164,3 +164,86 @@ en:
     amortized cost of each operation is O(1). It's a classic question because it forces you to
     reason about invariants and amortized cost; in real code you use `Queue<T>`, which is a circular
     array.
+  harness: |
+    public static class Check
+    {
+        // Each command is "enqueue n", "dequeue", "peek" or "count"; what they return is recorded in order.
+        public static List<string> Run(string[] commands)
+        {
+            var queue = new StackQueue<int>();
+            var output = new List<string>();
+            foreach (var command in commands)
+            {
+                var parts = command.Split(' ');
+                try
+                {
+                    switch (parts[0])
+                    {
+                        case "enqueue":
+                            queue.Enqueue(int.Parse(parts[1]));
+                            break;
+                        case "dequeue":
+                            output.Add(queue.Dequeue().ToString());
+                            break;
+                        case "peek":
+                            output.Add(queue.Peek().ToString());
+                            break;
+                        case "count":
+                            output.Add(queue.Count.ToString());
+                            break;
+                    }
+                }
+                catch (InvalidOperationException)
+                {
+                    output.Add("error");
+                }
+            }
+            return output;
+        }
+    }
+  starter: |
+    public class StackQueue<T>
+    {
+        private readonly Stack<T> items = new();
+
+        public int Count => items.Count;
+
+        public void Enqueue(T item) => items.Push(item);
+
+        // With a single stack, the last one in comes out, not the first.
+        public T Dequeue() => items.Pop();
+
+        public T Peek() => items.Peek();
+    }
+  solution: |
+    public class StackQueue<T>
+    {
+        // New ones go into inbox; they leave from outbox, which holds them in reverse.
+        private readonly Stack<T> inbox = new();
+        private readonly Stack<T> outbox = new();
+
+        public int Count => inbox.Count + outbox.Count;
+
+        public void Enqueue(T item) => inbox.Push(item);
+
+        public T Dequeue()
+        {
+            Refill();
+            return outbox.Pop();
+        }
+
+        public T Peek()
+        {
+            Refill();
+            return outbox.Peek();
+        }
+
+        // Only when outbox is empty: each element changes stacks just once.
+        private void Refill()
+        {
+            if (outbox.Count > 0)
+                return;
+            while (inbox.Count > 0)
+                outbox.Push(inbox.Pop());
+        }
+    }

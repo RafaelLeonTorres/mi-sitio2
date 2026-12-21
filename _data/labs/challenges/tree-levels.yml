@@ -7,43 +7,6 @@ shared:
     method: Levels
   prelude: |
     public record TreeNode(int Value, TreeNode? Left = null, TreeNode? Right = null);
-  starter: |
-    public static class Solution
-    {
-        public static List<List<int>> Levels(TreeNode? root)
-        {
-            // Tu código aquí
-            return root is null ? [] : [[root.Value]];
-        }
-    }
-  solution: |
-    public static class Solution
-    {
-        public static List<List<int>> Levels(TreeNode? root)
-        {
-            var levels = new List<List<int>>();
-            if (root is null)
-                return levels;
-            var pending = new Queue<TreeNode>();
-            pending.Enqueue(root);
-            while (pending.Count > 0)
-            {
-                // Los que están en la cola al empezar la vuelta son justo un nivel.
-                var level = new List<int>(pending.Count);
-                for (var count = pending.Count; count > 0; count--)
-                {
-                    var node = pending.Dequeue();
-                    level.Add(node.Value);
-                    if (node.Left is not null)
-                        pending.Enqueue(node.Left);
-                    if (node.Right is not null)
-                        pending.Enqueue(node.Right);
-                }
-                levels.Add(level);
-            }
-            return levels;
-        }
-    }
   cases:
     - sample: true
       args:
@@ -92,6 +55,43 @@ es:
     recorrido en profundidad con recursión también funciona si se le pasa la profundidad y se agrega
     cada valor a la lista de su nivel, pero con un árbol muy profundo puede agotar la pila de
     llamadas; la cola no tiene ese límite.
+  starter: |
+    public static class Solution
+    {
+        public static List<List<int>> Levels(TreeNode? root)
+        {
+            // Tu código aquí
+            return root is null ? [] : [[root.Value]];
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static List<List<int>> Levels(TreeNode? root)
+        {
+            var levels = new List<List<int>>();
+            if (root is null)
+                return levels;
+            var pending = new Queue<TreeNode>();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+            {
+                // Los que están en la cola al empezar la vuelta son justo un nivel.
+                var level = new List<int>(pending.Count);
+                for (var count = pending.Count; count > 0; count--)
+                {
+                    var node = pending.Dequeue();
+                    level.Add(node.Value);
+                    if (node.Left is not null)
+                        pending.Enqueue(node.Left);
+                    if (node.Right is not null)
+                        pending.Enqueue(node.Right);
+                }
+                levels.Add(level);
+            }
+            return levels;
+        }
+    }
 
 en:
   slug: tree-levels
@@ -118,3 +118,40 @@ en:
     the start of each pass: the children added during that pass already belong to the next level. A
     recursive depth-first walk also works if you pass it the depth and add each value to its level's
     list, but with a very deep tree it can exhaust the call stack; the queue has no such limit.
+  starter: |
+    public static class Solution
+    {
+        public static List<List<int>> Levels(TreeNode? root)
+        {
+            // Your code here
+            return root is null ? [] : [[root.Value]];
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static List<List<int>> Levels(TreeNode? root)
+        {
+            var levels = new List<List<int>>();
+            if (root is null)
+                return levels;
+            var pending = new Queue<TreeNode>();
+            pending.Enqueue(root);
+            while (pending.Count > 0)
+            {
+                // The nodes in the queue when a pass starts are exactly one level.
+                var level = new List<int>(pending.Count);
+                for (var count = pending.Count; count > 0; count--)
+                {
+                    var node = pending.Dequeue();
+                    level.Add(node.Value);
+                    if (node.Left is not null)
+                        pending.Enqueue(node.Left);
+                    if (node.Right is not null)
+                        pending.Enqueue(node.Right);
+                }
+                levels.Add(level);
+            }
+            return levels;
+        }
+    }

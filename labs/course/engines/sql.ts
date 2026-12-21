@@ -84,7 +84,7 @@ export function createSqlAdapter(
   /** Los avisos del servidor, como los muestra psql (RAISE NOTICE). */
   function messagesBlock(messages: readonly string[]): HTMLElement {
     return h('div', { class: 'ch-plan' }, [
-      h('h4', {}, [ui.messages_title ?? '']),
+      h('h3', {}, [ui.messages_title ?? '']),
       h('pre', { class: 'ch-plan-text' }, [h('code', {}, [messages.join('\n')])]),
     ]);
   }

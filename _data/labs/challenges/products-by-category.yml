@@ -7,18 +7,6 @@ shared:
     method: NamesByCategory
   prelude: |
     public record Product(string Name, string Category, decimal Price);
-  starter: |
-    public static class Solution
-    {
-        public static List<List<string>> NamesByCategory(Product[] products, string[] categories)
-        {
-            // Un diccionario de listas: ¿qué pasa con una categoría que no tiene productos?
-            var byCategory = products
-                .GroupBy(product => product.Category)
-                .ToDictionary(group => group.Key, group => group.Select(product => product.Name).Order().ToList());
-            return categories.Select(category => byCategory[category]).ToList();
-        }
-    }
   solution: |
     public static class Solution
     {
@@ -85,6 +73,18 @@ es:
     cada consulta. Filtrar con `products.Where(...)` por cada categoría también funciona, pero es
     O(productos × categorías). La diferencia con `GroupBy` es cuándo se ejecuta: `GroupBy` es
     perezoso y se vuelve a calcular cada vez que se recorre; `ToLookup` se calcula una vez.
+  starter: |
+    public static class Solution
+    {
+        public static List<List<string>> NamesByCategory(Product[] products, string[] categories)
+        {
+            // Un diccionario de listas: ¿qué pasa con una categoría que no tiene productos?
+            var byCategory = products
+                .GroupBy(product => product.Category)
+                .ToDictionary(group => group.Key, group => group.Select(product => product.Name).Order().ToList());
+            return categories.Select(category => byCategory[category]).ToList();
+        }
+    }
 
 en:
   slug: products-by-category
@@ -114,3 +114,15 @@ en:
     `TryGetValue` on every query. Filtering with `products.Where(...)` for each category works too,
     but it's O(products × categories). The difference from `GroupBy` is when it runs: `GroupBy` is
     lazy and is recomputed every time it's enumerated; `ToLookup` is computed once.
+  starter: |
+    public static class Solution
+    {
+        public static List<List<string>> NamesByCategory(Product[] products, string[] categories)
+        {
+            // A dictionary of lists: what happens with a category that has no products?
+            var byCategory = products
+                .GroupBy(product => product.Category)
+                .ToDictionary(group => group.Key, group => group.Select(product => product.Name).Order().ToList());
+            return categories.Select(category => byCategory[category]).ToList();
+        }
+    }

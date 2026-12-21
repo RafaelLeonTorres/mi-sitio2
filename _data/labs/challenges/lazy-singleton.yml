@@ -12,37 +12,6 @@ shared:
     - kind: private-constructor
       type: AppSettings
       name: AppSettings
-  harness: |
-    public static class Check
-    {
-        public static object Run(int requests)
-        {
-            // Leer Created inicializa la clase, pero eso no debe crear una instancia.
-            var createdBefore = AppSettings.Created;
-            var instances = Enumerable.Range(0, requests).Select(_ => AppSettings.Instance).ToList();
-            return new
-            {
-                CreatedBefore = createdBefore,
-                Created = AppSettings.Created,
-                SameInstance = instances.All(instance => ReferenceEquals(instance, instances[0])),
-            };
-        }
-    }
-  starter: |
-    public sealed class AppSettings
-    {
-        public static int Created { get; private set; }
-
-        // ¿Una sola instancia?
-        public static AppSettings Instance => new AppSettings();
-
-        public AppSettings()
-        {
-            Created++;
-        }
-
-        public string Environment { get; } = "Production";
-    }
   solution: |
     public sealed class AppSettings
     {
@@ -92,6 +61,37 @@ es:
     instancias por fuera. En una aplicación de ASP.NET Core casi nunca hace falta escribirlo: se
     registra el servicio con `AddSingleton` y el contenedor de dependencias crea una sola instancia,
     lo que además facilita reemplazarla en las pruebas.
+  harness: |
+    public static class Check
+    {
+        public static object Run(int requests)
+        {
+            // Leer Created inicializa la clase, pero eso no debe crear una instancia.
+            var createdBefore = AppSettings.Created;
+            var instances = Enumerable.Range(0, requests).Select(_ => AppSettings.Instance).ToList();
+            return new
+            {
+                CreatedBefore = createdBefore,
+                Created = AppSettings.Created,
+                SameInstance = instances.All(instance => ReferenceEquals(instance, instances[0])),
+            };
+        }
+    }
+  starter: |
+    public sealed class AppSettings
+    {
+        public static int Created { get; private set; }
+
+        // ¿Una sola instancia?
+        public static AppSettings Instance => new AppSettings();
+
+        public AppSettings()
+        {
+            Created++;
+        }
+
+        public string Environment { get; } = "Production";
+    }
 
 en:
   slug: lazy-singleton
@@ -119,3 +119,34 @@ en:
     constructor prevents outside instances. In an ASP.NET Core application you rarely need to write
     one: you register the service with `AddSingleton` and the dependency container creates a single
     instance, which also makes it easy to replace in tests.
+  harness: |
+    public static class Check
+    {
+        public static object Run(int requests)
+        {
+            // Reading Created initializes the class, but that must not create an instance.
+            var createdBefore = AppSettings.Created;
+            var instances = Enumerable.Range(0, requests).Select(_ => AppSettings.Instance).ToList();
+            return new
+            {
+                CreatedBefore = createdBefore,
+                Created = AppSettings.Created,
+                SameInstance = instances.All(instance => ReferenceEquals(instance, instances[0])),
+            };
+        }
+    }
+  starter: |
+    public sealed class AppSettings
+    {
+        public static int Created { get; private set; }
+
+        // Just one instance?
+        public static AppSettings Instance => new AppSettings();
+
+        public AppSettings()
+        {
+            Created++;
+        }
+
+        public string Environment { get; } = "Production";
+    }

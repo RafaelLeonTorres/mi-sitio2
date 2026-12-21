@@ -1,7 +1,7 @@
 // Los textos de los retos tal como Jekyll los deja en la página (_data/labs/challenge-ui.yml, en el
 // idioma de la página) y lo demás que trae el JSON #ch-data de cada página.
 
-import type { CsCategory, CsChallenge } from './csharp/data';
+import type { CsCategory, CsChallenge, CsCode } from './csharp/data';
 import type { InterviewTexts } from './interview';
 import type { CsRule } from './csharp/protocol';
 import type { Dataset, SqlCategory, SqlChallenge } from './sql/data';
@@ -176,6 +176,8 @@ export interface ChallengePageData {
 export interface CsChallengePageData {
   readonly id: string;
   readonly challenge: CsChallenge;
+  /** El código del idioma de la página: se le pone encima al de `challenge`. */
+  readonly code: CsCode;
   readonly ui: UiTexts;
   /** La carpeta con el motor publicado (dotnet.js y sus archivos). */
   readonly engine: string;

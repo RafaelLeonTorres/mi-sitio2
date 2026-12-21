@@ -5,21 +5,6 @@ shared:
   entry:
     type: Check
     method: Truncate
-  harness: |
-    public static class Check
-    {
-        // Se llama como método de extensión: si TruncateWords no lo fuera, esto no compilaría.
-        public static string Truncate(string text, int maxWords) => text.TruncateWords(maxWords);
-    }
-  starter: |
-    public static class TextExtensions
-    {
-        public static string TruncateWords(this string text, int maxWords)
-        {
-            // Tu código aquí
-            return text;
-        }
-    }
   solution: |
     public static class TextExtensions
     {
@@ -82,6 +67,21 @@ es:
     medida, para operaciones generales del tipo; una regla de negocio de una sola pantalla queda más
     clara en su propia clase. Desde C# 14 también se pueden declarar con bloques `extension`, que
     permiten propiedades de extensión.
+  harness: |
+    public static class Check
+    {
+        // Se llama como método de extensión: si TruncateWords no lo fuera, esto no compilaría.
+        public static string Truncate(string text, int maxWords) => text.TruncateWords(maxWords);
+    }
+  starter: |
+    public static class TextExtensions
+    {
+        public static string TruncateWords(this string text, int maxWords)
+        {
+            // Tu código aquí
+            return text;
+        }
+    }
 
 en:
   slug: truncate-words
@@ -111,3 +111,18 @@ en:
     sparingly, for general operations on the type; a business rule for a single screen is clearer in
     its own class. Since C# 14 they can also be declared with `extension` blocks, which allow
     extension properties.
+  harness: |
+    public static class Check
+    {
+        // It's called as an extension method: if TruncateWords weren't one, this wouldn't compile.
+        public static string Truncate(string text, int maxWords) => text.TruncateWords(maxWords);
+    }
+  starter: |
+    public static class TextExtensions
+    {
+        public static string TruncateWords(this string text, int maxWords)
+        {
+            // Your code here
+            return text;
+        }
+    }
