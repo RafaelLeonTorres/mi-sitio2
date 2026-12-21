@@ -114,7 +114,7 @@ describe('runCase', () => {
     expect(unnamed.mismatch).toEqual({
       kind: 'names',
       expected: ['Code', 'Label'],
-      actual: ['id', 'label'],
+      actual: ['Id', 'Label'],
     });
     // Con otros datos mal, se dice eso y no los nombres.
     const wrong = await runCase(
@@ -322,6 +322,7 @@ describe('runPlayground', () => {
       [1, 'Eva'],
       [2, 'Luis'],
     ]);
+    expect(outcome.statements[2]?.result?.columns).toEqual(['Id', 'Name']);
     expect(outcome.plan).toContain('customers');
   }, 30_000);
 

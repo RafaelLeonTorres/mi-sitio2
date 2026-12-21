@@ -3,6 +3,7 @@
 // pide, con los clientes y pedidos generados, para ver planes como con datos reales. Corre una
 // sentencia a la vez, como en SSMS: un error no detiene las que siguen.
 
+import { restoreColumnCase } from './column-case';
 import type { ResultSet } from './compare';
 import { insertSql, type Dataset } from './data';
 import { planRoot, planText } from './plan-check';
@@ -96,7 +97,13 @@ export async function runPlayground(
       const line = lineAt(translation.sql, statement.start + (statement.text.search(/\S/) || 0));
       try {
         const results = await db.exec(statement.text);
-        const result = results.at(-1);
+        const found = results.at(-1);
+        // El playground siempre corre T-SQL: cada resultado se muestra con la mayúscula con que
+        // sus columnas se escribieron en esa sentencia.
+        const result = found && {
+          ...found,
+          columns: restoreColumnCase(found.columns, statement.text),
+        };
         out.push(result ? { line, result } : { line });
         lastQuery = isQuery(statement.text) ? statement.text : undefined;
       } catch (caught) {

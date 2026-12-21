@@ -585,11 +585,16 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
     - `npm run check`: sin errores;
     - `dotnet test`: 1358 pruebas pasan.
 - [x] Commit en la rama `laboratorio-fase-7`, que sale de `main` (21 de diciembre de 2026).
-- [ ] Push desde VS Code, pull request a `main` y volver a medir con PageSpeed el lab SQL y el catálogo ya publicados.
+- [x] Publicado y medido otra vez con PageSpeed (21 de diciembre de 2026):
+  - lab SQL: 100 y CLS 0, en escritorio y en móvil;
+  - catálogo: 100, con CLS 0 en móvil y 0.046 en escritorio.
+- [x] Arreglo (21 de diciembre, rama `laboratorio-arreglo-prelude`).
+  - El problema: los 9 retos de C# con `prelude` o `harness` por idioma no compilaban en el sitio, porque `main.ts` le pasaba al motor el reto sin el código del idioma. Lo encontró la validación del sitio publicado.
+  - La solución: `withPageCode` junta los datos una sola vez. Tiene su prueba.
 - [ ] Confirmar si el filtro "SQL Server" del catálogo cambia de nombre.
   - Sus 30 retos se escriben en T-SQL y corren en PGlite con una capa de compatibilidad: funciones de T-SQL e intercalaciones de SQL Server.
   - El catálogo también tiene la ruta "PostgreSQL", con 20 retos. Por eso "SQL" a secas se confundiría con ella.
-- [ ] En la ruta "SQL Server", mostrar las columnas con las mayúsculas con que se escribieron, como hace SQL Server (`OrderCount`). Hoy salen en minúsculas (`ordercount`) porque PostgreSQL las convierte.
+- [x] En la ruta "SQL Server", las columnas se muestran con las mayúsculas con que se escribieron, como hace SQL Server (`OrderCount`), en los retos y en el playground. En la ruta PostgreSQL siguen en minúsculas, que ahí es lo correcto. (21 de diciembre, rama `laboratorio-columnas-tsql`.)
 - Descartado, con motivo:
   - La caché: GitHub Pages no deja configurar `Cache-Control`.
   - El JavaScript "sin usar" del reto de C#: es el editor, que se usa enseguida.
