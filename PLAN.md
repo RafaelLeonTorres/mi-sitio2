@@ -585,11 +585,16 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
     - `npm run check`: sin errores;
     - `dotnet test`: 1358 pruebas pasan.
 - [x] Commit en la rama `laboratorio-fase-7`, que sale de `main` (21 de diciembre de 2026).
-- [ ] Push desde VS Code, pull request a `main` y volver a medir con PageSpeed el lab SQL y el catálogo ya publicados.
+- [x] Publicado y medido otra vez con PageSpeed (21 de diciembre de 2026):
+  - lab SQL: 100 y CLS 0, en escritorio y en móvil;
+  - catálogo: 100, con CLS 0 en móvil y 0.046 en escritorio.
+- [x] Arreglo (21 de diciembre, rama `laboratorio-arreglo-prelude`).
+  - El problema: los 9 retos de C# con `prelude` o `harness` por idioma no compilaban en el sitio, porque `main.ts` le pasaba al motor el reto sin el código del idioma. Lo encontró la validación del sitio publicado.
+  - La solución: `withPageCode` junta los datos una sola vez. Tiene su prueba.
 - [ ] Confirmar si el filtro "SQL Server" del catálogo cambia de nombre.
   - Sus 30 retos se escriben en T-SQL y corren en PGlite con una capa de compatibilidad: funciones de T-SQL e intercalaciones de SQL Server.
   - El catálogo también tiene la ruta "PostgreSQL", con 20 retos. Por eso "SQL" a secas se confundiría con ella.
-- [ ] En la ruta "SQL Server", mostrar las columnas con las mayúsculas con que se escribieron, como hace SQL Server (`OrderCount`). Hoy salen en minúsculas (`ordercount`) porque PostgreSQL las convierte.
+- [x] En la ruta "SQL Server", las columnas se muestran con las mayúsculas con que se escribieron, como hace SQL Server (`OrderCount`), en los retos y en el playground. En la ruta PostgreSQL siguen en minúsculas, que ahí es lo correcto. (21 de diciembre, rama `laboratorio-columnas-tsql`.)
 - Descartado, con motivo:
   - La caché: GitHub Pages no deja configurar `Cache-Control`.
   - El JavaScript "sin usar" del reto de C#: es el editor, que se usa enseguida.
@@ -607,7 +612,18 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 ### Opcionales
 - [ ] Calibrar el modelo SQL con un SQL Server local: un script del repo genera los datos, se miden lecturas y planes reales y el modelo se ajusta para coincidir en orden de magnitud.
 - [ ] Compilar los ejemplos de C# en CI con un proyecto que incluya `_includes/labs/code/**/*.cs`.
-- [ ] Pruebas de extremo a extremo con Playwright y revisión automática con axe.
+- [x] Pruebas de extremo a extremo con Playwright y revisión automática con axe (21 de diciembre de 2026, rama `laboratorio-e2e`).
+  - `npm run e2e` levanta Jekyll en el puerto 4010 y corre 49 pruebas. Con `E2E_BASE_URL` prueba el sitio publicado.
+  - Qué revisan:
+    - la portada y el índice;
+    - una prueba rápida por demo, con un reto de C# con prelude por idioma en los dos idiomas;
+    - axe en 18 páginas, en tema claro y oscuro, sin violaciones serias ni críticas;
+    - CLS menor de 0.1 en el lab SQL y en el catálogo, con el navegador en inglés y la CPU 4 veces más lenta.
+  - Se corrigió lo que encontró axe:
+    - el nombre de la marca y del enlace de idioma (WCAG 2.5.3);
+    - las zonas con desplazamiento, que ahora se pueden enfocar (editores y bloques de código);
+    - el contraste de los códigos 4xx de la API REST.
+- [ ] Correr las pruebas de extremo a extremo en CI.
 - [ ] Documento OpenAPI 3.1 generado desde la misma definición de endpoints, para verlo o descargarlo; ETag e `If-Match` con 412 para concurrencia optimista.
 - [ ] Microservicios: simular la caída de un servicio (timeout, reintento y circuit breaker).
 - [ ] Reto del día, elegido por la fecha.

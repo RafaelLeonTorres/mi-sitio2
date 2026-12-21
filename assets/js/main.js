@@ -151,4 +151,16 @@
       holder.appendChild(button);
     });
   }
+
+  /* Bloques de código que se desplazan de lado: que se puedan enfocar para moverlos con el
+     teclado (WCAG 2.1.1). Solo los que de verdad se desbordan; se revisa otra vez al cambiar el
+     tamaño de la ventana. */
+  function focusableScroll() {
+    document.querySelectorAll('pre.highlight').forEach(function (pre) {
+      if (pre.scrollWidth > pre.clientWidth) pre.setAttribute('tabindex', '0');
+      else if (pre.getAttribute('tabindex') === '0') pre.removeAttribute('tabindex');
+    });
+  }
+  focusableScroll();
+  window.addEventListener('resize', focusableScroll);
 })();

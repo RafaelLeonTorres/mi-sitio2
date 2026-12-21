@@ -171,7 +171,13 @@ export const createEditorWith =
             ...completionKeymap,
             indentWithTab,
           ]),
-          EditorView.contentAttributes.of({ 'aria-label': options.label, spellcheck: 'false' }),
+          // tabindex: el contenido se puede enfocar aunque sea de solo lectura, y con él la zona
+          // con desplazamiento (axe: scrollable-region-focusable).
+          EditorView.contentAttributes.of({
+            'aria-label': options.label,
+            spellcheck: 'false',
+            tabindex: '0',
+          }),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) options.onChange(update.state.doc.toString());
           }),

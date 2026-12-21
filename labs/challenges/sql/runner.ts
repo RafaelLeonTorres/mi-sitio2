@@ -11,6 +11,7 @@
 // reto con `collation` traduce el esquema y el código con esa intercalación (el curso de SQL Server);
 // uno con `dialect: 'postgresql'` (el curso de PostgreSQL) corre tal cual, sin traducir.
 
+import { restoreColumnCase } from './column-case';
 import { compareNames, compareResults, type Mismatch, type ResultSet } from './compare';
 import {
   caseSql,
@@ -160,6 +161,10 @@ export async function runCase(
   const native = challenge.dialect === 'postgresql';
   const translating = challenge.collation ? { collation: challenge.collation } : {};
   const toPostgres = (sql: string) => (native ? nativeSql(sql) : translate(sql, translating));
+  // En T-SQL las columnas se muestran con la mayúscula con que se escribieron en su código; en
+  // PostgreSQL, en minúsculas, que es como las devuelve el servidor.
+  const asWritten = (result: ResultSet, code: string): ResultSet =>
+    native ? result : { ...result, columns: restoreColumnCase(result.columns, code) };
   const translation = toPostgres(source);
   const base = { index, notes: translation.notes };
   const statements = splitStatements(translation.sql, native);
@@ -192,10 +197,12 @@ export async function runCase(
     // optimización, de la consulta original en esta base.
     let expected = data.expected ? toResult(data.expected) : reference;
     if (!expected && challenge.check === 'plan') {
-      expected = lastResult(await db.exec(toPostgres(challenge.starter).sql));
+      const result = lastResult(await db.exec(toPostgres(challenge.starter).sql));
+      expected = result && asWritten(result, challenge.starter);
     }
     if (!expected && challenge.check === 'index' && challenge.query) {
-      expected = lastResult(await db.exec(challenge.query));
+      const result = lastResult(await db.exec(challenge.query));
+      expected = result && asWritten(result, challenge.query);
     }
 
     // Una sentencia a la vez. En los de cambios de datos, como en SSMS, un error no detiene las
@@ -228,7 +235,10 @@ export async function runCase(
     } else if (challenge.check === 'index' && challenge.query) {
       await db.exec('ANALYZE;');
       actual = lastResult(await db.exec(challenge.query));
-    } else actual = lastResult(results);
+    } else {
+      const result = lastResult(results);
+      actual = result && asWritten(result, source);
+    }
 
     const ordered = challenge.check === 'table' || challenge.ordered === true;
     let mismatch = expected ? compareResults(expected, actual, ordered) : null;

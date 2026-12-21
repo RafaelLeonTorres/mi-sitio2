@@ -219,6 +219,22 @@ describe('comparar capturas', () => {
     expect(comparable(sample)).toEqual(sample.batches);
   });
 
+  it('el número de sesión de un mensaje no cuenta: depende de las conexiones que se abrieron antes', () => {
+    const deadlock = (spid: number) => {
+      const copy = structuredClone(sample);
+      copy.batches[0]!.messages[0] = {
+        text: `Transaction (Process ID ${spid}) was deadlocked on lock resources with another process.`,
+      };
+      return copy;
+    };
+    expect(sameOutput(deadlock(52), deadlock(61))).toBe(true);
+    const other = deadlock(52);
+    other.batches[0]!.messages[0] = {
+      text: 'Transaction (Process ID 52) was chosen as the victim.',
+    };
+    expect(sameOutput(deadlock(52), other)).toBe(false);
+  });
+
   it('toCaptured guarda la sesión y `waited` solo cuando el servidor los trae', () => {
     const run = {
       id: 'x',
@@ -301,10 +317,16 @@ describe('los pasos capturados del curso', () => {
   });
 });
 
-describe.skipIf(!connectionString())('los pasos capturados contra un SQL Server de verdad', () => {
-  it('dan lo mismo que lo grabado (node scripts/sqlserver-capture.mjs --check)', () => {
-    const { ok, lines } = capture({ check: true });
-    expect(lines.join('\n')).toContain('SQL Server');
-    expect(ok, lines.join('\n')).toBe(true);
-  }, 300_000);
-});
+// En CI, el paso "Comprobar las salidas capturadas" del workflow ya hace esta comparación sin nada más
+// corriendo. Aquí correría en paralelo con sqlserver-lessons.test.ts, que llena la caché de planes y
+// las DMV del mismo servidor, y los pasos de Query Store y DMV darían otros conteos.
+describe.skipIf(!connectionString() || process.env['CI'] === 'true')(
+  'los pasos capturados contra un SQL Server de verdad',
+  () => {
+    it('dan lo mismo que lo grabado (node scripts/sqlserver-capture.mjs --check)', () => {
+      const { ok, lines } = capture({ check: true });
+      expect(lines.join('\n')).toContain('SQL Server');
+      expect(ok, lines.join('\n')).toBe(true);
+    }, 300_000);
+  },
+);
