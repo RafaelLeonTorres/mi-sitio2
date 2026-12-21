@@ -219,6 +219,22 @@ describe('comparar capturas', () => {
     expect(comparable(sample)).toEqual(sample.batches);
   });
 
+  it('el número de sesión de un mensaje no cuenta: depende de las conexiones que se abrieron antes', () => {
+    const deadlock = (spid: number) => {
+      const copy = structuredClone(sample);
+      copy.batches[0]!.messages[0] = {
+        text: `Transaction (Process ID ${spid}) was deadlocked on lock resources with another process.`,
+      };
+      return copy;
+    };
+    expect(sameOutput(deadlock(52), deadlock(61))).toBe(true);
+    const other = deadlock(52);
+    other.batches[0]!.messages[0] = {
+      text: 'Transaction (Process ID 52) was chosen as the victim.',
+    };
+    expect(sameOutput(deadlock(52), other)).toBe(false);
+  });
+
   it('toCaptured guarda la sesión y `waited` solo cuando el servidor los trae', () => {
     const run = {
       id: 'x',

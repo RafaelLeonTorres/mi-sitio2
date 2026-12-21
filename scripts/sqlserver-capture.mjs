@@ -107,11 +107,14 @@ export function toCaptured(server, run, date) {
 
 /**
  * Lo que de una captura depende del código y no de la corrida: los resultados y los mensajes. La versión
- * del servidor y la fecha no cuentan.
+ * del servidor y la fecha no cuentan, ni el número de sesión que SQL Server pone en algunos mensajes
+ * ("Transaction (Process ID 52) was deadlocked…"): depende de cuántas conexiones se abrieron antes.
  * @param {Captured | undefined} captured
  */
 export function comparable(captured) {
-  return captured ? JSON.parse(JSON.stringify(captured.batches)) : undefined;
+  return captured
+    ? JSON.parse(JSON.stringify(captured.batches).replace(/Process ID \d+/g, 'Process ID N'))
+    : undefined;
 }
 
 /**
