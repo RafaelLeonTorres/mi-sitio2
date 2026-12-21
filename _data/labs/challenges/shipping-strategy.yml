@@ -5,58 +5,6 @@ shared:
   entry:
     type: Check
     method: Run
-  prelude: |
-    public record Package(decimal WeightKg, decimal DistanceKm);
-
-    public interface IShippingStrategy
-    {
-        /// <summary>El nombre con que se pide: "standard", "express" o "pickup".</summary>
-        string Name { get; }
-
-        decimal Cost(Package package);
-    }
-  harness: |
-    public static class Check
-    {
-        public static object Run(string method, decimal weightKg, decimal distanceKm)
-        {
-            // Como un contenedor de dependencias: todas las estrategias que hay en el código.
-            var strategies = typeof(ShippingCalculator).Assembly.GetTypes()
-                .Where(type => typeof(IShippingStrategy).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false })
-                .OrderBy(type => type.Name, StringComparer.Ordinal)
-                .Select(type => (IShippingStrategy)Activator.CreateInstance(type)!)
-                .ToList();
-            var calculator = new ShippingCalculator(strategies);
-            return new
-            {
-                Cost = calculator.Calculate(method, new Package(weightKg, distanceKm)),
-                Strategies = strategies.Count,
-            };
-        }
-    }
-  starter: |
-    public class ShippingCalculator
-    {
-        public ShippingCalculator(IEnumerable<IShippingStrategy> strategies)
-        {
-        }
-
-        // Cada envío nuevo obliga a tocar este switch.
-        public decimal Calculate(string method, Package package)
-        {
-            switch (method)
-            {
-                case "standard":
-                    return 50m + 10m * package.WeightKg;
-                case "express":
-                    return 2 * (50m + 10m * package.WeightKg) + 0.5m * package.DistanceKm;
-                case "pickup":
-                    return 0m;
-                default:
-                    throw new ArgumentException($"No hay un envío \"{method}\".", nameof(method));
-            }
-        }
-    }
   solution: |
     public class StandardShipping : IShippingStrategy
     {
@@ -142,6 +90,58 @@ es:
     y la calculadora recibe un `IEnumerable<IShippingStrategy>` con todas. Para tres casos que no
     cambian, un `switch` es perfectamente razonable; el patrón vale la pena cuando las reglas crecen o
     cuando cada una necesita sus propias dependencias.
+  prelude: |
+    public record Package(decimal WeightKg, decimal DistanceKm);
+
+    public interface IShippingStrategy
+    {
+        /// <summary>El nombre con que se pide: "standard", "express" o "pickup".</summary>
+        string Name { get; }
+
+        decimal Cost(Package package);
+    }
+  harness: |
+    public static class Check
+    {
+        public static object Run(string method, decimal weightKg, decimal distanceKm)
+        {
+            // Como un contenedor de dependencias: todas las estrategias que hay en el código.
+            var strategies = typeof(ShippingCalculator).Assembly.GetTypes()
+                .Where(type => typeof(IShippingStrategy).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false })
+                .OrderBy(type => type.Name, StringComparer.Ordinal)
+                .Select(type => (IShippingStrategy)Activator.CreateInstance(type)!)
+                .ToList();
+            var calculator = new ShippingCalculator(strategies);
+            return new
+            {
+                Cost = calculator.Calculate(method, new Package(weightKg, distanceKm)),
+                Strategies = strategies.Count,
+            };
+        }
+    }
+  starter: |
+    public class ShippingCalculator
+    {
+        public ShippingCalculator(IEnumerable<IShippingStrategy> strategies)
+        {
+        }
+
+        // Cada envío nuevo obliga a tocar este switch.
+        public decimal Calculate(string method, Package package)
+        {
+            switch (method)
+            {
+                case "standard":
+                    return 50m + 10m * package.WeightKg;
+                case "express":
+                    return 2 * (50m + 10m * package.WeightKg) + 0.5m * package.DistanceKm;
+                case "pickup":
+                    return 0m;
+                default:
+                    throw new ArgumentException($"No hay un envío \"{method}\".", nameof(method));
+            }
+        }
+    }
 
 en:
   slug: shipping-strategy
@@ -174,3 +174,55 @@ en:
     `IEnumerable<IShippingStrategy>` with all of them. For three cases that don't change, a `switch`
     is perfectly reasonable; the pattern is worth it when the rules grow or when each one needs its own
     dependencies.
+  prelude: |
+    public record Package(decimal WeightKg, decimal DistanceKm);
+
+    public interface IShippingStrategy
+    {
+        /// <summary>The name it's requested by: "standard", "express", or "pickup".</summary>
+        string Name { get; }
+
+        decimal Cost(Package package);
+    }
+  harness: |
+    public static class Check
+    {
+        public static object Run(string method, decimal weightKg, decimal distanceKm)
+        {
+            // Like a dependency container: all the strategies in the code.
+            var strategies = typeof(ShippingCalculator).Assembly.GetTypes()
+                .Where(type => typeof(IShippingStrategy).IsAssignableFrom(type) && type is { IsClass: true, IsAbstract: false })
+                .OrderBy(type => type.Name, StringComparer.Ordinal)
+                .Select(type => (IShippingStrategy)Activator.CreateInstance(type)!)
+                .ToList();
+            var calculator = new ShippingCalculator(strategies);
+            return new
+            {
+                Cost = calculator.Calculate(method, new Package(weightKg, distanceKm)),
+                Strategies = strategies.Count,
+            };
+        }
+    }
+  starter: |
+    public class ShippingCalculator
+    {
+        public ShippingCalculator(IEnumerable<IShippingStrategy> strategies)
+        {
+        }
+
+        // Every new shipping method forces you to touch this switch.
+        public decimal Calculate(string method, Package package)
+        {
+            switch (method)
+            {
+                case "standard":
+                    return 50m + 10m * package.WeightKg;
+                case "express":
+                    return 2 * (50m + 10m * package.WeightKg) + 0.5m * package.DistanceKm;
+                case "pickup":
+                    return 0m;
+                default:
+                    throw new ArgumentException($"No hay un envío \"{method}\".", nameof(method));
+            }
+        }
+    }

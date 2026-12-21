@@ -34,6 +34,7 @@
       if (close) {
         close.addEventListener('click', function () {
           banner.hidden = true;
+          root.classList.remove('lang-suggest');
           store('idioma', 'es');
         });
       }

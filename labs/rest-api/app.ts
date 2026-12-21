@@ -48,7 +48,8 @@ export async function startRestApiLab(
     options.clipboard === undefined ? (navigator.clipboard ?? null) : options.clipboard;
 
   // Las pestañas de código, Copiar y los enlaces a una operación sirven aunque falte la consola.
-  for (const pre of root.querySelectorAll<HTMLElement>('pre')) addCopyButton(pre, kit, clipboard);
+  for (const pre of root.querySelectorAll<HTMLElement>('pre'))
+    addCopyButton(pre, kit, clipboard, copiedWhat(pre));
   for (const tablist of root.querySelectorAll<HTMLElement>('.api-section [role="tablist"]')) {
     codeTabs(tablist);
   }
@@ -235,6 +236,16 @@ function operation(item: HTMLElement, deps: OperationDeps): void {
     );
   });
   form.hidden = false;
+}
+
+/** De qué habla el bloque de código: el archivo, el modelo, la operación o la parte del token. */
+function copiedWhat(pre: HTMLElement): string | undefined {
+  const panel = pre.closest<HTMLElement>('.api-code-panel')?.querySelector('.api-code-name');
+  if (panel?.textContent?.trim()) return panel.textContent.trim();
+  const op = pre.closest<HTMLElement>('.api-op')?.querySelector('.api-summary');
+  if (op?.textContent?.trim()) return op.textContent.trim();
+  const title = pre.closest<HTMLElement>('.api-token-part')?.querySelector('h3');
+  return title?.textContent?.trim() || undefined;
 }
 
 /** Las pestañas del código del pipeline y del modelo: sin JavaScript se ven todos seguidos. */

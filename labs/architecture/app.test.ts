@@ -32,7 +32,7 @@ function architecture(
               <button data-action="play" data-label-play="Reproducir" data-label-pause="Pausa">Reproducir</button>
               <button data-action="prev">Anterior</button>
               <button data-action="next">Siguiente</button>
-              <output class="arch-step-label" data-template="Paso {n} de {total}"></output>
+              <span class="arch-step-label" data-template="Paso {n} de {total}"></span>
             </div>
             <div class="arch-step-view">
               <p class="arch-step-hint" hidden>Sigue la petición</p>
@@ -139,30 +139,42 @@ describe('startArchitectureLab', () => {
     const section = element('#arch-layered');
     const next = element<HTMLButtonElement>('#arch-layered [data-action="next"]');
     const prev = element<HTMLButtonElement>('#arch-layered [data-action="prev"]');
-    const label = element<HTMLOutputElement>('#arch-layered .arch-step-label');
+    const label = element('#arch-layered .arch-step-label');
     const hint = element('#arch-layered .arch-step-hint');
     expect(prev.disabled).toBe(true);
-    expect(label.value).toBe('');
+    expect(label.textContent).toBe('');
     expect(hint.hidden).toBe(false);
 
     next.click();
-    expect(label.value).toBe('Paso 1 de 2');
+    expect(label.textContent).toBe('Paso 1 de 2');
     expect(hint.hidden).toBe(true);
     expect(section.querySelector('.arch-steps li')?.getAttribute('aria-current')).toBe('step');
     expect(diagramNode('client').classList.contains('is-active')).toBe(true);
     expect(section.querySelectorAll('line.is-active')).toHaveLength(0);
 
     next.click();
-    expect(label.value).toBe('Paso 2 de 2');
+    expect(label.textContent).toBe('Paso 2 de 2');
     expect(next.disabled).toBe(true);
     expect(diagramNode('presentation').classList.contains('is-active')).toBe(true);
     expect(section.querySelectorAll('line.is-active')).toHaveLength(1);
 
     prev.click();
     prev.click();
-    expect(label.value).toBe('');
+    expect(label.textContent).toBe('');
     expect(hint.hidden).toBe(false);
     expect(section.querySelectorAll('.arch-node.is-active')).toHaveLength(0);
+  });
+
+  it('esconde la lista de pasos mientras no hay ningún paso a la vista', () => {
+    start();
+    const list = element('#arch-layered .arch-steps');
+    const next = element<HTMLButtonElement>('#arch-layered [data-action="next"]');
+    const prev = element<HTMLButtonElement>('#arch-layered [data-action="prev"]');
+    expect(list.hidden).toBe(true);
+    next.click();
+    expect(list.hidden).toBe(false);
+    prev.click();
+    expect(list.hidden).toBe(true);
   });
 
   it('muestra en la leyenda solo los tipos de conexión del diagrama', () => {

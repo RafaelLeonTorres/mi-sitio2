@@ -19,6 +19,11 @@ interface Texts {
   statement: string;
   hints: string[];
   explanation: string;
+  /** El código propio del idioma; si no lo trae, vale el de `shared`. */
+  starter?: string;
+  solution?: string;
+  prelude?: string;
+  harness?: string;
 }
 interface ChallengeFile {
   shared: SqlChallenge | CsChallenge;
@@ -32,6 +37,11 @@ const DIFFICULTIES = ['easy', 'medium', 'hard'];
 const CHECKS: Record<string, string> = { queries: 'rows', changes: 'table' };
 const CS_RULES = ['uses-type', 'avoids-type', 'private-constructor'];
 const IDENTIFIER = /^[A-Z][A-Za-z0-9]*$/;
+
+type CodeField = 'starter' | 'solution' | 'prelude' | 'harness';
+/** El código de un reto en un idioma: el del idioma si lo trae, y si no el de `shared`. */
+const codeOf = (challenge: CsChallenge, texts: Texts, field: CodeField): string | undefined =>
+  texts[field] ?? challenge[field];
 
 const datasetFile = parse(readFileSync('_data/labs/challenge-datasets.yml', 'utf8')) as {
   shared: Dataset;
@@ -259,15 +269,21 @@ describe('retos de C#', () => {
       expect(challenge.entry.type).toMatch(IDENTIFIER);
       expect(challenge.entry.method).toMatch(IDENTIFIER);
       expect(['exact', 'unordered', undefined]).toContain(challenge.compare);
-      expect(challenge.starter.trim()).not.toBe('');
-      expect(challenge.solution.trim()).not.toBe('');
-      expect(challenge.solution.trim()).not.toBe(challenge.starter.trim());
       // El tipo que se llama está en el arnés, si lo hay, o en el código del visitante.
       const declares = new RegExp(`\\b(?:class|struct|record) ${challenge.entry.type}\\b`);
-      if (challenge.harness) expect(challenge.harness).toMatch(declares);
-      else {
-        expect(challenge.starter).toMatch(declares);
-        expect(challenge.solution).toMatch(declares);
+      for (const language of ['es', 'en'] as const) {
+        const texts = file[language];
+        const starter = codeOf(challenge, texts, 'starter') ?? '';
+        const solution = codeOf(challenge, texts, 'solution') ?? '';
+        expect(starter.trim(), `${language}: falta el código inicial`).not.toBe('');
+        expect(solution.trim(), `${language}: falta la solución`).not.toBe('');
+        expect(solution.trim(), language).not.toBe(starter.trim());
+        const harness = codeOf(challenge, texts, 'harness');
+        if (harness) expect(harness, language).toMatch(declares);
+        else {
+          expect(starter, language).toMatch(declares);
+          expect(solution, language).toMatch(declares);
+        }
       }
       for (const rule of challenge.rules ?? []) {
         expect(CS_RULES).toContain(rule.kind);

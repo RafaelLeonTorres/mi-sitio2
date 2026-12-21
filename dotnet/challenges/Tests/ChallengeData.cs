@@ -29,16 +29,20 @@ public static partial class ChallengeData
 
     public static JsonNode Challenge(string id) => Load(Path.Combine(Folder, $"{id}.yml"));
 
-    /// <summary>La petición para correr <paramref name="code"/> contra todos los casos del reto.</summary>
-    public static RunRequest Request(string id, string code)
+    /// <summary>
+    /// La petición para correr <paramref name="code"/> contra todos los casos del reto, con el
+    /// prelude y el harness resueltos al <paramref name="language"/>.
+    /// </summary>
+    public static RunRequest Request(string id, string code, string language)
     {
-        var shared = Challenge(id)["shared"] ?? throw new InvalidDataException($"{id}: falta shared.");
+        var data = Challenge(id);
+        var shared = data["shared"] ?? throw new InvalidDataException($"{id}: falta shared.");
         var entry = shared["entry"] ?? throw new InvalidDataException($"{id}: falta entry.");
         return new RunRequest
         {
             Code = code,
-            Prelude = shared["prelude"]?.GetValue<string>(),
-            Harness = shared["harness"]?.GetValue<string>(),
+            Prelude = Field(data, language, "prelude"),
+            Harness = Field(data, language, "harness"),
             Entry = new EntryPoint(entry["type"]!.GetValue<string>(), entry["method"]!.GetValue<string>()),
             Compare = shared["compare"]?.GetValue<string>() ?? "exact",
             Rules =
@@ -50,8 +54,38 @@ public static partial class ChallengeData
         };
     }
 
-    public static string Code(string id, string field) =>
-        Challenge(id)["shared"]?[field]?.GetValue<string>() ?? throw new InvalidDataException($"{id}: falta {field}.");
+    /// <summary>
+    /// Los idiomas con los que se prueba un reto: <c>es</c> y <c>en</c> si el reto trae código propio
+    /// de algún idioma en alguno de los cuatro campos; si no trae nada, las dos combinaciones valen
+    /// lo mismo y basta probar una sola, la de <c>shared</c>.
+    /// </summary>
+    public static IReadOnlyList<string> Languages(string id)
+    {
+        var data = Challenge(id);
+        foreach (var language in new[] { "es", "en" })
+            foreach (var field in new[] { "starter", "solution", "prelude", "harness" })
+                if (data[language]?[field] is not null)
+                    return ["es", "en"];
+        return ["shared"];
+    }
+
+    /// <summary>
+    /// Un campo de código de un reto (<c>starter</c> o <c>solution</c>) resuelto al
+    /// <paramref name="language"/>, como lo ve la página: el del idioma y, si el idioma no lo trae,
+    /// el de <c>shared</c>. Lanza si no está en ninguno de los dos.
+    /// </summary>
+    public static string Code(string id, string language, string field) =>
+        Field(Challenge(id), language, field)
+        ?? throw new InvalidDataException($"{id}: falta {field} en {language} ni en shared.");
+
+    /// <summary>
+    /// Un campo de código (<c>starter</c>, <c>solution</c>, <c>prelude</c>, <c>harness</c>) resuelto a
+    /// un idioma, como lo ve la página: el del idioma y, si el idioma no lo trae, el de <c>shared</c>.
+    /// <c>prelude</c> y <c>harness</c> pueden no estar en ninguno de los dos: <c>null</c>.
+    /// </summary>
+    private static string? Field(JsonNode data, string language, string field) =>
+        (language == "shared" ? null : data[language]?[field]?.GetValue<string>())
+        ?? data["shared"]?[field]?.GetValue<string>();
 
     private static CaseInput Case(JsonObject item, int index) =>
         new()

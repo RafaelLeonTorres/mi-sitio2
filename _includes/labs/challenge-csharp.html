@@ -5,6 +5,8 @@
   inicial y, dentro de <details>, cómo se revisa, las pistas y la solución. Con JavaScript
   (labs/challenges/) el código inicial se vuelve un editor y los casos corren en .NET con Roslyn,
   dentro de un worker.
+  El código (starter, solution, prelude y harness) puede traerse por idioma: lo del idioma manda y,
+  si no lo trae, vale el de shared.
 {%- endcomment -%}
 {%- assign ui_data = site.data.labs['challenge-ui'] -%}
 {%- assign ui = ui_data[page.lang] -%}
@@ -12,6 +14,13 @@
 {%- assign data = site.data.labs.challenges[page.challenge] -%}
 {%- assign sh = data.shared -%}
 {%- assign t = data[page.lang] -%}
+{%- assign starter = t.starter | default: sh.starter -%}
+{%- assign solution = t.solution | default: sh.solution -%}
+{%- assign prelude = t.prelude | default: sh.prelude -%}
+{%- assign harness = t.harness | default: sh.harness -%}
+{%- capture code -%}
+{"starter": {{ starter | jsonify }}, "solution": {{ solution | jsonify }}, "prelude": {{ prelude | jsonify }}, "harness": {{ harness | jsonify }}}
+{%- endcapture -%}
 {%- assign samples = sh.cases | where: "sample", true -%}
 {%- assign order = "" | split: "" -%}
 {%- for group in ui_data.shared.catalog -%}
@@ -42,10 +51,10 @@
       <h2 id="ch-statement-title">{{ ui.challenge.statement }}</h2>
       <div class="ch-statement">{{ t.statement | markdownify }}</div>
 
-      {%- if sh.prelude %}
+      {%- if prelude %}
       <h3>{{ cs.challenge.prelude }}</h3>
       <p>{{ cs.challenge.prelude_text }}</p>
-      {% include labs/code-block.html code=sh.prelude lang="csharp" %}
+      {% include labs/code-block.html code=prelude lang="csharp" %}
       {%- endif %}
 
       {%- if sh.rules %}
@@ -88,11 +97,11 @@
       <p class="ch-cases-note">{{ cs.challenge.unordered }}</p>
       {%- endif %}
 
-      {%- if sh.harness %}
+      {%- if harness %}
       <details class="ch-schema">
         <summary>{{ cs.challenge.harness }}</summary>
         <p>{{ cs.challenge.harness_text }}</p>
-        {% include labs/code-block.html code=sh.harness lang="csharp" %}
+        {% include labs/code-block.html code=harness lang="csharp" %}
       </details>
       {%- endif %}
 
@@ -111,7 +120,7 @@
         <h3>{{ ui.challenge.solution }}</h3>
         <details class="ch-solution" data-show="{{ ui.challenge.show_solution }}" data-hide="{{ ui.challenge.hide_solution }}">
           <summary>{{ ui.challenge.show_solution }}</summary>
-          {% include labs/code-block.html code=sh.solution lang="csharp" %}
+          {% include labs/code-block.html code=solution lang="csharp" %}
           <h4>{{ ui.challenge.explanation }}</h4>
           {{ t.explanation | markdownify }}
         </details>
@@ -123,7 +132,7 @@
         <h2 id="ch-editor-title">{{ ui.challenge.editor }}</h2>
         <div class="ch-editor" data-label="{{ cs.challenge.editor_label }}">
           <p class="ch-nojs">{{ ui.challenge.nojs }}</p>
-          {% include labs/code-block.html code=sh.starter lang="csharp" %}
+          {% include labs/code-block.html code=starter lang="csharp" %}
         </div>
         <div class="ch-actions" hidden>
           <button class="btn ch-run" type="button">{% include icon.html name="play" %}{{ ui.challenge.run }}</button>
@@ -160,5 +169,5 @@
     {%- endif %}
   </nav>
 
-  <script type="application/json" id="ch-data">{"id": {{ page.challenge | jsonify }}, "challenge": {{ sh | jsonify | replace: "</", "<\/" }}, "ui": {{ ui | jsonify | replace: "</", "<\/" }}, "engine": {{ '/assets/labs/csharp/' | relative_url | jsonify }}, "worker": {{ '/assets/js/labs/challenges-csharp-worker.js' | relative_url | jsonify }}}</script>
+  <script type="application/json" id="ch-data">{"id": {{ page.challenge | jsonify }}, "challenge": {{ sh | jsonify | replace: "</", "<\/" }}, "code": {{ code | replace: "</", "<\/" }}, "ui": {{ ui | jsonify | replace: "</", "<\/" }}, "engine": {{ '/assets/labs/csharp/' | relative_url | jsonify }}, "worker": {{ '/assets/js/labs/challenges-csharp-worker.js' | relative_url | jsonify }}}</script>
 </div>

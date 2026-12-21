@@ -5,34 +5,6 @@ shared:
   entry:
     type: Solution
     method: LongestUnique
-  starter: |
-    public static class Solution
-    {
-        public static int LongestUnique(string text)
-        {
-            // Tu código aquí
-            return text.Distinct().Count();
-        }
-    }
-  solution: |
-    public static class Solution
-    {
-        public static int LongestUnique(string text)
-        {
-            var lastSeen = new Dictionary<char, int>();
-            var start = 0;
-            var best = 0;
-            for (var i = 0; i < text.Length; i++)
-            {
-                // Si se repite dentro de la ventana, la ventana empieza después de la copia anterior.
-                if (lastSeen.TryGetValue(text[i], out var previous) && previous >= start)
-                    start = previous + 1;
-                lastSeen[text[i]] = i;
-                best = Math.Max(best, i - start + 1);
-            }
-            return best;
-        }
-    }
   cases:
     - sample: true
       args: ["abcadef"]
@@ -81,6 +53,34 @@ es:
     la posición 1, que ya contiene dos `b`, y el resultado sería 3. Contar los caracteres distintos,
     como el código inicial, a veces coincide, pero no es lo mismo: `"hello"` tiene cuatro distintos y
     su tramo más largo sin repetidos, `"hel"`, mide 3.
+  starter: |
+    public static class Solution
+    {
+        public static int LongestUnique(string text)
+        {
+            // Tu código aquí
+            return text.Distinct().Count();
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static int LongestUnique(string text)
+        {
+            var lastSeen = new Dictionary<char, int>();
+            var start = 0;
+            var best = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                // Si se repite dentro de la ventana, la ventana empieza después de la copia anterior.
+                if (lastSeen.TryGetValue(text[i], out var previous) && previous >= start)
+                    start = previous + 1;
+                lastSeen[text[i]] = i;
+                best = Math.Max(best, i - start + 1);
+            }
+            return best;
+        }
+    }
 
 en:
   slug: longest-unique-substring
@@ -107,3 +107,31 @@ en:
     position 1, which already contains two `b`s, and the result would be 3. Counting the distinct
     characters, like the starting code, sometimes matches, but it isn't the same thing: `"hello"` has
     four distinct ones and its longest stretch without repeats, `"hel"`, has length 3.
+  starter: |
+    public static class Solution
+    {
+        public static int LongestUnique(string text)
+        {
+            // Your code here
+            return text.Distinct().Count();
+        }
+    }
+  solution: |
+    public static class Solution
+    {
+        public static int LongestUnique(string text)
+        {
+            var lastSeen = new Dictionary<char, int>();
+            var start = 0;
+            var best = 0;
+            for (var i = 0; i < text.Length; i++)
+            {
+                // If it repeats inside the window, the window starts after the previous copy.
+                if (lastSeen.TryGetValue(text[i], out var previous) && previous >= start)
+                    start = previous + 1;
+                lastSeen[text[i]] = i;
+                best = Math.Max(best, i - start + 1);
+            }
+            return best;
+        }
+    }

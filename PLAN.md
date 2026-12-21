@@ -550,10 +550,57 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 **Entregable:** los 35 retos de C# publicados, con el modo entrevista.
 
 ### Fase 7. Cierre
-- [ ] Revisión de accesibilidad y rendimiento. (La parte automática, con contraste, desbordes y foco, se revisó el 3 de diciembre en la fase 1 de `PLAN-AJUSTES.md`; faltan el lector de pantalla y medir el rendimiento.)
 - [x] Revisión en español e inglés, tema claro y oscuro, escritorio y móvil. (3 de diciembre de 2026, a 320, 375, 768, 1024 y 1280 px, en la fase 1 de `PLAN-AJUSTES.md`.)
-- [ ] README: cómo está hecho el laboratorio y cómo agregar un escenario, una arquitectura o un reto. (Ya están «Agregar un reto de SQL» y «Agregar un reto de C#»; faltan cómo está hecho y cómo agregar un escenario o una arquitectura.)
-- [ ] Revisar el sitio publicado.
+- [x] README: cómo está hecho el laboratorio y cómo agregar un escenario SQL, una arquitectura o un reto (20 de diciembre de 2026).
+- [x] Revisar el sitio publicado (20 de diciembre de 2026, con un agente). En español y en inglés funcionan las cuatro demos, los retos de SQL y de C#, los dos playgrounds y el modo entrevista. Se encontró un error: las páginas en inglés de los retos de C# mostraban comentarios en español en el código. Ya está corregido; ver abajo.
+- [ ] Revisión de accesibilidad y rendimiento.
+  - [x] Automática (contraste, desbordes y foco): 3 de diciembre, en la fase 1 de `PLAN-AJUSTES.md`.
+  - [x] Rendimiento con PageSpeed (20 de diciembre). Se midieron la portada, el índice del laboratorio, el lab SQL, el catálogo y un reto de C#: rendimiento de 98 a 100 y accesibilidad de 100, salvo dos casos de CLS alto:
+    - el lab SQL, con CLS de 0.759 en escritorio (rendimiento 77);
+    - el catálogo, con CLS de 0.547 en móvil (rendimiento 78).
+
+    La causa se midió: al montarse, cada demo movía lo que ya estaba pintado, y el aviso de idioma empujaba toda la página y lo multiplicaba. PageSpeed ve ese aviso porque usa un navegador en inglés.
+  - [x] Árbol de accesibilidad como aproximación al lector de pantalla (20 de diciembre).
+  - [ ] Probar con NVDA:
+    - el botón "Reproducir" del simulador;
+    - el reloj de la entrevista cuando se acaba el tiempo;
+    - a dónde va el foco después de "Enviar".
+- [x] Correcciones de la revisión (20 y 21 de diciembre de 2026). Están en la copia de trabajo, sin commit.
+  - [x] Encabezados de h4 a h3 en los resultados de los retos, los playgrounds y el curso de SQL, sin cambiar su aspecto. Las tablas de resultados tienen nombre accesible.
+  - [x] El conteo del catálogo y el paso de arquitecturas se anunciaban dos veces; ahora, una. La lista de pasos se oculta mientras está vacía.
+  - [x] Layout shift. Medido en el sitio publicado, falta volver a medirlo:
+    - clase `js`;
+    - el aviso de idioma se decide antes del primer pintado y sigue en el mismo lugar;
+    - el lab SQL y el catálogo tienen su espacio reservado mientras se montan;
+    - "Saltar al contenido" va primero.
+  - [x] Cada botón "Copiar" dice qué copia ("Copiar curl", "Copiar Program.cs", "Copiar Listar productos"), con textos que la página ya tenía.
+  - [x] El código de los retos de C# va en el idioma de la página.
+    - `starter`, `solution`, `prelude` y `harness` pueden ir en `es` y `en`, con `shared` de respaldo.
+    - Las pruebas de .NET prueban cada idioma.
+    - Los 35 retos tienen sus comentarios en inglés en la versión en inglés.
+    - Las cadenas dentro del código siguen en español, porque los casos las esperan; por ejemplo, los mensajes de excepción de `evaluate-expression` y `generic-repository`.
+  - [x] Verificación final (21 de diciembre):
+    - `npm run build`: sin errores;
+    - `npm test`: 8236 pruebas pasan;
+    - `npm run check`: sin errores;
+    - `dotnet test`: 1358 pruebas pasan.
+- [x] Commit en la rama `laboratorio-fase-7`, que sale de `main` (21 de diciembre de 2026).
+- [ ] Push desde VS Code, pull request a `main` y volver a medir con PageSpeed el lab SQL y el catálogo ya publicados.
+- [ ] Confirmar si el filtro "SQL Server" del catálogo cambia de nombre.
+  - Sus 30 retos se escriben en T-SQL y corren en PGlite con una capa de compatibilidad: funciones de T-SQL e intercalaciones de SQL Server.
+  - El catálogo también tiene la ruta "PostgreSQL", con 20 retos. Por eso "SQL" a secas se confundiría con ella.
+- [ ] En la ruta "SQL Server", mostrar las columnas con las mayúsculas con que se escribieron, como hace SQL Server (`OrderCount`). Hoy salen en minúsculas (`ordercount`) porque PostgreSQL las convierte.
+- Descartado, con motivo:
+  - La caché: GitHub Pages no deja configurar `Cache-Control`.
+  - El JavaScript "sin usar" del reto de C#: es el editor, que se usa enseguida.
+  - Minificar el CSS y las imágenes de la portada: los ahorros son de 2 a 25 KiB.
+
+**Cómo se hizo.**
+- **Agentes locales.** Las correcciones las hicieron agentes locales (Strata, el modelo rápido), de dos en dos.
+  - Los encargos, sus reportes y sus bitácoras están en `Claude outputs/agentes/` (`hechas/` y `bitacoras/`), que git ignora.
+  - Se lanzan con `Despachador.cmd`.
+  - Los agentes se atoran si leen completos los archivos largos (`labs.css`, `main.css`). Funcionan mejor con encargos que dicen las líneas y los cambios exactos.
+- **Revisión de traducciones.** `Claude outputs/agentes/verificar_comentarios.py` revisa que, en el código de los retos, el inglés solo cambie los comentarios.
 
 **Entregable:** las tres demos y los retos publicados y documentados.
 

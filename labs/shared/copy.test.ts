@@ -53,6 +53,21 @@ describe('addCopyButton', () => {
     expect(button?.textContent).toBe('No se pudo copiar');
   });
 
+  it('con `what`, el aria-label dice qué se copia y se quita al avisar', async () => {
+    const pre = codeBlock('curl https://api.example.com');
+    const button = addCopyButton(pre, strings, { writeText: async () => {} }, 'el comando curl');
+    expect(button?.getAttribute('aria-label')).toBe('Copiar el comando curl');
+    expect(button?.textContent).toBe('Copiar');
+    button?.click();
+    await settle();
+    expect(button?.textContent).toBe('Copiado');
+    expect(button?.hasAttribute('aria-label')).toBe(false);
+
+    const plain = codeBlock('SELECT 1;');
+    const simple = addCopyButton(plain, strings, { writeText: async () => {} });
+    expect(simple?.hasAttribute('aria-label')).toBe(false);
+  });
+
   it('sin portapapeles no agrega nada', () => {
     const pre = codeBlock('x');
     expect(addCopyButton(pre, strings, null)).toBeNull();

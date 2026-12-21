@@ -171,6 +171,86 @@ bundle exec jekyll serve --livereload
 
 Las demos del laboratorio están en TypeScript, en `labs/`. esbuild las compila a `assets/js/labs/` y el build copia a `assets/labs/pglite/` el motor de los retos de SQL (PGlite, comprimido con gzip). El motor de los retos de C# es un proyecto de .NET 11 para WebAssembly, con Roslyn, en `dotnet/challenges/`; `npm run csharp` lo publica en `assets/labs/csharp/`. Ninguna de esas carpetas se sube a git: en GitHub las genera el workflow antes de construir el sitio. El plan completo está en `PLAN.md`.
 
+### Cómo está hecho
+
+Cada demo vive en una página con el layout `lab` (`_layouts/lab.html`). El front matter dice qué
+demo es con `lab: <demo>` y el layout carga `/assets/js/labs/<demo>.js` como módulo:
+`laboratorio/sql/index.html` trae `lab: sql` y carga `assets/js/labs/sql.js`. El layout deja además
+en la página los textos de las piezas compartidas (`_data/labs/ui.yml`, en el idioma de la página)
+como `<script type="application/json" id="lab-ui">`.
+
+Sin JavaScript la demo se lee entera: las plantillas de `_includes/labs/*.html` arman la página
+completa con Liquid a partir de `_data/labs/`. `_includes/labs/sql.html`, por ejemplo, escribe los
+datos en `<script type="application/json" id="sql-data">` y dibuja cada escenario con sus dos
+consultas, el código de EF Core y las notas; encima trabaja el TypeScript de `labs/sql/` (pestañas,
+controles y planes de ejecución). Lee los datos con `readJson` (`labs/shared/i18n.ts`) y los textos
+del kit con `kitStrings`, así el TypeScript no tiene textos fijos.
+
+**Textos y datos.** `_data/labs/` tiene lo que muestran las demos. Cada archivo separa lo que no se
+traduce (`shared`) de lo que se lee (`es` y `en`):
+
+- `ui.yml`: el índice del laboratorio y el kit de piezas compartidas.
+- `sql.yml` y `rest-api.yml`: las demos de rendimiento SQL y de la API REST.
+- `architecture_comparison.yml` y `architecture/` (clean, cqrs, layered, microservices, monolith).
+- `challenge-datasets.yml`: las tablas que comparten los retos.
+- `challenge-ui.yml`: los textos de los retos (catálogo, editor, resultados, playgrounds y entrevista) y el orden del catálogo.
+- `challenges/`: un archivo por reto.
+
+`scripts/content-parity.test.ts` revisa que `es` y `en` digan lo mismo en estructura: mismas claves,
+listas del mismo largo y ningún texto vacío.
+
+**El código.** Una carpeta por demo en `labs/`, cada una con su `main.ts`: `architecture`,
+`rest-api`, `sql`, `challenges`, `course` y `quiz`. Las piezas comunes están en `labs/shared/`:
+
+- `bars.ts`: barras horizontales para comparar valores.
+- `copy.ts`: el botón "Copiar" de los bloques de código.
+- `csharp-mode.ts`: el resaltado y el autocompletado de C# para CodeMirror.
+- `dom.ts`: crea elementos sin plantillas de texto (`h` y `svg`).
+- `editor-api.ts`: lo que la página necesita de un editor, cargue o no CodeMirror.
+- `editor.ts`: el editor CodeMirror 6 de los retos; se descarga aparte (`import()`).
+- `engine.ts`: lo común de los motores vistos desde la página: workers con tiempo límite.
+- `format.ts`: números y duraciones en el idioma de la página.
+- `gzip.ts`: descomprime los motores `.gz` que GitHub Pages no comprime.
+- `highlight.ts`: resaltado de JSON y SQL de lo que generan las demos.
+- `i18n.ts`: lee el JSON que Jekyll deja en la página (`readJson`, `kitStrings`).
+- `live.ts`: la región aria-live para los lectores de pantalla.
+- `range.ts`: un deslizador con su valor anunciado.
+- `tabs.ts`: pestañas con el patrón de ARIA.
+- `template.ts`: completa las marcas `{n}` y `código` entre comillas invertidas de los textos.
+
+**La compilación.** `scripts/build-labs.mjs` (con `npm run build` y `npm run dev`) compila con
+esbuild:
+
+- Cada `labs/<demo>/main.ts` a `assets/js/labs/<demo>.js`, como módulo con chunks compartidos.
+- Los workers, que la página carga con `new Worker()`: `labs/challenges/sql/worker.ts` →
+  `challenges-worker.js`, `labs/challenges/csharp/worker.ts` → `challenges-csharp-worker.js` y
+  `labs/course/engines/angular/worker.ts` → `course-angular-worker.js`.
+- Copia PGlite (`pglite.wasm`, `pglite.data`, `initdb.wasm`) comprimido con gzip a
+  `assets/labs/pglite/`: GitHub Pages no los comprime y el worker los descomprime.
+
+Nada de eso se sube a git: `.gitignore` excluye `assets/js/labs/` y `assets/labs/`, y en GitHub el
+workflow lo genera antes de construir el sitio.
+
+Los tamaños los revisa `scripts/budget.mjs`, comprimidos con gzip; si algo pasa, el build falla:
+
+- 30 kB por demo (lo que se importa con `import()` no cuenta), 200 kB el editor de los retos,
+  250 kB su worker de SQL, 20 kB su worker de C# y 6 MB los archivos de PGlite.
+- En el curso de Angular: 600 kB la vista previa, 2 MB el worker de TypeScript, 400 kB las bibliotecas de tipos (`ts-lib.json`), 240 kB su editor y 30 kB su adaptador.
+- 10 MB el motor de C# publicado (lo revisa `npm run csharp`).
+
+**Los motores.** El SQL corre en PGlite (PostgreSQL a WebAssembly) en un worker de
+`labs/challenges/sql/`; el C# es `dotnet/challenges/` (.NET 11 para WebAssembly con Roslyn), que
+`npm run csharp` publica en `assets/labs/csharp/`. El curso usa adaptadores en `labs/course/engines/`:
+
+- `sql.ts`: el motor de SQL de los retos, con las tablas del ejercicio y el panel de resultados.
+- `csharp.ts`: el motor de C# de los retos, con la entrada simulada (stdin) y la terminal.
+- `sql-challenge.ts`: arma el reto de un paso del curso solo con sus datos.
+- `angular/`: TypeScript 6 compila los archivos del paso en un worker y la aplicación corre en la
+  vista previa.
+
+**Las pruebas.** Los `*.test.ts` viven junto al código en `labs/` y en `scripts/`, y corren con
+Vitest (`npm test`). `npm run check` revisa los tipos (TypeScript) y el formato (Prettier).
+
 ### Dependencias (una sola vez)
 
 1. **Node.js 24 o más nuevo** (el workflow usa el 24). En Windows, en PowerShell:
@@ -231,10 +311,27 @@ Recompila las demos cada vez que guardas; Jekyll ve el cambio y recarga la pági
 ### Agregar un reto de C#
 
 1. Copia un reto de C# de la misma categoría en `_data/labs/challenges/` y ponle de nombre el id del nuevo, en inglés (`<id>.yml`).
-2. En `shared` van `language: csharp`, la categoría, la dificultad, el método que se llama (`entry`: el tipo y el método), el código inicial, la solución y los casos, cada uno con sus argumentos (`args`) y el resultado (`expected`) o la excepción que debe lanzar (`throws`). Si hace falta, `prelude` trae tipos que el visitante usa sin escribirlos, `harness` trae el código que llama al suyo (por ejemplo, para revisar cómo quedó un arreglo o correr una lista de órdenes), `compare: unordered` acepta los elementos en cualquier orden y `rules` revisa el código (`uses-type`, `avoids-type` o `private-constructor`, con su `name` para la página). En `es` y `en` van el `slug` de su página, el enunciado, tres pistas y la explicación.
+2. En `shared` van `language: csharp`, la categoría, la dificultad, el método que se llama (`entry`: el tipo y el método), el código inicial, la solución y los casos, cada uno con sus argumentos (`args`) y el resultado (`expected`) o la excepción que debe lanzar (`throws`). Si hace falta, `prelude` trae tipos que el visitante usa sin escribirlos, `harness` trae el código que llama al suyo (por ejemplo, para revisar cómo quedó un arreglo o correr una lista de órdenes), `compare: unordered` acepta los elementos en cualquier orden y `rules` revisa el código (`uses-type`, `avoids-type` o `private-constructor`, con su `name` para la página). En `es` y `en` van el `slug` de su página, el enunciado, tres pistas y la explicación. El código (`starter`, `solution`, `prelude` y `harness`) puede ir por idioma en `es` y `en`: lo del idioma manda y, si el idioma no lo trae, vale el de `shared`.
 3. Los textos y los ejemplos son propios: nada copiado de sitios de problemas. Los números enteros de más de 2^53 no llegan exactos al navegador: devuélvelos como texto desde el arnés.
 4. Agrega el id a su categoría en `shared.catalog` de `_data/labs/challenge-ui.yml` y corre `npm run pages`.
 5. `npm test` revisa los datos y las páginas, y `dotnet test dotnet/challenges/Tests` revisa que la solución pase sus casos y sus reglas y que el código inicial compile sin pasarlos.
+
+### Agregar un escenario al laboratorio SQL
+
+1. Copia un escenario en `labs/sql/scenarios/` (por ejemplo, `sargability.ts`) y agrega su id a `ScenarioId` en `labs/sql/scenario.ts`.
+2. El escenario es un objeto `Scenario` (`export const <id>: Scenario`) con `id`, `controls`, `defaults` y `run(values)`; `run` devuelve los dos lados (`a` y `b`, cada uno con su `label`, sus `statements` con el SQL y su plan, y sus filas) y las `notes` que aplican con esos valores.
+3. Regístralo en `SCENARIOS` de `labs/sql/scenarios/index.ts`, en el orden de las pestañas, y suma su id a la lista de `labs/sql/scenarios.test.ts`.
+4. En `_data/labs/sql.yml` van sus textos: en `shared.scenarios` el id y los nombres de los lados A y B (más `linq` si usa código de EF Core); en `es.scenarios` y `en.scenarios`, el `name`, el `question`, el `text`, un texto por `label`, por control y por nota.
+5. Crea el SQL inicial de cada lado en `_includes/labs/code/sql/` (`<id>-a.sql` y `<id>-b.sql`) y, si hace falta, el código de EF Core de cada variante (`<id>-<variante>.cs`).
+6. `npm run build` recompila el laboratorio y `npm test` revisa que los datos cuadren con el modelo: los mismos escenarios en el mismo orden, un texto para cada lado, nota y control que el modelo pueda usar (y ninguno que nunca use), el SQL inicial igual al que genera el TypeScript y el código de EF Core de cada variante.
+
+### Agregar una arquitectura al simulador
+
+1. Copia `_data/labs/architecture/monolith.yml` como `_data/labs/architecture/<id>.yml`, con el id de la nueva en inglés.
+2. En `shared` van la cuadrícula del diagrama (`columns`, y cada `node` con su `col`, `row`, `span` y el archivo de `code`), los `groups` que enmarcan varias celdas, las `edges` como `[desde, hacia, tipo]` (`uses`, `implements` o `event`) y el `flow` de la petición; el código de cada pieza va en `_includes/labs/code/architecture/<id>/`.
+3. En `es` y `en` van el `name`, el `summary`, el `use_when` y el `avoid_when`, la etiqueta de cada grupo y, por pieza, su `name`, `kind` y `role`, y solo en las piezas que son componentes su `tech`, sus `pros` y sus `cons` (el cliente, por ejemplo, solo lleva `name`, `kind` y `role`); el `flow` lleva su `title` y un texto por cada paso del recorrido.
+4. Agrega el id a la lista de pestañas de `_includes/labs/architecture.html` (la línea `assign order = ...`) y, en `_data/labs/architecture_comparison.yml`, cada criterio lleva, por arquitectura, su `level` y su `why`, en `es` y en `en`.
+5. `npm test` revisa que la arquitectura cuadre: piezas, conexiones, recorrido y código de ejemplo en los dos idiomas, que esté en la lista de la página y que la comparativa la califique en todos sus criterios.
 
 ## Curso de C# (lecciones interactivas)
 

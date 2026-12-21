@@ -5,68 +5,6 @@ shared:
   entry:
     type: Solution
     method: FromRoman
-  starter: |
-    public static class Solution
-    {
-        public static int FromRoman(string roman)
-        {
-            // Tu código aquí
-            return 0;
-        }
-    }
-  solution: |
-    using System.Text;
-
-    public static class Solution
-    {
-        private static readonly (int Value, string Symbol)[] Numerals =
-        [
-            (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
-            (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
-            (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
-        ];
-
-        public static int FromRoman(string roman)
-        {
-            var total = 0;
-            for (var i = 0; i < roman.Length; i++)
-            {
-                var value = ValueOf(roman[i]);
-                var next = i + 1 < roman.Length ? ValueOf(roman[i + 1]) : 0;
-                total += value < next ? -value : value;
-            }
-            // Solo la forma canónica vale: escribir el total de vuelta debe dar el mismo texto.
-            if (total is < 1 or > 3999 || ToRoman(total) != roman)
-                throw new FormatException($"\"{roman}\" no es un número romano válido.");
-            return total;
-        }
-
-        private static int ValueOf(char symbol) => symbol switch
-        {
-            'I' => 1,
-            'V' => 5,
-            'X' => 10,
-            'L' => 50,
-            'C' => 100,
-            'D' => 500,
-            'M' => 1000,
-            _ => throw new FormatException($"'{symbol}' no es un símbolo romano."),
-        };
-
-        private static string ToRoman(int number)
-        {
-            var result = new StringBuilder();
-            foreach (var (value, symbol) in Numerals)
-            {
-                while (number >= value)
-                {
-                    result.Append(symbol);
-                    number -= value;
-                }
-            }
-            return result.ToString();
-        }
-    }
   cases:
     - sample: true
       args: ["XIV"]
@@ -130,6 +68,68 @@ es:
     cada número tiene una sola forma estándar, si no coinciden, la entrada estaba mal escrita. Los
     dos pasos son O(n) sobre el largo del texto. Esta idea, validar convirtiendo de ida y vuelta, sirve
     en muchos formatos: si leer y volver a escribir no da lo mismo, la entrada no era canónica.
+  starter: |
+    public static class Solution
+    {
+        public static int FromRoman(string roman)
+        {
+            // Tu código aquí
+            return 0;
+        }
+    }
+  solution: |
+    using System.Text;
+
+    public static class Solution
+    {
+        private static readonly (int Value, string Symbol)[] Numerals =
+        [
+            (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+            (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+            (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+        ];
+
+        public static int FromRoman(string roman)
+        {
+            var total = 0;
+            for (var i = 0; i < roman.Length; i++)
+            {
+                var value = ValueOf(roman[i]);
+                var next = i + 1 < roman.Length ? ValueOf(roman[i + 1]) : 0;
+                total += value < next ? -value : value;
+            }
+            // Solo la forma canónica vale: escribir el total de vuelta debe dar el mismo texto.
+            if (total is < 1 or > 3999 || ToRoman(total) != roman)
+                throw new FormatException($"\"{roman}\" no es un número romano válido.");
+            return total;
+        }
+
+        private static int ValueOf(char symbol) => symbol switch
+        {
+            'I' => 1,
+            'V' => 5,
+            'X' => 10,
+            'L' => 50,
+            'C' => 100,
+            'D' => 500,
+            'M' => 1000,
+            _ => throw new FormatException($"'{symbol}' no es un símbolo romano."),
+        };
+
+        private static string ToRoman(int number)
+        {
+            var result = new StringBuilder();
+            foreach (var (value, symbol) in Numerals)
+            {
+                while (number >= value)
+                {
+                    result.Append(symbol);
+                    number -= value;
+                }
+            }
+            return result.ToString();
+        }
+    }
 
 en:
   slug: roman-numerals
@@ -159,3 +159,65 @@ en:
     written. Both steps are O(n) in the length of the text. This idea, validating by converting
     there and back, works for many formats: if reading and writing back doesn't give the same thing,
     the input wasn't canonical.
+  starter: |
+    public static class Solution
+    {
+        public static int FromRoman(string roman)
+        {
+            // Your code here
+            return 0;
+        }
+    }
+  solution: |
+    using System.Text;
+
+    public static class Solution
+    {
+        private static readonly (int Value, string Symbol)[] Numerals =
+        [
+            (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"),
+            (100, "C"), (90, "XC"), (50, "L"), (40, "XL"),
+            (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
+        ];
+
+        public static int FromRoman(string roman)
+        {
+            var total = 0;
+            for (var i = 0; i < roman.Length; i++)
+            {
+                var value = ValueOf(roman[i]);
+                var next = i + 1 < roman.Length ? ValueOf(roman[i + 1]) : 0;
+                total += value < next ? -value : value;
+            }
+            // Only the canonical form counts: writing the total back must give the same text.
+            if (total is < 1 or > 3999 || ToRoman(total) != roman)
+                throw new FormatException($"\"{roman}\" no es un número romano válido.");
+            return total;
+        }
+
+        private static int ValueOf(char symbol) => symbol switch
+        {
+            'I' => 1,
+            'V' => 5,
+            'X' => 10,
+            'L' => 50,
+            'C' => 100,
+            'D' => 500,
+            'M' => 1000,
+            _ => throw new FormatException($"'{symbol}' no es un símbolo romano."),
+        };
+
+        private static string ToRoman(int number)
+        {
+            var result = new StringBuilder();
+            foreach (var (value, symbol) in Numerals)
+            {
+                while (number >= value)
+                {
+                    result.Append(symbol);
+                    number -= value;
+                }
+            }
+            return result.ToString();
+        }
+    }

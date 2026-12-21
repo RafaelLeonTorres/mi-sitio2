@@ -36,7 +36,8 @@ interface Architecture {
 export function startArchitectureLab(root: HTMLElement): void {
   const doc = root.ownerDocument;
   const strings = kitStrings(doc);
-  for (const pre of root.querySelectorAll<HTMLElement>('pre')) addCopyButton(pre, strings);
+  for (const pre of root.querySelectorAll<HTMLElement>('pre'))
+    addCopyButton(pre, strings, undefined, pieceName(pre));
 
   const architectures = [...root.querySelectorAll<HTMLElement>('.arch[data-arch]')].map(setup);
   root.dataset['enhanced'] = '';
@@ -73,6 +74,13 @@ export function startArchitectureLab(root: HTMLElement): void {
     next.architecture.show(next.node);
     next.architecture.section.scrollIntoView?.({ block: 'start', behavior: scrollBehavior(view) });
   });
+}
+
+/** El nombre de la pieza cuyo código se muestra, para el aria-label del botón "Copiar". */
+function pieceName(pre: HTMLElement): string | undefined {
+  const title = pre.closest<HTMLElement>('.arch-detail')?.querySelector('h3');
+  const name = title?.firstChild?.textContent?.trim();
+  return name || undefined;
 }
 
 /** Prepara una arquitectura: diagrama, leyenda, panel y recorrido. */
@@ -153,8 +161,9 @@ function setupFlow(section: HTMLElement, diagram: Diagram): () => void {
   const play = required<HTMLButtonElement>('[data-action="play"]', controls);
   const prev = required<HTMLButtonElement>('[data-action="prev"]', controls);
   const next = required<HTMLButtonElement>('[data-action="next"]', controls);
-  const label = required<HTMLOutputElement>('.arch-step-label', controls);
+  const label = required<HTMLElement>('.arch-step-label', controls);
   const hint = section.querySelector<HTMLElement>('.arch-step-hint');
+  const list = section.querySelector<HTMLElement>('.arch-steps');
   const template = label.dataset['template'] ?? '{n} / {total}';
   const view = section.ownerDocument.defaultView;
   let timer: number | undefined;
@@ -168,14 +177,15 @@ function setupFlow(section: HTMLElement, diagram: Diagram): () => void {
     });
     const step = steps[index - 1];
     diagram.setActive(step?.dataset['node'] ?? null, step?.dataset['from']);
-    label.value = step
+    label.textContent = step
       ? template.replace('{n}', String(index)).replace('{total}', String(steps.length))
       : '';
     prev.disabled = index === 0;
     next.disabled = index === steps.length;
     if (hint) hint.hidden = index !== 0;
+    if (list) list.hidden = !step;
     if (!step) return;
-    announce(`${label.value}. ${step.textContent ?? ''}`, section.ownerDocument);
+    announce(`${label.textContent}. ${step.textContent ?? ''}`, section.ownerDocument);
     keepInView(step);
   };
   const stepper = createStepper(steps.length, render);

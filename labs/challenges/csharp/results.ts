@@ -64,7 +64,7 @@ export function rulesBlock(
   if (rules.length === 0) return null;
   const { results, csharp } = context;
   return h('div', { class: 'ch-plan' }, [
-    h('h4', {}, [csharp.results.rules]),
+    h('h3', {}, [csharp.results.rules]),
     h(
       'ul',
       { class: 'ch-rule-list' },
@@ -113,7 +113,7 @@ function caseItem(result: CsCaseResult, challenge: CsChallenge, context: CsConte
 
   if (data) {
     parts.push(
-      h('h4', {}, [csharp.results.call]),
+      h('h3', { class: 'ch-subhead' }, [csharp.results.call]),
       valueBlock(showCall(challenge.entry, data.args ?? [])),
     );
   }
@@ -150,14 +150,14 @@ function caseItem(result: CsCaseResult, challenge: CsChallenge, context: CsConte
           : h('p', { class: 'ch-value-note' }, [csharp.results.no_value]);
       parts.push(
         h('div', { class: 'ch-compare' }, [
-          h('div', {}, [h('h4', {}, [results.expected]), expected]),
-          h('div', {}, [h('h4', {}, [results.actual]), actual]),
+          h('div', {}, [h('h3', {}, [results.expected]), expected]),
+          h('div', {}, [h('h3', {}, [results.actual]), actual]),
         ]),
       );
     }
     if (outcome.console) {
       parts.push(
-        h('h4', {}, [csharp.results.console]),
+        h('h3', { class: 'ch-subhead' }, [csharp.results.console]),
         valueBlock(outcome.console.replace(/\n$/, '')),
       );
     }
@@ -280,7 +280,7 @@ export function renderCsPlayground(
       fill(outcome.error ? csharp.playground.failed : csharp.playground.finished, { time }),
     ]),
     h('p', { class: 'ch-status-note' }, [fill(csharp.results.compiled, { time: compiled })]),
-    h('h4', {}, [csharp.playground.output]),
+    h('h3', { class: 'ch-subhead' }, [csharp.playground.output]),
     outcome.console
       ? valueBlock(outcome.console.replace(/\n$/, ''))
       : h('p', { class: 'ch-value-note' }, [csharp.playground.no_output]),

@@ -11,18 +11,6 @@ shared:
     public record Movement(int ProductId, int Quantity);
 
     public record StockLine(string Name, int Stock);
-  starter: |
-    public static class Solution
-    {
-        public static List<StockLine> StockByProduct(Product[] products, Movement[] movements)
-        {
-            // Un Join deja fuera a los productos sin movimientos.
-            return products
-                .Join(movements, product => product.Id, movement => movement.ProductId,
-                    (product, movement) => new StockLine(product.Name, movement.Quantity))
-                .ToList();
-        }
-    }
   solution: |
     public static class Solution
     {
@@ -85,6 +73,18 @@ es:
     y no compara cada producto con cada movimiento. Con Entity Framework, esta misma consulta se
     traduce a SQL con un `LEFT JOIN` y un `GROUP BY`; en memoria, los movimientos de un producto que
     no existe simplemente no tienen con quién emparejarse.
+  starter: |
+    public static class Solution
+    {
+        public static List<StockLine> StockByProduct(Product[] products, Movement[] movements)
+        {
+            // Un Join deja fuera a los productos sin movimientos.
+            return products
+                .Join(movements, product => product.Id, movement => movement.ProductId,
+                    (product, movement) => new StockLine(product.Name, movement.Quantity))
+                .ToList();
+        }
+    }
 
 en:
   slug: stock-by-product
@@ -113,3 +113,15 @@ en:
     doesn't compare every product with every movement. With Entity Framework, this same query
     translates to SQL with a `LEFT JOIN` and a `GROUP BY`; in memory, the movements of a product that
     doesn't exist simply have no one to pair with.
+  starter: |
+    public static class Solution
+    {
+        public static List<StockLine> StockByProduct(Product[] products, Movement[] movements)
+        {
+            // A Join leaves out the products with no movements.
+            return products
+                .Join(movements, product => product.Id, movement => movement.ProductId,
+                    (product, movement) => new StockLine(product.Name, movement.Quantity))
+                .ToList();
+        }
+    }

@@ -34,12 +34,14 @@ const cell = (value: unknown): Child =>
       ? JSON.stringify(value)
       : String(value);
 
-/** Un resultado como tabla, con a lo más `limit` filas y un aviso de cuántas faltan. */
+/** Un resultado como tabla, con a lo más `limit` filas y un aviso de cuántas faltan. Sin caption,
+ *  `labelledBy` es el id del encabezado visible que le sirve de nombre accesible. */
 export function resultTable(
   result: ResultSet | Rows,
   context: Context,
   caption?: string,
   limit = ROW_LIMIT,
+  labelledBy?: string,
 ): HTMLElement {
   const { results, challenge } = context.texts;
   const shown = result.rows.slice(0, limit);
@@ -61,7 +63,7 @@ export function resultTable(
         ];
   const more = result.rows.length - shown.length;
   return h('div', { class: 'ch-grid' }, [
-    h('table', { class: 'ch-table' }, [
+    h('table', { class: 'ch-table', 'aria-labelledby': labelledBy }, [
       caption ? h('caption', {}, [caption]) : null,
       h('thead', {}, [
         h(
@@ -114,7 +116,7 @@ export function blockedList(blocked: readonly Blocked[], context: Context): HTML
 export function notesBlock(notes: readonly NoteKey[], context: Context): HTMLElement | null {
   if (notes.length === 0) return null;
   return h('div', { class: 'ch-notes' }, [
-    h('h4', {}, [context.texts.results.notes]),
+    h('h3', {}, [context.texts.results.notes]),
     h(
       'ul',
       {},
@@ -144,7 +146,7 @@ function caseInput(data: SqlCase, challenge: SqlChallenge, context: Context): HT
       ]
     : [];
   return h('div', { class: 'ch-input' }, [
-    h('h4', {}, [context.texts.results.input]),
+    h('h3', {}, [context.texts.results.input]),
     ...tables,
     ...generated,
   ]);
@@ -153,7 +155,7 @@ function caseInput(data: SqlCase, challenge: SqlChallenge, context: Context): HT
 function planBlock(plan: NonNullable<CaseOutcome['plan']>, context: Context): HTMLElement {
   const { results, rules } = context.texts;
   return h('div', { class: 'ch-plan' }, [
-    h('h4', {}, [results.rules]),
+    h('h3', {}, [results.rules]),
     h(
       'ul',
       { class: 'ch-rule-list' },
@@ -171,7 +173,7 @@ function planBlock(plan: NonNullable<CaseOutcome['plan']>, context: Context): HT
         ]);
       }),
     ),
-    h('h4', {}, [results.plan]),
+    h('h3', {}, [results.plan]),
     h('pre', { class: 'ch-plan-text' }, [h('code', {}, [plan.text])]),
   ]);
 }
@@ -226,18 +228,23 @@ function caseItem(
     if (showInput && data && !sample) parts.push(caseInput(data, challenge, context));
     const table = challenge.check === 'table';
     if (outcome.expected || outcome.actual) {
+      // Las tablas no llevan caption: su nombre accesible es el encabezado visible de arriba.
+      const expectedId = `ch-expected-${result.index}`;
+      const actualId = `ch-actual-${result.index}`;
       parts.push(
         h('div', { class: 'ch-compare' }, [
           outcome.expected
             ? h('div', {}, [
-                h('h4', {}, [table ? context.texts.challenge.expected_table : results.expected]),
-                resultTable(outcome.expected, context),
+                h('h3', { id: expectedId }, [
+                  table ? context.texts.challenge.expected_table : results.expected,
+                ]),
+                resultTable(outcome.expected, context, undefined, undefined, expectedId),
               ])
             : null,
           outcome.actual
             ? h('div', {}, [
-                h('h4', {}, [table ? results.actual_table : results.actual]),
-                resultTable(outcome.actual, context),
+                h('h3', { id: actualId }, [table ? results.actual_table : results.actual]),
+                resultTable(outcome.actual, context, undefined, undefined, actualId),
               ])
             : null,
         ]),
@@ -335,10 +342,11 @@ function statementItem(
 ): HTMLElement {
   const { playground } = context.texts;
   const title = fill(playground.statement, { n: position + 1, line: statement.line });
+  const titleId = `ch-playground-statement-${position}`;
   let body: Child;
   if (statement.error) body = errorBlock(statement.error, context);
   else if (statement.result && statement.result.columns.length > 0)
-    body = resultTable(statement.result, context);
+    body = resultTable(statement.result, context, undefined, undefined, titleId);
   else if (statement.result?.affected !== undefined) {
     const count = statement.result.affected;
     body = h('p', {}, [
@@ -348,7 +356,7 @@ function statementItem(
     ]);
   } else body = h('p', {}, [playground.done]);
   return h('section', { class: 'ch-statement-result', 'data-error': Boolean(statement.error) }, [
-    h('h4', {}, [title]),
+    h('h3', { id: titleId }, [title]),
     body,
   ]);
 }
@@ -390,7 +398,7 @@ export function renderPlayground(
     if (outcome.plan) {
       parts.push(
         h('div', { class: 'ch-plan' }, [
-          h('h4', {}, [results.plan]),
+          h('h3', {}, [results.plan]),
           h('pre', { class: 'ch-plan-text' }, [h('code', {}, [outcome.plan])]),
         ]),
       );

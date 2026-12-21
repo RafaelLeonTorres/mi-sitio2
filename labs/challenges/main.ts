@@ -6,6 +6,7 @@ import { readJson } from '../shared/i18n';
 import { pageLang } from '../shared/format';
 import { startCatalog } from './catalog';
 import { startChallenge } from './challenge';
+import { withCode } from './csharp/data';
 import { CsharpEngine } from './csharp/engine';
 import { SqlEngine } from './engine';
 import { startCsPlayground } from './csharp/playground-page';
@@ -55,7 +56,13 @@ if (catalog) {
   if (data.challenge.language === 'csharp') {
     const csharp = data as CsChallengePageData;
     const engine = new CsharpEngine({ worker: csharp.worker, assets: csharp.engine });
-    startChallenge(page, csharp, { language: csharpLanguage(engine, csharp, lang), ...common });
+    // La página manda `shared` tal cual y el código del idioma aparte: se juntan antes de pasarlo.
+    const challenge = withCode(csharp.challenge, csharp.code);
+    startChallenge(
+      page,
+      { ...csharp, challenge },
+      { language: csharpLanguage(engine, csharp, lang), ...common },
+    );
   } else {
     const sql = data as ChallengePageData;
     // Un reto de PostgreSQL prepara de antemano la base sin las funciones de T-SQL.
