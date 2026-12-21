@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { csharpRequest, showCall, showValue, type CsChallenge } from './data';
+import {
+  csharpRequest,
+  showCall,
+  showValue,
+  withPageCode,
+  type CsChallenge,
+  type CsCode,
+} from './data';
 
 const challenge: CsChallenge = {
   language: 'csharp',
@@ -52,6 +59,29 @@ describe('csharpRequest', () => {
     expect(request.rules).toEqual([]);
     expect('prelude' in request || 'harness' in request || 'compare' in request).toBe(false);
     expect(request.cases).toHaveLength(1);
+  });
+});
+
+describe('withPageCode', () => {
+  it('junta el código del idioma para que el motor reciba el prelude y el harness de la página', () => {
+    const shared: CsChallenge = {
+      language: 'csharp',
+      category: 'fundamentals',
+      difficulty: 'easy',
+      entry: { type: 'Solution', method: 'Sum' },
+      starter: 'public static class Solution { }',
+      solution: 'public static class Solution { }',
+      cases: [{ sample: true, args: [[1, 2]], expected: 3 }],
+    };
+    const code: CsCode = {
+      starter: 'public static class Solution { }',
+      solution: 'public static class Solution { }',
+      prelude: 'public record Item(int Value);',
+      harness: 'public static class Check { }',
+    };
+    const request = csharpRequest(withPageCode({ challenge: shared, code }).challenge, [0], 'x');
+    expect(request.prelude).toBe('public record Item(int Value);');
+    expect(request.harness).toBe('public static class Check { }');
   });
 });
 
