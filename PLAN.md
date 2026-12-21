@@ -612,7 +612,18 @@ Cada fase se trabaja en su rama, entra a `main` con un pull request y termina co
 ### Opcionales
 - [ ] Calibrar el modelo SQL con un SQL Server local: un script del repo genera los datos, se miden lecturas y planes reales y el modelo se ajusta para coincidir en orden de magnitud.
 - [ ] Compilar los ejemplos de C# en CI con un proyecto que incluya `_includes/labs/code/**/*.cs`.
-- [ ] Pruebas de extremo a extremo con Playwright y revisión automática con axe.
+- [x] Pruebas de extremo a extremo con Playwright y revisión automática con axe (21 de diciembre de 2026, rama `laboratorio-e2e`).
+  - `npm run e2e` levanta Jekyll en el puerto 4010 y corre 49 pruebas. Con `E2E_BASE_URL` prueba el sitio publicado.
+  - Qué revisan:
+    - la portada y el índice;
+    - una prueba rápida por demo, con un reto de C# con prelude por idioma en los dos idiomas;
+    - axe en 18 páginas, en tema claro y oscuro, sin violaciones serias ni críticas;
+    - CLS menor de 0.1 en el lab SQL y en el catálogo, con el navegador en inglés y la CPU 4 veces más lenta.
+  - Se corrigió lo que encontró axe:
+    - el nombre de la marca y del enlace de idioma (WCAG 2.5.3);
+    - las zonas con desplazamiento, que ahora se pueden enfocar (editores y bloques de código);
+    - el contraste de los códigos 4xx de la API REST.
+- [ ] Correr las pruebas de extremo a extremo en CI.
 - [ ] Documento OpenAPI 3.1 generado desde la misma definición de endpoints, para verlo o descargarlo; ETag e `If-Match` con 412 para concurrencia optimista.
 - [ ] Microservicios: simular la caída de un servicio (timeout, reintento y circuit breaker).
 - [ ] Reto del día, elegido por la fecha.
