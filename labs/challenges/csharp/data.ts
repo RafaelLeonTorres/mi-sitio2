@@ -62,6 +62,11 @@ export function withCode(challenge: CsChallenge, code: CsCode): CsChallenge {
   };
 }
 
+/** Los datos de la página con el reto ya juntado con el código del idioma. */
+export function withPageCode<T extends { challenge: CsChallenge; code: CsCode }>(data: T): T {
+  return { ...data, challenge: withCode(data.challenge, data.code) };
+}
+
 /** La petición para correr `source` contra los casos `indexes`. */
 export function csharpRequest(
   challenge: CsChallenge,
