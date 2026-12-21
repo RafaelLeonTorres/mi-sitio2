@@ -301,10 +301,16 @@ describe('los pasos capturados del curso', () => {
   });
 });
 
-describe.skipIf(!connectionString())('los pasos capturados contra un SQL Server de verdad', () => {
-  it('dan lo mismo que lo grabado (node scripts/sqlserver-capture.mjs --check)', () => {
-    const { ok, lines } = capture({ check: true });
-    expect(lines.join('\n')).toContain('SQL Server');
-    expect(ok, lines.join('\n')).toBe(true);
-  }, 300_000);
-});
+// En CI, el paso "Comprobar las salidas capturadas" del workflow ya hace esta comparación sin nada más
+// corriendo. Aquí correría en paralelo con sqlserver-lessons.test.ts, que llena la caché de planes y
+// las DMV del mismo servidor, y los pasos de Query Store y DMV darían otros conteos.
+describe.skipIf(!connectionString() || process.env['CI'] === 'true')(
+  'los pasos capturados contra un SQL Server de verdad',
+  () => {
+    it('dan lo mismo que lo grabado (node scripts/sqlserver-capture.mjs --check)', () => {
+      const { ok, lines } = capture({ check: true });
+      expect(lines.join('\n')).toContain('SQL Server');
+      expect(ok, lines.join('\n')).toBe(true);
+    }, 300_000);
+  },
+);
